@@ -1499,7 +1499,7 @@ async def get_analytics_dashboard(
     try:
         ai_analysis = await asyncio.wait_for(
             fetch_dynamic_ai_analytics(telemetry_payload),
-            timeout=5.0,
+            timeout=15.0,
         )
     except Exception:
         ai_analysis = None
@@ -1777,31 +1777,19 @@ async def analytics_chat(request: ChatRequest):
         Admin's Question: "{user_msg}"
         """
 
-        # 3. Call Groq with strict temperature
+        from services.ai.model_router import groq_chat_with_failover
         model_name = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
-        try:
-            response = client.chat.completions.create(
-                messages=[
-                    {"role": "system", "content": system_instruction},
-                    {"role": "user", "content": user_prompt}
-                ],
-                model=model_name,
-                max_tokens=350,
-                temperature=0.1,  # Low temperature for highly factual, non-creative answers
-            )
-            content = response.choices[0].message.content.strip()
-        except Exception:
-            # Fallback model attempt if primary errors
-            response = client.chat.completions.create(
-                messages=[
-                    {"role": "system", "content": system_instruction},
-                    {"role": "user", "content": user_prompt}
-                ],
-                model="qwen/qwen3.8-27b",
-                max_tokens=350,
-                temperature=0.1,
-            )
-            content = response.choices[0].message.content.strip()
+        response = groq_chat_with_failover(
+            client,
+            messages=[
+                {"role": "system", "content": system_instruction},
+                {"role": "user", "content": user_prompt}
+            ],
+            max_tokens=350,
+            temperature=0.1,
+            preferred_model=model_name,
+        )
+        content = response.choices[0].message.content.strip()
 
         return ChatResponse(reply=content, answer=content)
 
@@ -1878,25 +1866,17 @@ Return ONLY valid JSON with this schema:
   "quickPrompts": ["Question 1?", "Question 2?", "Question 3?"]
 }}
 """
-        model_name = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
-        try:
-            completion = client.chat.completions.create(
-                model=model_name,
-                messages=[{"role": "user", "content": prompt}],
-                response_format={"type": "json_object"},
-                temperature=0.35,
-                max_tokens=850,
-            )
-            return json.loads(completion.choices[0].message.content)
-        except Exception:
-            completion = client.chat.completions.create(
-                model="qwen/qwen3.8-27b",
-                messages=[{"role": "user", "content": prompt}],
-                response_format={"type": "json_object"},
-                temperature=0.35,
-                max_tokens=850,
-            )
-            return json.loads(completion.choices[0].message.content)
+        from services.ai.model_router import groq_chat_with_failover
+        model_name = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+        completion = groq_chat_with_failover(
+            client,
+            messages=[{"role": "user", "content": prompt}],
+            response_format={"type": "json_object"},
+            temperature=0.35,
+            max_tokens=850,
+            preferred_model=model_name,
+        )
+        return json.loads(completion.choices[0].message.content)
     except Exception as e:
         print(f"Candidate AI Report error: {e}")
         raise HTTPException(status_code=502, detail=f"Groq generation failed: {str(e)}")

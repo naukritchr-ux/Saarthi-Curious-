@@ -38,7 +38,6 @@ import {
   Paperclip,
   Sun,
   Send,
-  Sparkles,
   Globe,
   Check,
   MessageSquare,
@@ -62,6 +61,7 @@ import {
   Share2,
   ArrowRight
 } from "lucide-react";
+import SaarthiAiCrest from "../../components/ui/SaarthiAiCrest";
 import axios from "axios";
 import toast, { Toaster } from "react-hot-toast";
 import RobotHero from "../../components/ai/RobotHero";
@@ -2688,7 +2688,7 @@ export default function SaarthiDashboard({ adminId = null }) {
                   </div>
 
                   <div className="balance-recommendation-box">
-                    <Sparkles size={16} className="text-amber-400" />
+                    <SaarthiAiCrest size={16} className="text-amber-400" />
                     <p>
                       <strong>AI Recommendation:</strong> Your best focus window is 2:00 PM – 4:00 PM. No meetings currently conflict with this block.
                     </p>
@@ -2699,7 +2699,7 @@ export default function SaarthiDashboard({ adminId = null }) {
                     className="btn-optimize-action"
                     onClick={handleOptimizeWeek}
                   >
-                    <Sparkles size={14} /> Optimize My Week with Saarthi AI
+                    <SaarthiAiCrest size={14} /> Optimize My Week with Saarthi AI
                   </button>
                 </div>
               </div>

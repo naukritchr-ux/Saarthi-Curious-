@@ -204,36 +204,34 @@ def get_users(
     current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # Get current user with fallback
     current_user = db.query(User).filter(User.user_id == current_user_id).first()
     if not current_user:
-        current_user = db.query(User).filter(User.role_id == 1).first()
+        raise HTTPException(status_code=401, detail="Authenticated user not found.")
 
     query = db.query(User)
 
     # Role-based hierarchy filtering (per AGENTS.md)
-    if current_user and current_user.role_id in [1, 2]:
+    if current_user.role_id in [1, 2]:
         # Master Admin and Admin can view all users
         pass
-    elif current_user and current_user.role_id in [3, 6]:
-        # Team Leader and Franchise Developer can see their team users
+    elif current_user.role_id in [3, 6]:
+        # Team Leader and Franchise Developer can see their team users and franchise employees
         franchise_partners = db.query(User).filter(
             User.Team_Leader_id == current_user.user_id,
             User.role_id == 4
         ).all()
-        
-        query = query.filter(
-            (User.user_id == current_user.user_id) |
-            (User.Team_Leader_id == current_user.user_id) |
-            (User.reporting_manager.in_([fp.full_name for fp in franchise_partners]))
-        )
-    elif current_user and current_user.role_id == 4:
+        fp_names = [fp.full_name for fp in franchise_partners if fp.full_name]
+        cond = (User.user_id == current_user.user_id) | (User.Team_Leader_id == current_user.user_id)
+        if fp_names:
+            cond = cond | ((User.role_id == 5) & User.reporting_manager.in_(fp_names))
+        query = query.filter(cond)
+    elif current_user.role_id == 4:
         # Franchise Partner can see themselves and their Franchise Employees
         query = query.filter(
             (User.user_id == current_user.user_id) |
-            (User.reporting_manager == current_user.full_name)
+            ((User.role_id == 5) & (User.reporting_manager == current_user.full_name))
         )
-    elif current_user:
+    else:
         # Learner roles (5, 7) see themselves
         query = query.filter(User.user_id == current_user.user_id)
 

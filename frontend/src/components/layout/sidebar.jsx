@@ -358,6 +358,16 @@ const Sidebar = ({ isExpanded, onMouseEnter, onMouseLeave, onNavigate }) => {
             />
           ) : null}
 
+          {roleId === 7 ? (
+            <NavItem
+              icon={LayoutDashboard}
+              label="Head Office Dashboard"
+              onClick={() => handleNavigate("/head-office")}
+              isActive={location.pathname === "/head-office"}
+              tooltipLabel="Head Office Dashboard"
+            />
+          ) : null}
+
           {roleId === 3 ||
           roleId === 4 ||
           roleId === 5 ||

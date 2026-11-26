@@ -1,6 +1,5 @@
 // services/dashboardService.js
-import axios from "axios";
-import { API_BASE } from "../config/api";
+import api from "../utils/axios";
 
 const getRealLast7DaysFallback = () => {
   const result = [];
@@ -106,8 +105,8 @@ export const fetchAdminDashboard = async (userId, roleId) => {
   const safeUserId = Number(userId) || 1;
   const safeRoleId = [1, 2].includes(Number(roleId)) ? Number(roleId) : 1;
   try {
-    const response = await axios.get(
-      `${API_BASE}/dashboard/admin/${safeUserId}?role_id=${safeRoleId}`,
+    const response = await api.get(
+      `/dashboard/admin/${safeUserId}?role_id=${safeRoleId}`,
       { timeout: 30000 }
     );
     if (response.data && response.data.stat_cards) {
@@ -123,7 +122,7 @@ export const fetchAdminDashboard = async (userId, roleId) => {
 
 export const fetchTeamLeaderDashboard = async (userId, roleId) => {
   try {
-    const response = await axios.get(`${API_BASE}/dashboard/team-leader/${userId}?role_id=${roleId}`);
+    const response = await api.get(`/dashboard/team-leader/${userId}?role_id=${roleId}`);
     return response.data;
   } catch (error) {
     console.error("Error fetching team leader dashboard:", error);

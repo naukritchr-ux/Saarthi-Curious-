@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import MainLayout from "../../../layout/mainLayout";
 import api from "../../../utils/axios";
@@ -22,15 +22,6 @@ const CertificatePage = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        if (certificateId) {
-            openCertificate(certificateId);
-            return;
-        }
-
-        fetchCertificates();
-    }, [certificateId]);
-
     const openCertificate = async (certificateIdToOpen) => {
         try {
             setLoading(true);
@@ -45,7 +36,14 @@ const CertificatePage = () => {
                 throw new Error("Certificate URL not available.");
             }
 
-            window.location.assign(downloadUrl);
+            if (downloadUrl.startsWith("http://") || downloadUrl.startsWith("https://")) {
+                window.location.assign(downloadUrl);
+                return;
+            }
+
+            const pdfRes = await api.get(downloadUrl, { responseType: "blob" });
+            const blobUrl = window.URL.createObjectURL(new Blob([pdfRes.data], { type: "application/pdf" }));
+            window.location.assign(blobUrl);
         } catch (error) {
             console.error("View certificate error:", error);
             setError("Unable to open certificate.");
@@ -58,24 +56,21 @@ const CertificatePage = () => {
             setLoading(true);
             setError("");
 
-            const user = JSON.parse(localStorage.getItem("user"));
+            let storedUser = null;
+            try {
+                storedUser = JSON.parse(localStorage.getItem("user") || "null");
+            } catch {
+                storedUser = null;
+            }
+            const userId = storedUser?.user_id || localStorage.getItem("user_id");
 
-            if (!user || !user.user_id) {
+            if (!userId) {
                 setError("User information not found.");
                 return;
             }
 
-            const response = await fetch(
-                `http://localhost:8000/certificates/user/${user.user_id}`
-            );
-
-            if (!response.ok) {
-                throw new Error("Failed to load certificates");
-            }
-
-            const data = await response.json();
-
-            setCertificates(data.certificates || []);
+            const response = await api.get(`/certificates/user/${userId}`);
+            setCertificates(response.data?.certificates || []);
         } catch (error) {
             console.error("Error loading certificates:", error);
             setError("Unable to load certificates.");
@@ -84,30 +79,39 @@ const CertificatePage = () => {
         }
     };
 
+    useEffect(() => {
+        const t = setTimeout(() => {
+            if (certificateId) {
+                openCertificate(certificateId);
+            } else {
+                fetchCertificates();
+            }
+        }, 0);
+        return () => clearTimeout(t);
+    }, [certificateId]);
+
     // ---------------------------------------------------------
     // DOWNLOAD CERTIFICATE
     // ---------------------------------------------------------
 
     const handleDownload = async (certificateId, certificateNumber) => {
         try {
-            const response = await fetch(
-                `http://localhost:8000/certificates/${certificateId}/download`
-            );
+            const response = await api.get(`/certificates/${certificateId}/download`);
+            const downloadUrl = response.data?.download_url;
 
-            if (!response.ok) {
-                throw new Error("Failed to get download URL");
-            }
-
-            const data = await response.json();
-
-            if (data.download_url) {
-                const pdfResponse = await fetch(data.download_url);
-
-                if (!pdfResponse.ok) {
-                    throw new Error("Failed to download certificate PDF");
+            if (downloadUrl) {
+                let pdfBlob;
+                if (downloadUrl.startsWith("http://") || downloadUrl.startsWith("https://")) {
+                    const pdfResponse = await fetch(downloadUrl);
+                    if (!pdfResponse.ok) {
+                        throw new Error("Failed to download certificate PDF");
+                    }
+                    pdfBlob = await pdfResponse.blob();
+                } else {
+                    const pdfResponse = await api.get(downloadUrl, { responseType: "blob" });
+                    pdfBlob = new Blob([pdfResponse.data], { type: "application/pdf" });
                 }
 
-                const pdfBlob = await pdfResponse.blob();
                 const blobUrl = window.URL.createObjectURL(pdfBlob);
                 const link = document.createElement("a");
 

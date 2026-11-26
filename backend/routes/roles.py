@@ -7,8 +7,16 @@ from pydantic import BaseModel
 from database import get_db
 from models import Role, User
 from routes.audit_helpers import create_audit_log
+from auth import get_current_user
 
 router = APIRouter()
+
+
+def _require_admin_actor(db: Session, current_user_id: int) -> User:
+    actor = db.query(User).filter(User.user_id == current_user_id).first()
+    if not actor or actor.role_id not in (1, 2):
+        raise HTTPException(status_code=403, detail="Admin privileges required.")
+    return actor
 
 VALID_PERMISSIONS = {"dashboard", "programs", "reports", "analytics", "settings"}
 
@@ -78,10 +86,12 @@ def get_role_users(
 def create_role(
     role_data: RoleCreate,
     request: Request,
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db),
     actor_id: Optional[int] = Query(None),
     actor_name: Optional[str] = Query(None)
 ):
+    _require_admin_actor(db, current_user_id)
     # Check if role name already exists
     existing_role = db.query(Role).filter(Role.role_name == role_data.role_name).first()
     if existing_role:
@@ -143,10 +153,12 @@ def update_permission(
     id: int,
     data: dict,
     request: Request,
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db),
     actor_id: Optional[int] = Query(None),
     actor_name: Optional[str] = Query(None)
 ):
+    _require_admin_actor(db, current_user_id)
 
     role = db.query(Role).filter(
         Role.id == id
@@ -205,10 +217,12 @@ def update_role_name(
     id: int,
     role_data: RoleUpdate,
     request: Request,
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db),
     actor_id: Optional[int] = Query(None),
     actor_name: Optional[str] = Query(None)
 ):
+    _require_admin_actor(db, current_user_id)
     role = db.query(Role).filter(Role.id == id).first()
     if not role:
         raise HTTPException(status_code=404, detail="Role not found")
@@ -254,10 +268,12 @@ def update_role_name(
 def delete_role(
     id: int,
     request: Request,
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db),
     actor_id: Optional[int] = Query(None),
     actor_name: Optional[str] = Query(None)
 ):
+    _require_admin_actor(db, current_user_id)
     # Prevent deletion of default roles (IDs 1-7)
     if id <= 7:
         raise HTTPException(status_code=403, detail="Cannot delete default system roles")

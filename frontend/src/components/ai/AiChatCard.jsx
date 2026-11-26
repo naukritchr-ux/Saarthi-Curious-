@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Send, Sparkles, X, MessageSquare, RotateCw, Check, ArrowRight } from "lucide-react";
+import { Send, X, MessageSquare, RotateCw, Check, ArrowRight } from "lucide-react";
+import SaarthiAiCrest from "../ui/SaarthiAiCrest";
 import { sendAiMessage, confirmAiWorkflow } from "../../services/aiService";
 import RobotHero, { ROBOT_ASSETS } from "./RobotHero";
 import { getInitialGreeting, getRandomMessage } from "./robotMessages";
@@ -197,7 +198,7 @@ const AiChatCard = ({ context }) => {
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 Ask Saarthi AI
-                <Sparkles size={16} className="text-fuchsia-400" />
+                <SaarthiAiCrest size={16} className="text-fuchsia-400" />
               </h3>
               <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />

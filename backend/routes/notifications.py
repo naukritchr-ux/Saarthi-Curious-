@@ -19,13 +19,14 @@ from schemas import (
     NotificationCountResponse,
 )
 from auth import get_current_user
+from services.ai.model_router import async_httpx_groq_with_failover
 
 load_dotenv()
 
 router = APIRouter(tags=["Notifications"])
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 
 # Hardcoded default sender and 16-character Google App Password
 DEFAULT_GMAIL_SENDER = "anujjadhv3558@gmail.com"
@@ -87,8 +88,10 @@ SendGmailRequest = SendMailRequest
 # ============================================================================
 # IN-APP NOTIFICATIONS (For Header NotificationBell.jsx)
 # ============================================================================
-@router.get("/notifications", response_model=list[UserNotificationResponse])
-@router.get("/notifications/", response_model=list[UserNotificationResponse])
+@router.get("")
+@router.get("/")
+@router.get("/notifications")
+@router.get("/notifications/")
 def get_notifications(
     current_user: int = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -109,20 +112,23 @@ def get_notifications(
         .all()
     )
 
-    result = []
-    for notif in notifications:
-        result.append(
-            UserNotificationResponse(
-                notification_id=notif.notification_id,
-                user_id=notif.user_id,
-                title=notif.title,
-                message=notif.message,
-                is_read=notif.is_read,
-                sent_at=notif.sent_at,
-                source="saarthi_ai"
-            )
-        )
-    return result
+    return [
+        {
+            "id": notif.id,
+            "user_id": notif.user_id,
+            "script_id": notif.script_id,
+            "program_id": notif.program_id,
+            "retention_quiz_id": notif.retention_quiz_id,
+            "application_check_id": notif.application_check_id,
+            "title": notif.title,
+            "message": notif.message,
+            "notification_type": notif.notification_type,
+            "is_read": bool(notif.is_read),
+            "sent_at": notif.sent_at,
+            "role_id": user.role_id,
+        }
+        for notif in notifications
+    ]
 
 
 @router.get(
@@ -174,7 +180,7 @@ def mark_as_read(
     notification = (
         db.query(UserNotification)
         .filter(
-            UserNotification.notification_id == notification_id,
+            UserNotification.id == notification_id,
             UserNotification.user_id == user.user_id
         )
         .first()
@@ -229,7 +235,7 @@ def delete_notification(
     notification = (
         db.query(UserNotification)
         .filter(
-            UserNotification.notification_id == notification_id,
+            UserNotification.id == notification_id,
             UserNotification.user_id == user.user_id
         )
         .first()
@@ -253,7 +259,9 @@ async def generate_ai_assistance_suggestions(payload: GroqSuggestRequest):
     Analyzes live learner or cohort telemetry and returns 2 concise Morning & Evening
     nudge suggestions for the AI Assistance panel.
     """
-    if not GROQ_API_KEY:
+    api_key = os.getenv("GROQ_API_KEY", "").strip() or GROQ_API_KEY
+    model = os.getenv("GROQ_MODEL", "").strip() or GROQ_MODEL
+    if not api_key:
         raise HTTPException(
             status_code=400,
             detail="GROQ_API_KEY not configured; using frontend fallback.",
@@ -262,38 +270,50 @@ async def generate_ai_assistance_suggestions(payload: GroqSuggestRequest):
     system_prompt = (
         "You are Saarthi Curious AI Assistance. "
         f"Admin Instruction: {payload.model_instructions}\n"
-        "Return ONLY valid JSON with key 'suggestions' containing a list of 2 objects: "
-        "[{'id': '1', 'slot': 'morning', 'title': '...', 'message': '...'}, "
-        "{'id': '2', 'slot': 'evening', 'title': '...', 'message': '...'}]"
+        'Return ONLY a valid JSON object matching this exact schema: '
+        '{"suggestions": ['
+        '{"id": "1", "slot": "morning", "title": "...", "message": "..."}, '
+        '{"id": "2", "slot": "evening", "title": "...", "message": "..."}'
+        "]}"
     )
 
     user_context = (
         f"Mode: {payload.mode}\n"
         f"Selected Learner: {json.dumps(payload.learner)}\n"
-        f"Cohort Telemetry: {json.dumps(payload.telemetry)}"
+        f"Cohort Telemetry: {json.dumps(payload.telemetry)}\n"
+        "Respond with valid JSON containing the 'suggestions' array."
     )
 
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        resp = await client.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {GROQ_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": GROQ_MODEL,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_context},
-                ],
-                "temperature": 0.6,
-                "response_format": {"type": "json_object"},
-            },
+    try:
+        data = await async_httpx_groq_with_failover(
+            api_key=api_key,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_context},
+            ],
+            temperature=0.5,
+            max_tokens=600,
+            response_format={"type": "json_object"},
+            preferred_model=model,
         )
-        data = resp.json()
-        content = data["choices"][0]["message"]["content"]
-        parsed = json.loads(content)
-        return {"suggestions": parsed.get("suggestions", [])}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Groq AI error: {exc}")
+
+    content = data["choices"][0]["message"]["content"] or ""
+    import re as _re
+    clean = _re.sub(r"<think>.*?</think>", "", content, flags=_re.DOTALL).strip()
+    if clean.startswith("```json"):
+        clean = clean[7:]
+    elif clean.startswith("```"):
+        clean = clean[3:]
+    if clean.endswith("```"):
+        clean = clean[:-3]
+    clean = clean.strip()
+    match = _re.search(r"\{.*\}", clean, _re.DOTALL)
+    if match:
+        clean = match.group(0)
+    parsed = json.loads(clean)
+    return {"suggestions": parsed.get("suggestions", [])}
 
 
 # ============================================================================

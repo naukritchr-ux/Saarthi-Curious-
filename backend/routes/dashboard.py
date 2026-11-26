@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import datetime, timedelta
 
+from auth import get_current_user
 from database import get_db
 from models import User, AuditLog
 from routes.dashboard_helpers import (
@@ -30,21 +31,23 @@ def get_admin_dashboard(
     user_id: int,
     role_id: int = Query(..., description="User's role ID from frontend"),
     force_refresh: bool = Query(False),
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     Admin/Master Admin Dashboard
     Role IDs: 1 (Master Admin), 2 (Admin)
     """
-    # Check if user has admin access (role_id 1 or 2)
-    if role_id not in [1, 2]:
+    actor = db.query(User).filter(User.user_id == current_user_id).first()
+    if not actor or actor.role_id not in [1, 2]:
         raise HTTPException(
             status_code=403,
             detail="Access denied. Admin or Master Admin privileges required."
         )
+    verified_role_id = actor.role_id
 
     now_ts = pytime.time()
-    cache_key = (role_id)
+    cache_key = (verified_role_id)
     if not force_refresh and cache_key in _ADMIN_DASHBOARD_CACHE:
         cached_ts, cached_data = _ADMIN_DASHBOARD_CACHE[cache_key]
         if (now_ts - cached_ts) < _ADMIN_DASHBOARD_TTL:
@@ -55,8 +58,8 @@ def get_admin_dashboard(
 
     # Add role-specific info
     dashboard_data["user_role"] = {
-        "role_id": role_id,
-        "role_type": "master_admin" if role_id == 1 else "admin"
+        "role_id": verified_role_id,
+        "role_type": "master_admin" if verified_role_id == 1 else "admin"
     }
 
     _ADMIN_DASHBOARD_CACHE[cache_key] = (now_ts, dashboard_data)
@@ -71,17 +74,23 @@ def get_admin_dashboard(
 def get_team_leader_dashboard(
     user_id: int,
     role_id: int = Query(..., description="User's role ID from frontend"),
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     Team Leader dashboard.
     Role IDs: 3 (Team Leader), 6 (Franchise Developer)
     """
-    if role_id not in [3, 6]:
+    actor = db.query(User).filter(User.user_id == current_user_id).first()
+    if not actor:
+        raise HTTPException(status_code=401, detail="Authenticated user not found.")
+    if actor.role_id not in [1, 2, 3, 6]:
         raise HTTPException(
             status_code=403,
             detail="Access denied. Team Leader or Franchise Developer privileges required."
         )
+    if actor.role_id not in [1, 2] and actor.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to view another user's team dashboard.")
 
     return get_team_leader_dashboard_data(db, user_id)
 
@@ -171,17 +180,23 @@ def get_audit_logs(
 def get_franchisee_dashboard(
     user_id: int,
     role_id: int = Query(..., description="User's role ID from frontend"),
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     Franchisee Dashboard
     Role IDs: 4 (Franchise Partner) only
     """
-    if role_id != 4:
+    actor = db.query(User).filter(User.user_id == current_user_id).first()
+    if not actor:
+        raise HTTPException(status_code=401, detail="Authenticated user not found.")
+    if actor.role_id not in [1, 2, 4]:
         raise HTTPException(
             status_code=403,
             detail="Access denied. Franchise Partner privileges required."
         )
+    if actor.role_id not in [1, 2] and actor.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to view another user's franchise dashboard.")
 
     return get_franchisee_dashboard_data(db, user_id)
 
@@ -194,18 +209,25 @@ def get_franchisee_dashboard(
 def get_learner_dashboard(
     user_id: int,
     role_id: int = Query(..., description="User's role ID from frontend"),
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     Learner Dashboard
     Role IDs: 3 (Team Leader), 4 (Franchise Partner), 5 (Franchise Employee), 6 (Franchise Developer), 7 (Head Office Staff)
     """
-    # Allow learners with role 3, 4, 5, 6, or 7
-    if role_id not in [3, 4, 5, 6, 7]:
+    actor = db.query(User).filter(User.user_id == current_user_id).first()
+    if not actor:
+        raise HTTPException(status_code=401, detail="Authenticated user not found.")
+    if actor.role_id not in [1, 2, 3, 4, 5, 6, 7]:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if actor.role_id in [1, 2] and actor.user_id == user_id:
         raise HTTPException(
             status_code=403,
             detail="Access denied. Learner privileges required."
         )
+    if actor.role_id not in [1, 2] and actor.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to view another learner's dashboard.")
 
     return get_learner_dashboard_data(db, user_id)
 
@@ -218,50 +240,52 @@ def get_learner_dashboard(
 def get_dashboard_by_role(
     user_id: int,
     role_id: int = Query(..., description="User's role ID from frontend"),
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
-    Generic dashboard router - returns available dashboards based on role
+    Generic dashboard router - returns available dashboards based on verified DB role.
     Role 1, 2: admin_dashboard only
-    Role 3: team_leader_dashboard + learner_dashboard
-    Role 4, 6: franchisee_dashboard + learner_dashboard
+    Role 3, 6: team_leader_dashboard + learner_dashboard
+    Role 4: franchisee_dashboard + learner_dashboard
     Role 5, 7: learner_dashboard only
     """
+    actor = db.query(User).filter(User.user_id == current_user_id).first()
+    if not actor:
+        raise HTTPException(status_code=401, detail="Authenticated user not found.")
+    if actor.role_id not in [1, 2] and actor.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to view another user's dashboard.")
+
+    effective_role_id = actor.role_id if actor.user_id == user_id else role_id
     response = {
         "available_dashboards": [],
-        "role_id": role_id
+        "role_id": effective_role_id
     }
-    
-    # Route based on role
-    if role_id in [1, 2]:  # Admin or Master Admin
+
+    if effective_role_id in [1, 2]:  # Admin or Master Admin
         response["available_dashboards"] = ["admin"]
-        response["admin_dashboard"] = get_admin_dashboard(user_id, role_id, db)
+        response["admin_dashboard"] = get_admin_dashboard_data(db)
 
-    elif role_id == 3:  # Team Leader
+    elif effective_role_id in [3, 6]:  # Team Leader / Franchise Developer
         response["available_dashboards"] = ["team_leader", "learner"]
-        response["team_leader_dashboard"] = get_team_leader_dashboard(user_id, role_id, db)
+        response["team_leader_dashboard"] = get_team_leader_dashboard_data(db, user_id)
         response["learner_dashboard"] = get_learner_dashboard_data(db, user_id)
 
-    elif role_id == 6:  # Franchise Developer - should see team leader dashboard
-        response["available_dashboards"] = ["team_leader", "learner"]
-        response["team_leader_dashboard"] = get_team_leader_dashboard(user_id, role_id, db)
-        response["learner_dashboard"] = get_learner_dashboard_data(db, user_id)
-
-    elif role_id == 4:  # Franchise Partner
+    elif effective_role_id == 4:  # Franchise Partner
         response["available_dashboards"] = ["franchisee", "learner"]
-        response["franchisee_dashboard"] = get_franchisee_dashboard(user_id, role_id, db)
+        response["franchisee_dashboard"] = get_franchisee_dashboard_data(db, user_id)
         response["learner_dashboard"] = get_learner_dashboard_data(db, user_id)
 
-    elif role_id in [5, 7]:  # Franchise Employee or Head Office Staff
+    elif effective_role_id in [5, 7]:  # Franchise Employee or Head Office Staff
         response["available_dashboards"] = ["learner"]
         response["learner_dashboard"] = get_learner_dashboard_data(db, user_id)
-        
+
     else:
         raise HTTPException(
             status_code=400,
-            detail=f"No dashboard configured for role ID: {role_id}"
+            detail=f"No dashboard configured for role ID: {effective_role_id}"
         )
-    
+
     return response
 
 

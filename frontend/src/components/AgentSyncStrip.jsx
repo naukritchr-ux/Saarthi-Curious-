@@ -1,4 +1,5 @@
-import { Radio, Sparkles, RefreshCw } from "lucide-react";
+import { Radio, RefreshCw } from "lucide-react";
+import SaarthiAiCrest from "./ui/SaarthiAiCrest";
 
 export default function AgentSyncStrip({
   syncData,
@@ -27,7 +28,7 @@ export default function AgentSyncStrip({
             onClick={() => onQuickAction(syncData.recommended_action)}
             className="px-3 py-1.5 rounded-xl bg-amber-400/18 hover:bg-amber-400/30 border border-amber-300/55 text-amber-200 font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <SaarthiAiCrest className="w-3.5 h-3.5" />
             <span>{syncData.recommended_action}</span>
           </button>
         )}

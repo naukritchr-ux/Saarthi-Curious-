@@ -9,6 +9,7 @@ import ProgramDetail from "./pages/programs/ProgramDetail";
 import ApplicationCheckSubmissions from "./pages/programs/ApplicationCheckSubmissions.jsx";
 import CandidateAttrition from "./pages/admin/candidateAttrition";
 import UserManagementPage from "./pages/admin/UserAccessControl";
+import ScopedDirectoryPage from "./pages/admin/userManagement";
 import RoleManagementPage from "./pages/admin/roleManagement";
 import InactiveUsersPage from "./pages/admin/inactiveUsers";
 import CertificateManagement from "./pages/admin/certificates";
@@ -31,6 +32,7 @@ import Settings from "./pages/settings/settings";
 import PrivacyPolicy from "./pages/privacyPolicy/privacyPolicy";
 import LearnerDashboard from "./pages/learner/learnerDashboard";
 import ReportsAnalytics from "./pages/Reports/ReportsAnalytics";
+import ReportsPage from "./pages/Reports/ReportsPage";
 import OpenProgram from "./pages/learner/openProgram/openProgram";
 import CertificatePage from "./pages/learner/openProgram/certificatePage";
 import RetentionQuizPage from "./pages/learner/RetentionQuizPage";
@@ -186,8 +188,22 @@ function App() {
           }
         />
 
-        <Route path="/programs/edit/:id" element={<EditPrograms />} />
-        <Route path="/programs/:id/edit" element={<EditPrograms />} />
+        <Route
+          path="/programs/edit/:id"
+          element={
+            <ProtectedRoute requiredRoles={[1, 2]}>
+              <EditPrograms />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/programs/:id/edit"
+          element={
+            <ProtectedRoute requiredRoles={[1, 2]}>
+              <EditPrograms />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
           path="/application-check-submissions"
@@ -201,7 +217,7 @@ function App() {
         <Route
           path="/programs/create"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRoles={[1, 2]}>
               <CreatePrograms />
             </ProtectedRoute>
           }
@@ -272,7 +288,7 @@ function App() {
         <Route
           path="/curo-management"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRoles={[1, 2]}>
               <CuroManagement />
             </ProtectedRoute>
           }
@@ -290,7 +306,7 @@ function App() {
         <Route
           path="/candidate-attrition"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRoles={[1, 2]}>
               <CandidateAttrition />
             </ProtectedRoute>
           }
@@ -300,7 +316,10 @@ function App() {
           path="/reports"
           element={
             <ProtectedRoute>
-              <ReportsAnalytics />
+              {(() => {
+                const rid = Number(localStorage.getItem("role_id"));
+                return [1, 2].includes(rid) ? <ReportsAnalytics /> : <ReportsPage />;
+              })()}
             </ProtectedRoute>
           }
         />
@@ -317,7 +336,7 @@ function App() {
         <Route
           path="/admin/users"
           element={
-            <ProtectedRoute requiredRoles={[1, 2, 3, 4, 6]}>
+            <ProtectedRoute requiredRoles={[1, 2]}>
               <UserManagementPage />
             </ProtectedRoute>
           }
@@ -327,7 +346,7 @@ function App() {
           path="/team-directory"
           element={
             <ProtectedRoute requiredRoles={[3, 6]}>
-              <UserManagementPage />
+              <ScopedDirectoryPage />
             </ProtectedRoute>
           }
         />
@@ -336,7 +355,7 @@ function App() {
           path="/franchise-directory"
           element={
             <ProtectedRoute requiredRoles={[4]}>
-              <UserManagementPage />
+              <ScopedDirectoryPage />
             </ProtectedRoute>
           }
         />
@@ -344,7 +363,7 @@ function App() {
         <Route
           path="/admin/roles"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRoles={[1, 2]}>
               <RoleManagementPage />
             </ProtectedRoute>
           }
@@ -353,7 +372,7 @@ function App() {
         <Route
           path="/admin/inactive-users"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRoles={[1, 2]}>
               <InactiveUsersPage />
             </ProtectedRoute>
           }
@@ -371,7 +390,7 @@ function App() {
         <Route
           path="/communication/notification-scripts"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredRoles={[1, 2]}>
               <NotificationScriptsPage />
             </ProtectedRoute>
           }

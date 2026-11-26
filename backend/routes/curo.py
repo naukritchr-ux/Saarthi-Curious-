@@ -6,8 +6,16 @@ from models import User, Program
 from schemas import UpdateProgramCurosRequest
 from sqlalchemy import func
 from pydantic import BaseModel
+from auth import get_current_user
 
 router = APIRouter(prefix="/curo", tags=["Curo Management"])
+
+
+def _require_admin_actor(db: Session, current_user_id: int) -> User:
+    actor = db.query(User).filter(User.user_id == current_user_id).first()
+    if not actor or actor.role_id not in (1, 2):
+        raise HTTPException(status_code=403, detail="Admin privileges required.")
+    return actor
 
 Subordinate = aliased(User)
 
@@ -45,9 +53,11 @@ def get_program_curos(db: Session = Depends(get_db)):
 @router.post("/programs")
 def create_program_curo(
     request: CreateProgramCuroRequest,
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Add a new program with curo configuration"""
+    _require_admin_actor(db, current_user_id)
     new_prog = Program(
         name=request.name,
         curos=request.curos,
@@ -71,9 +81,11 @@ def create_program_curo(
 def update_program_curo(
     program_id: int,
     request: UpdateProgramCurosRequest,
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Update program curo configuration"""
+    _require_admin_actor(db, current_user_id)
     program = db.query(Program).filter(
         Program.id == program_id
     ).first()
@@ -128,9 +140,11 @@ def get_user_curo(user_id: int, db: Session = Depends(get_db)):
 @router.post("/adjust")
 def adjust_user_curos(
     request: AdjustUserCurosRequest,
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Adjust a user's curo balance (grant or deduct)"""
+    _require_admin_actor(db, current_user_id)
     user = db.query(User).filter(User.user_id == request.user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -150,9 +164,11 @@ def adjust_user_curos(
 @router.post("/boost-zero-balance")
 def boost_zero_balance(
     request: BoostZeroBalanceRequest,
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Grant starter Curos to all inactive accounts with 0 balance"""
+    _require_admin_actor(db, current_user_id)
     users = db.query(User).filter(
         ~User.role_id.in_([1, 2]),
         (User.curos == 0) | (User.curos.is_(None))

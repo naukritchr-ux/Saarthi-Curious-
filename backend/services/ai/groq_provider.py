@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 
 from .provider import AIProvider
 from .prompts import get_enhanced_analytics_prompt
+from .model_router import groq_chat_with_failover
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -28,7 +29,7 @@ class GroqProvider(AIProvider):
         try:
             from groq import Groq
             self.client = Groq(api_key=self.api_key)
-            self.model = os.getenv("GROQ_MODEL", "qwen/qwen3.6-27b")
+            self.model = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
             self._available = True
             print("Groq provider initialized successfully")
         except ImportError:
@@ -65,8 +66,8 @@ class GroqProvider(AIProvider):
             # FIX: Use keyword arguments instead of positional arguments
             response = await loop.run_in_executor(
                 None,
-                lambda: self.client.chat.completions.create(
-                    model=self.model,
+                lambda: groq_chat_with_failover(
+                    self.client,
                     messages=[
                         {
                             "role": "system",
@@ -79,6 +80,7 @@ class GroqProvider(AIProvider):
                     ],
                     temperature=0.7,
                     max_tokens=2048,
+                    preferred_model=self.model,
                 )
             )
             
@@ -95,17 +97,16 @@ class GroqProvider(AIProvider):
             raise ValueError(f"Groq provider not available: {self._error_message}")
         import asyncio
         loop = asyncio.get_event_loop()
-        kwargs = {
-            "model": self.model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
-        if json_mode:
-            kwargs["response_format"] = {"type": "json_object"}
         response = await loop.run_in_executor(
             None,
-            lambda: self.client.chat.completions.create(**kwargs)
+            lambda: groq_chat_with_failover(
+                self.client,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                response_format={"type": "json_object"} if json_mode else None,
+                preferred_model=self.model,
+            ),
         )
         return response.choices[0].message.content
 

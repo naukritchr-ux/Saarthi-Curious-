@@ -3,15 +3,20 @@ from __future__ import annotations
 import asyncio
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Dict, Optional
 
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from .fallback_workflows import (
     fetch_live_snapshot,
     run_deterministic_command_fallback,
 )
 from .gate import SafetyGate
+from services.ai.model_router import get_pydantic_candidate_models
 
 try:
     from pydantic_ai import Agent, RunContext
@@ -52,15 +57,20 @@ class AgentDeps:
     queued_action_holder: Dict[str, Any]
 
 
-MODEL_NAME = os.getenv("SAARTHI_AI_MODEL", "groq:llama-3.3-70b-versatile")
+def _resolve_saarthi_model() -> str:
+    models = get_pydantic_candidate_models()
+    return models[0] if models else "groq:openai/gpt-oss-120b"
 
 
-def _build_pydantic_agent() -> Optional[Any]:
+MODEL_NAME = _resolve_saarthi_model()
+
+
+def _build_pydantic_agent(model_override: Optional[str] = None) -> Optional[Any]:
     if not PYDANTIC_AI_AVAILABLE or not os.getenv("GROQ_API_KEY"):
         return None
 
     agent = Agent(
-        MODEL_NAME,
+        model_override or MODEL_NAME,
         deps_type=AgentDeps,
         output_type=AgentReply,
         retries=2,
@@ -254,30 +264,34 @@ async def execute_hybrid_command(
         return scoped_redirect
 
     if not force_backup and _AGENT_INSTANCE is not None:
-        holder: Dict[str, Any] = {}
-        deps = AgentDeps(
-            supabase=supabase,
-            db=db,
-            gate=gate,
-            actor_id=actor_id,
-            actor_role=actor_role,
-            queued_action_holder=holder,
-        )
-        try:
-            result = await asyncio.wait_for(
-                _AGENT_INSTANCE.run(prompt, deps=deps),
-                timeout=12.0,
+        candidate_models = get_pydantic_candidate_models()
+        for idx, cand_model in enumerate(candidate_models):
+            holder: Dict[str, Any] = {}
+            deps = AgentDeps(
+                supabase=supabase,
+                db=db,
+                gate=gate,
+                actor_id=actor_id,
+                actor_role=actor_role,
+                queued_action_holder=holder,
             )
-            out: AgentReply = result.output
-            return {
-                "answer": out.answer,
-                "engine": "saarthi_ai",
-                "queued_action": holder.get("action"),
-                "ui_action": out.ui_action.model_dump() if out.ui_action else None,
-            }
-        except Exception:
-            # Automatic zero-downtime failover to deterministic backup engine
-            pass
+            ag = _AGENT_INSTANCE if (idx == 0 and cand_model == MODEL_NAME) else _build_pydantic_agent(cand_model)
+            if ag is None:
+                continue
+            try:
+                result = await asyncio.wait_for(
+                    ag.run(prompt, deps=deps),
+                    timeout=20.0,
+                )
+                out: AgentReply = result.output
+                return {
+                    "answer": out.answer,
+                    "engine": "saarthi_ai",
+                    "queued_action": holder.get("action"),
+                    "ui_action": out.ui_action.model_dump() if out.ui_action else None,
+                }
+            except Exception:
+                continue
 
     return run_deterministic_command_fallback(
         prompt=prompt,

@@ -3,7 +3,6 @@ import axios from "axios";
 import { supabase } from "../lib/supabase";
 import {
   Bell,
-  Sparkles,
   ShieldCheck,
   Check,
   X,
@@ -14,6 +13,7 @@ import {
   Clock,
   CheckCircle2,
 } from "lucide-react";
+import SaarthiAiCrest from "./ui/SaarthiAiCrest";
 
 const API_BASE_URL =
   import.meta.env?.VITE_API_URL ||
@@ -221,7 +221,7 @@ export default function AgentCommandDrawer({ onNavigate }) {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/60 flex items-center justify-center text-amber-300">
-                    <Sparkles className="w-4 h-4" />
+                    <SaarthiAiCrest className="w-4 h-4" />
                   </div>
                   <div>
                     <h2 className="text-base font-black">Saarthi Agent Hub</h2>

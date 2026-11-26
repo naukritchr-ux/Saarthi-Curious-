@@ -1,7 +1,6 @@
 import { useState, useRef } from "react";
 import axios from "axios";
 import {
-  Sparkles,
   FileText,
   PlayCircle,
   Loader2,
@@ -9,6 +8,7 @@ import {
   CheckCircle2,
   Upload,
 } from "lucide-react";
+import SaarthiAiCrest from "./ui/SaarthiAiCrest";
 
 const API_BASE_URL =
   import.meta.env?.VITE_API_URL ||
@@ -116,7 +116,7 @@ export default function ModuleAiGeneratorBar({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-indigo-500/25 border border-indigo-300/60 flex items-center justify-center text-indigo-100">
-            <Sparkles className="w-4 h-4" />
+            <SaarthiAiCrest className="w-4 h-4" />
           </div>
           <div>
             <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-200 block">
@@ -233,7 +233,7 @@ export default function ModuleAiGeneratorBar({
               </>
             ) : (
               <>
-                <Sparkles className="w-3.5 h-3.5" />
+                <SaarthiAiCrest className="w-3.5 h-3.5" />
                 <span>Generate Description &amp; Quiz</span>
               </>
             )}

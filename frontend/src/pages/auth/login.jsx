@@ -455,6 +455,75 @@ export default function Login({ logoSrc = DEFAULT_LOGO_SRC }) {
           transform: translateY(0px);
           filter: brightness(0.97);
         }
+
+        /* =====================================================================
+           6. AUTHENTICATION KINETIC ORBITAL LOADER OVERLAY
+        ===================================================================== */
+        @keyframes authOrbitCW {
+          from { transform: rotate(0deg); }
+          to   { transform: rotate(360deg); }
+        }
+        @keyframes authOrbitCCW {
+          from { transform: rotate(360deg); }
+          to   { transform: rotate(0deg); }
+        }
+        @keyframes authCorePulse {
+          0%, 100% { transform: scale(0.94); box-shadow: 0 0 18px rgba(255, 255, 255, 0.28); }
+          50%      { transform: scale(1.06); box-shadow: 0 0 32px rgba(255, 255, 255, 0.72), 0 0 54px rgba(148, 163, 184, 0.42); }
+        }
+        @keyframes authProgressSweep {
+          0%   { transform: translateX(-65%); }
+          100% { transform: translateX(165%); }
+        }
+        @keyframes authEqualizer {
+          0%, 100% { transform: scaleY(0.45); opacity: 0.45; }
+          50%      { transform: scaleY(1); opacity: 1; }
+        }
+
+        .auth-loader-overlay {
+          background: radial-gradient(
+            circle at 50% 50%,
+            rgba(16, 20, 32, 0.90) 0%,
+            rgba(7, 9, 14, 0.94) 80%
+          );
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+        }
+        .auth-ring-outer {
+          background: conic-gradient(
+            from 0deg,
+            transparent 0deg 80deg,
+            rgba(226, 232, 240, 0.35) 140deg,
+            #E2E8F0 240deg,
+            #FFFFFF 310deg,
+            transparent 360deg
+          );
+          -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+          animation: authOrbitCW 1.1s linear infinite;
+        }
+        .auth-ring-inner {
+          border: 2px dashed rgba(255, 255, 255, 0.72);
+          animation: authOrbitCCW 2.1s linear infinite;
+        }
+        .auth-core-orb {
+          animation: authCorePulse 1.8s ease-in-out infinite;
+        }
+        .auth-progress-bar {
+          animation: authProgressSweep 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        .auth-eq-bar {
+          animation: authEqualizer 0.9s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .auth-ring-outer,
+          .auth-ring-inner,
+          .auth-core-orb,
+          .auth-progress-bar,
+          .auth-eq-bar {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       {/* =====================================================================
@@ -514,9 +583,41 @@ export default function Login({ logoSrc = DEFAULT_LOGO_SRC }) {
             RIGHT COLUMN (7 COLS): BIGGER, CLEARER SIGN-IN BOX + IVORY BUTTON
         =================================================================== */}
         <div className="lg:col-span-7">
-          <div className="signin-platinum-gold-panel rounded-3xl p-8 sm:p-11 space-y-7">
+          <div className="signin-platinum-gold-panel relative overflow-hidden rounded-3xl p-8 sm:p-11 space-y-7">
             <div className="signin-ambient-orb-1" />
             <div className="signin-ambient-orb-2" />
+
+            {/* PURE WHITE TEXT-FREE KINETIC BUFFERING OVERLAY */}
+            {loading && (
+              <div
+                role="status"
+                aria-live="polite"
+                aria-label="Loading"
+                className="auth-loader-overlay absolute inset-0 z-40 rounded-3xl flex flex-col items-center justify-center p-8 space-y-6 transition-opacity duration-200"
+              >
+                {/* Dual Counter-Rotating Pure-White Orbital Rings + Core */}
+                <div className="relative w-24 h-24 flex items-center justify-center">
+                  <div className="auth-ring-outer absolute inset-0 rounded-full" />
+                  <div className="auth-ring-inner absolute inset-2.5 rounded-full" />
+                  <div className="auth-core-orb w-12 h-12 rounded-full bg-white/15 border border-white/80 flex items-center justify-center">
+                    <span className="w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_14px_#FFFFFF]" />
+                  </div>
+                </div>
+
+                {/* Equalizer Bars + Shimmer Track (Zero Text) */}
+                <div className="flex items-end gap-1.5 h-5">
+                  <span className="auth-eq-bar w-1 h-4 bg-white rounded-full" />
+                  <span className="auth-eq-bar w-1 h-5 bg-white/90 rounded-full" style={{ animationDelay: "0.14s" }} />
+                  <span className="auth-eq-bar w-1 h-3 bg-white/80 rounded-full" style={{ animationDelay: "0.28s" }} />
+                  <span className="auth-eq-bar w-1 h-5 bg-white/95 rounded-full" style={{ animationDelay: "0.42s" }} />
+                  <span className="auth-eq-bar w-1 h-4 bg-white rounded-full" style={{ animationDelay: "0.56s" }} />
+                </div>
+
+                <div className="w-48 h-1 rounded-full bg-white/15 overflow-hidden relative">
+                  <div className="auth-progress-bar h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-white to-slate-200" />
+                </div>
+              </div>
+            )}
 
             {/* ================= MODE: LOGIN ================= */}
             {mode === "login" && (

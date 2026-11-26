@@ -378,12 +378,48 @@ def ai_chat(
             ),
         }
 
-    # 3. Check if user is asking to schedule/book/timetable
+    # 3. Check if user is asking to schedule/book/timetable (exclude read-only schedule queries)
     lower_msg = msg.lower()
-    is_schedule_intent = any(w in lower_msg for w in [
-        "schedule", "book", "set meeting", "set a meeting", "create meeting", "plan a meeting",
-        "add meeting", "timetable", "time table", "set schedule", "appointment", "protect focus"
-    ])
+    is_read_query = any(
+        q in lower_msg
+        for q in (
+            "what is on",
+            "what's on",
+            "whats on",
+            "what do i have",
+            "do i have",
+            "show my schedule",
+            "my agenda",
+            "free slots",
+            "available slots",
+        )
+    ) or (
+        lower_msg.strip().endswith("?")
+        and not any(
+            verb in lower_msg
+            for verb in ("book", "set ", "create ", "add ", "plan ", "schedule a ", "schedule with ")
+        )
+    )
+
+    is_schedule_intent = (not is_read_query) and any(
+        w in lower_msg
+        for w in [
+            "book",
+            "set meeting",
+            "set a meeting",
+            "create meeting",
+            "plan a meeting",
+            "add meeting",
+            "timetable",
+            "time table",
+            "set schedule",
+            "appointment",
+            "protect focus",
+            "schedule a ",
+            "schedule with ",
+            "schedule ",
+        ]
+    )
 
     if is_schedule_intent:
         # Extract explicit email if provided
@@ -492,8 +528,19 @@ def ai_chat(
             "needs_consent": True,
         }
 
-    # 3. Check for agenda questions
-    if "today" in lower_msg or "agenda" in lower_msg or "what" in lower_msg:
+    # 3. Check for explicit agenda listing questions
+    if any(
+        k in lower_msg
+        for k in (
+            "what is on my schedule",
+            "what's on my schedule",
+            "what do i have today",
+            "my agenda",
+            "today's agenda",
+            "show schedule",
+            "today's schedule",
+        )
+    ):
         events = db.query(CalendarEvent).filter(CalendarEvent.admin_id == admin_id, CalendarEvent.date == today).all()
         tasks = db.query(Task).filter(Task.admin_id == admin_id, Task.date == today).all()
 
@@ -506,10 +553,46 @@ def ai_chat(
             "reply": f"Here is your agenda for today:\n" + "\n".join(summary_lines)
         }
 
-    if "focus" in lower_msg:
+    if "focus" in lower_msg and ("window" in lower_msg or "best" in lower_msg):
         return {
             "reply": "Based on your calendar density, the best focus window is **2:00 PM – 4:00 PM**. You have uninterrupted time with zero overlapping commitments."
         }
+
+    # Try live Groq response with today's schedule context for conversational calendar queries
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if groq_key:
+        try:
+            from groq import Groq
+            from services.ai.model_router import groq_chat_with_failover
+            events = db.query(CalendarEvent).filter(CalendarEvent.admin_id == admin_id, CalendarEvent.date == today).all()
+            tasks = db.query(Task).filter(Task.admin_id == admin_id, Task.date == today).all()
+            cal_ctx = "\n".join(
+                [f"- Event: {e.title} ({e.start_time.strftime('%H:%M') if e.start_time else 'All day'})" for e in events]
+                + [f"- Task: {t.title}" for t in tasks]
+            ) or "(No events or tasks scheduled today)"
+            client = Groq(api_key=groq_key)
+            resp = groq_chat_with_failover(
+                client,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            f"You are Saarthi Calendar & Scheduling AI for admin #{admin_id}. Today is {today.isoformat()}.\n"
+                            f"Today's Calendar:\n{cal_ctx}\n"
+                            "Answer concisely in 2-3 sentences based strictly on calendar context and offer to schedule a slot if relevant."
+                        ),
+                    },
+                    {"role": "user", "content": msg},
+                ],
+                temperature=0.4,
+                max_tokens=250,
+                preferred_model=os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b"),
+            )
+            ai_text = (resp.choices[0].message.content or "").strip()
+            if ai_text:
+                return {"reply": ai_text, "engine": "saarthi_ai"}
+        except Exception as e:
+            print(f"[Calendar AI Groq fallback]: {e}")
 
     return {
         "reply": f"I am your dedicated Saarthi Scheduler Assistant. You can ask me to schedule any meeting (e.g. *'Schedule 1:1 with Rahul tomorrow at 3 PM'*), check for focus windows, or view your agenda."

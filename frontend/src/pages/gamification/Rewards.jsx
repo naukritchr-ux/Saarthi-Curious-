@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import MainLayout from "../../layout/mainLayout";
 import { API_BASE } from "../../config/api";
+import kpiGoldClean from "../../assets/medals/kpi_gold_clean.png";
+import kpiSilverClean from "../../assets/medals/kpi_silver_clean.png";
 
 const API_BASE_URL =
   import.meta.env?.VITE_API_URL ||
@@ -281,8 +283,11 @@ const REWARDS_BADGES = [
 // ============================================================================
 // 3. BRIGHT, LUMINOUS PNG MEDAL RENDERER (ZERO DIMMING — FULL LIGHT PRESERVED)
 // ============================================================================
-function BrightShiningMedal({ badge, size = 100, delayIdx = 0 }) {
-  const resolved = useMemo(() => resolveMedalPngForBadge(badge), [badge]);
+function BrightShiningMedal({ badge, size = 100, delayIdx = 0, overrideSrc = null }) {
+  const resolvedBase = useMemo(() => resolveMedalPngForBadge(badge), [badge]);
+  const resolved = overrideSrc
+    ? { src: overrideSrc, isDedicatedTierAsset: true }
+    : resolvedBase;
   const [imgFailed, setImgFailed] = useState(false);
 
   const tier = badge.tier || "gold";
@@ -1268,6 +1273,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               barCls: "from-slate-300 via-white to-slate-200",
               barWidth: `${Math.max(8, Math.round((kpiStats.total / 15) * 100))}%`,
               sampleBadge: REWARDS_BADGES[0],
+              kpiSrc: kpiGoldClean,
             },
             {
               id: "gold",
@@ -1280,6 +1286,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               barCls: "from-amber-400 via-yellow-200 to-white",
               barWidth: `${Math.max(8, Math.round((kpiStats.gold / 5) * 100))}%`,
               sampleBadge: REWARDS_BADGES[4],
+              kpiSrc: kpiGoldClean,
             },
             {
               id: "silver",
@@ -1292,6 +1299,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               barCls: "from-slate-300 via-slate-100 to-white",
               barWidth: `${Math.max(8, Math.round((kpiStats.silver / 5) * 100))}%`,
               sampleBadge: REWARDS_BADGES[5],
+              kpiSrc: kpiSilverClean,
             },
             {
               id: "bronze",
@@ -1337,6 +1345,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                   <div className="shrink-0">
                     <BrightShiningMedal
                       badge={card.sampleBadge}
+                      overrideSrc={card.kpiSrc || null}
                       size={66}
                       delayIdx={idx}
                     />

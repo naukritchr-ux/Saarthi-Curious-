@@ -202,8 +202,10 @@ Guidelines:
 
     try:
         from groq import Groq
+        from services.ai.model_router import groq_chat_with_failover
+
         client = Groq(api_key=groq_api_key)
-        
+
         chat_messages = [{"role": "system", "content": system_prompt}]
         for m in req.messages:
             chat_messages.append({
@@ -214,11 +216,12 @@ Guidelines:
         loop = asyncio.get_event_loop()
         response = await loop.run_in_executor(
             None,
-            lambda: client.chat.completions.create(
-                model=model_name,
+            lambda: groq_chat_with_failover(
+                client,
                 messages=chat_messages,
                 temperature=0.6,
                 max_tokens=600,
+                preferred_model=model_name,
             )
         )
         reply = response.choices[0].message.content.strip()

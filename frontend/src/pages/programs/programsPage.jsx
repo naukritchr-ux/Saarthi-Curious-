@@ -104,6 +104,7 @@ export default function ProgramsManagement({
   backgroundSrc = DEFAULT_DARK_STUDY_BG,
 }) {
   const navigate = useNavigate();
+  const isAdmin = [1, 2].includes(Number(localStorage.getItem("role_id")));
 
   const [programs, setPrograms] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -615,14 +616,16 @@ export default function ProgramsManagement({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => navigate("/programs/create")}
-              className="btn-sanctuary-gold px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-[0.12em] inline-flex items-center gap-2 cursor-pointer ml-auto"
-            >
-              <Plus className="w-4 h-4 stroke-[2.6]" />
-              <span>Create Program</span>
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => navigate("/programs/create")}
+                className="btn-sanctuary-gold px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-[0.12em] inline-flex items-center gap-2 cursor-pointer ml-auto"
+              >
+                <Plus className="w-4 h-4 stroke-[2.6]" />
+                <span>Create Program</span>
+              </button>
+            )}
           </header>
 
           {/* -----------------------------------------------------------------
@@ -863,7 +866,11 @@ export default function ProgramsManagement({
                 return (
                   <article
                     key={prog.id}
-                    onClick={() => navigate(`/programs/${prog.id}`, { state: { program: prog } })}
+                    onClick={() =>
+                      navigate(isAdmin ? `/programs/${prog.id}` : `/program/${prog.id}`, {
+                        state: { program: prog },
+                      })
+                    }
                     className="dark-program-card group rounded-3xl overflow-hidden flex flex-col justify-between cursor-pointer"
                   >
                     {/* Classical Gold Corner Bookplate Accents */}
@@ -935,35 +942,42 @@ export default function ProgramsManagement({
                               type="button"
                               onClick={() => {
                                 setOpenMenuId(null);
-                                navigate(`/programs/${prog.id}`, { state: { program: prog } });
+                                navigate(
+                                  isAdmin ? `/programs/${prog.id}` : `/program/${prog.id}`,
+                                  { state: { program: prog } }
+                                );
                               }}
                               className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#FFFDF8] hover:bg-white/10 flex items-center gap-2 cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5 text-[#F6DC93]" />
                               <span>View Program</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                navigate(`/programs/${prog.id}/edit`);
-                              }}
-                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#FFFDF8] hover:bg-white/10 flex items-center gap-2 cursor-pointer"
-                            >
-                              <Pencil className="w-3.5 h-3.5 text-[#86EFAC]" />
-                              <span>Edit Syllabus</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                setDeleteTarget(prog);
-                              }}
-                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-rose-300 hover:bg-rose-500/15 flex items-center gap-2 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Delete</span>
-                            </button>
+                            {isAdmin && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    navigate(`/programs/${prog.id}/edit`);
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#FFFDF8] hover:bg-white/10 flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5 text-[#86EFAC]" />
+                                  <span>Edit Syllabus</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    setDeleteTarget(prog);
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-rose-300 hover:bg-rose-500/15 flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
+                                </button>
+                              </>
+                            )}
                           </div>
                         )}
                       </div>

@@ -1,52 +1,105 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const COLORS = [
-  "#fbbf24",  // bright amber
-  "#a855f7",  // bright purple
-  "#2dd4bf",  // bright teal
-  "#3b82f6",  // bright blue
-  "#ec4899",  // bright pink
-  "#f43f5e",  // bright rose
-  "#22c55e",  // bright emerald
+  "#fbbf24", // warm gold
+  "#a855f7", // vivid violet
+  "#2dd4bf", // bright teal
+  "#38bdf8", // electric sky
+  "#ec4899", // luminous pink
+  "#34d399", // emerald jade
+  "#f43f5e", // rose coral
 ];
 
-function polar(cx, cy, r, angleDeg) {
-  const a = ((angleDeg - 90) * Math.PI) / 180;
-  return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+function shadeHex(hex, factor = 0.6) {
+  const h = (hex || "#8b5cf6").replace("#", "");
+  const r = Math.min(255, Math.max(0, Math.round(parseInt(h.slice(0, 2), 16) * factor)));
+  const g = Math.min(255, Math.max(0, Math.round(parseInt(h.slice(2, 4), 16) * factor)));
+  const b = Math.min(255, Math.max(0, Math.round(parseInt(h.slice(4, 6), 16) * factor)));
+  const to2 = (n) => n.toString(16).padStart(2, "0");
+  return `#${to2(r)}${to2(g)}${to2(b)}`;
 }
 
-function PieSlice({ cx, cy, r, startAngle, endAngle, fill }) {
-  const innerR = r * 0.55;
-  const start = polar(cx, cy, r, endAngle);
-  const end = polar(cx, cy, r, startAngle);
-  const innerStart = polar(cx, cy, innerR, endAngle);
-  const innerEnd = polar(cx, cy, innerR, startAngle);
-  const largeArc = endAngle - startAngle > 180 ? 1 : 0;
-  const path = [
-    `M ${start.x} ${start.y}`,
-    `A ${r} ${r} 0 ${largeArc} 0 ${end.x} ${end.y}`,
-    `L ${innerEnd.x} ${innerEnd.y}`,
-    `A ${innerR} ${innerR} 0 ${largeArc} 1 ${innerStart.x} ${innerStart.y}`,
+function projectPoint(cx, cy, r, deg, tiltY) {
+  const rad = ((deg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad) * tiltY,
+  };
+}
+
+/**
+ * Generates an SVG ring sector (top or bottom cap of the 3D donut slice).
+ */
+function buildCapPath(cx, cy, outerR, innerR, startDeg, endDeg, tiltY) {
+  const span = endDeg - startDeg;
+  if (span <= 0.1) return "";
+  // Clamp near-360deg single slice slightly so SVG elliptical arcs never collapse
+  const safeEnd = span >= 359.8 ? startDeg + 359.7 : endDeg;
+  const p1 = projectPoint(cx, cy, outerR, startDeg, tiltY);
+  const p2 = projectPoint(cx, cy, outerR, safeEnd, tiltY);
+  const p3 = projectPoint(cx, cy, innerR, safeEnd, tiltY);
+  const p4 = projectPoint(cx, cy, innerR, startDeg, tiltY);
+  const large = safeEnd - startDeg > 180 ? 1 : 0;
+
+  return [
+    `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+    `A ${outerR} ${(outerR * tiltY).toFixed(2)} 0 ${large} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+    `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+    `A ${innerR} ${(innerR * tiltY).toFixed(2)} 0 ${large} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
     "Z",
   ].join(" ");
-  return <path d={path} fill={fill} />;
 }
 
-function darken(hex, amount = 0.55) {
-  const h = hex.replace("#", "");
-  const r = Math.floor(parseInt(h.slice(0, 2), 16) * amount);
-  const g = Math.floor(parseInt(h.slice(2, 4), 16) * amount);
-  const b = Math.floor(parseInt(h.slice(4, 6), 16) * amount);
-  const hex2 = (n) => n.toString(16).padStart(2, "0");
-  return `#${hex2(r)}${hex2(g)}${hex2(b)}`;
+/**
+ * Builds an extruded curved cylindrical wall between two angles along radius `r`.
+ */
+function buildArcWallPath(cx, cy, r, startDeg, endDeg, topYOffset, depth, tiltY) {
+  const span = endDeg - startDeg;
+  if (span <= 0.1) return "";
+  const safeEnd = span >= 359.8 ? startDeg + 359.7 : endDeg;
+  const t1 = projectPoint(cx, cy + topYOffset, r, startDeg, tiltY);
+  const t2 = projectPoint(cx, cy + topYOffset, r, safeEnd, tiltY);
+  const b2 = projectPoint(cx, cy + topYOffset + depth, r, safeEnd, tiltY);
+  const b1 = projectPoint(cx, cy + topYOffset + depth, r, startDeg, tiltY);
+  const large = safeEnd - startDeg > 180 ? 1 : 0;
+
+  return [
+    `M ${t1.x.toFixed(2)} ${t1.y.toFixed(2)}`,
+    `A ${r} ${(r * tiltY).toFixed(2)} 0 ${large} 1 ${t2.x.toFixed(2)} ${t2.y.toFixed(2)}`,
+    `L ${b2.x.toFixed(2)} ${b2.y.toFixed(2)}`,
+    `A ${r} ${(r * tiltY).toFixed(2)} 0 ${large} 0 ${b1.x.toFixed(2)} ${b1.y.toFixed(2)}`,
+    "Z",
+  ].join(" ");
+}
+
+/**
+ * Splits an angle interval [startDeg, endDeg] whenever it crosses screen-space
+ * horizontal/vertical seams (0, 90, 180, 270) so outer vs inner front/back
+ * cylindrical walls always sort cleanly back-to-front without z-fighting.
+ */
+function splitArcAtSeams(startDeg, endDeg) {
+  const seams = [-360, -270, -180, -90, 0, 90, 180, 270, 360, 450, 540, 630, 720];
+  const cuts = [startDeg];
+  seams.forEach((s) => {
+    if (s > startDeg + 0.1 && s < endDeg - 0.1) cuts.push(s);
+  });
+  cuts.push(endDeg);
+  const parts = [];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    parts.push([cuts[i], cuts[i + 1]]);
+  }
+  return parts;
 }
 
 export default function UserDistribution3D({ data = [] }) {
   const rows = useMemo(() => {
-    // Deduplicate and aggregate graph data by role to fix duplicate user analysis data
     const map = new Map();
     (data || []).forEach((d) => {
-      const name = d.display_name || d.role_name || (d.role_id ? `Role ${d.role_id}` : "") || "User";
+      const name =
+        d.display_name ||
+        d.role_name ||
+        (d.role_id ? `Role ${d.role_id}` : "") ||
+        "User";
       const val = Number(d.count ?? d.value ?? 0);
       if (val > 0) {
         if (map.has(name)) {
@@ -62,9 +115,46 @@ export default function UserDistribution3D({ data = [] }) {
     }));
   }, [data]);
 
-  const total = rows.reduce((s, r) => s + r.value, 0);
+  const total = useMemo(() => rows.reduce((s, r) => s + r.value, 0), [rows]);
 
-  const slices = useMemo(() => {
+  // Continuous silky orbital rotation (pauses smoothly while inspecting a slice)
+  const [spinDeg, setSpinDeg] = useState(18);
+  const [hoveredName, setHoveredName] = useState(null);
+  const isPausedRef = useRef(false);
+
+  useEffect(() => {
+    isPausedRef.current = hoveredName !== null;
+  }, [hoveredName]);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (prefersReduced) return undefined;
+
+    let rafId;
+    let lastTs = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (!isPausedRef.current) {
+        setSpinDeg((prev) => (prev + dt * 20) % 360);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  // Subtle 3D breathing tilt angle coupled to orbital rotation
+  const tiltY = 0.56 + Math.sin((spinDeg * Math.PI) / 180) * 0.03;
+  const cx = 130;
+  const cy = 84;
+  const outerR = 96;
+  const innerR = 54;
+  const baseDepth = 20;
+
+  const baseSlices = useMemo(() => {
     let acc = 0;
     return rows.map((r) => {
       const angle = total > 0 ? (r.value / total) * 360 : 0;
@@ -74,144 +164,298 @@ export default function UserDistribution3D({ data = [] }) {
     });
   }, [rows, total]);
 
-  const LAYERS = 14;
-  const LAYER_GAP = 1.6;
+  // Painter-sorted 3D geometry primitives
+  const { walls, topCaps } = useMemo(() => {
+    const wallList = [];
+    const capList = [];
+
+    baseSlices.forEach((s) => {
+      const startDeg = s.start + spinDeg;
+      const endDeg = s.end + spinDeg;
+      const midDeg = (startDeg + endDeg) / 2;
+      const isHovered = hoveredName === s.name;
+      const liftY = isHovered ? -8 : 0;
+      const depth = isHovered ? baseDepth + 4 : baseDepth;
+      const popOffset = isHovered ? 4 : 0;
+      const midRad = ((midDeg - 90) * Math.PI) / 180;
+      const ox = cx + Math.cos(midRad) * popOffset;
+      const oy = cy + Math.sin(midRad) * popOffset * tiltY;
+
+      splitArcAtSeams(startDeg, endDeg).forEach(([a0, a1]) => {
+        const m = (a0 + a1) / 2;
+        const mRad = ((m - 90) * Math.PI) / 180;
+        const sinVal = Math.sin(mRad); // > 0 means lower (front) half of screen
+
+        // Front half sees outer curved wall; back half sees inner hole wall
+        if (sinVal >= -0.02) {
+          wallList.push({
+            key: `out-${s.name}-${a0.toFixed(1)}`,
+            zOrder: sinVal,
+            d: buildArcWallPath(ox, oy, outerR, a0, a1, liftY, depth, tiltY),
+            fill: shadeHex(s.color, isHovered ? 0.72 : 0.56),
+            stroke: shadeHex(s.color, 0.35),
+            name: s.name,
+          });
+        } else {
+          wallList.push({
+            key: `in-${s.name}-${a0.toFixed(1)}`,
+            zOrder: sinVal - 1.5, // inner back wall stays behind top foreground caps
+            d: buildArcWallPath(ox, oy, innerR, a0, a1, liftY, depth, tiltY),
+            fill: shadeHex(s.color, 0.42),
+            stroke: shadeHex(s.color, 0.28),
+            name: s.name,
+          });
+        }
+      });
+
+      capList.push({
+        key: `cap-${s.name}`,
+        zOrder: Math.sin(((midDeg - 90) * Math.PI) / 180) + (isHovered ? 2 : 0),
+        d: buildCapPath(ox, oy + liftY, outerR, innerR, startDeg, endDeg, tiltY),
+        fill: isHovered ? shadeHex(s.color, 1.12) : s.color,
+        stroke: "rgba(15, 23, 42, 0.75)",
+        color: s.color,
+        isHovered,
+        name: s.name,
+      });
+    });
+
+    wallList.sort((a, b) => a.zOrder - b.zOrder);
+    capList.sort((a, b) => a.zOrder - b.zOrder);
+    return { walls: wallList, topCaps: capList };
+  }, [baseSlices, spinDeg, hoveredName, tiltY]);
+
+  const activeSlice = useMemo(
+    () => rows.find((r) => r.name === hoveredName) || null,
+    [rows, hoveredName]
+  );
 
   return (
     <div
-      className="rounded-[22px] p-6 admin-panel-border"
+      className="rounded-[22px] p-5 admin-panel-border h-full flex flex-col justify-between"
       style={{
-        background: "rgba(15,15,24,0.78)",
-        minHeight: 320,
-        display: "flex",
-        flexDirection: "column",
+        background: "linear-gradient(155deg, rgba(19, 21, 38, 0.92) 0%, rgba(12, 13, 24, 0.94) 100%)",
+        minHeight: 330,
       }}
     >
-      <div className="flex items-center justify-between mb-4">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2 mb-2">
         <div>
-          <h3 className="text-sm font-bold text-white">User Distribution</h3>
-          <p className="text-[10px] text-purple-200/60 mt-0.5">Across all roles</p>
+          <h3 className="text-sm font-bold text-white flex items-center gap-2">
+            <span
+              className="inline-block w-2 h-2 rounded-full bg-violet-400 animate-pulse"
+              style={{ boxShadow: "0 0 10px #a78bfa" }}
+            />
+            <span>User Distribution</span>
+          </h3>
+          <p className="text-[11px] text-purple-200/70 mt-0.5">
+            Live dynamic 3D breakdown across all roles
+          </p>
         </div>
         <span
-          className="text-[10px] text-purple-200/80 rounded-full px-2.5 py-1"
+          className="text-[10.5px] font-semibold text-purple-100 rounded-full px-2.5 py-0.5 shrink-0"
           style={{
-            background: "rgba(255,255,255,0.06)",
-            border: "1px solid rgba(255,255,255,0.12)",
+            background: "rgba(139, 92, 246, 0.18)",
+            border: "1px solid rgba(167, 139, 250, 0.45)",
           }}
         >
-          Total Users
+          {total} Users
         </span>
       </div>
 
-      <div className="flex items-center gap-6 flex-1">
-        {/* Rotating 3D disc */}
-        <div
-          className="relative shrink-0"
-          style={{ width: 230, height: 230, perspective: 800 }}
-        >
-          {/* Ground glow under the disc */}
+      {/* Dynamic 3D Circular Donut + Responsive Legend */}
+      <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4 flex-1">
+        {/* True Projected 3D Spinning Donut Viewport */}
+        <div className="relative w-full max-w-[250px] flex flex-col items-center justify-center shrink-0">
+          {/* Ambient neon floor glow under the 3D cylinder */}
           <div
             style={{
               position: "absolute",
               left: "50%",
-              bottom: 6,
+              bottom: 10,
               transform: "translateX(-50%)",
-              width: 180,
-              height: 26,
+              width: 175,
+              height: 30,
               background:
-                "radial-gradient(ellipse at center, rgba(139,92,246,0.55), rgba(34,211,238,0.2) 45%, transparent 75%)",
-              filter: "blur(14px)",
+                "radial-gradient(ellipse at center, rgba(168,85,247,0.58) 0%, rgba(56,189,248,0.24) 48%, transparent 76%)",
+              filter: "blur(12px)",
               pointerEvents: "none",
             }}
           />
 
-          <div
+          <svg
+            viewBox="0 0 260 190"
+            className="w-full h-auto max-h-[185px] overflow-visible select-none"
             style={{
-              position: "absolute",
-              inset: 0,
-              transformStyle: "preserve-3d",
-              animation: "wheel3DSpin 24s linear infinite",
+              filter: "drop-shadow(0 12px 24px rgba(10, 6, 28, 0.85))",
             }}
           >
-            {Array.from({ length: LAYERS }).map((_, i) => {
-              const depth = (LAYERS - 1 - i) * LAYER_GAP;
-              const isTop = i === LAYERS - 1;
-              return (
-                <svg
-                  key={i}
-                  viewBox="0 0 200 200"
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    transform: `translateZ(${depth}px)`,
-                    filter: isTop
-                      ? "drop-shadow(0 0 32px rgba(139,92,246,0.75))"
-                      : "brightness(0.5)",
-                    opacity: isTop ? 1 : 0.92,
-                  }}
-                >
-                  <circle cx="100" cy="100" r="90" fill="#0a0a14" />
-                  {slices.map((s, idx) => (
-                    <PieSlice
-                      key={idx}
-                      cx={100}
-                      cy={100}
-                      r={88}
-                      startAngle={s.start}
-                      endAngle={s.end}
-                      fill={isTop ? s.color : darken(s.color, 0.7)}
-                    />
-                  ))}
-                  <circle cx="100" cy="100" r="48" fill="#0a0a14" />
-                </svg>
-              );
-            })}
-          </div>
+            <defs>
+              <radialGradient id="donutCoreGlow" cx="50%" cy="45%" r="55%">
+                <stop offset="0%" stopColor="rgba(167,139,250,0.34)" />
+                <stop offset="65%" stopColor="rgba(15,18,36,0.92)" />
+                <stop offset="100%" stopColor="rgba(9,11,22,0.98)" />
+              </radialGradient>
+              <linearGradient id="rimHighlight" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="rgba(255,255,255,0.42)" />
+                <stop offset="50%" stopColor="rgba(167,139,250,0.16)" />
+                <stop offset="100%" stopColor="rgba(56,189,248,0.35)" />
+              </linearGradient>
+            </defs>
 
-          {/* Center label (not tilted) */}
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              pointerEvents: "none",
-            }}
-          >
-            <p
-              className="text-3xl font-black text-white"
-              style={{
-                textShadow:
-                  "0 0 16px rgba(139,92,246,0.95), 0 0 34px rgba(34,211,238,0.55)",
-              }}
-            >
-              {total}
-            </p>
-            <p className="text-[10px] text-purple-200/80 tracking-[0.2em] uppercase mt-1">
-              Total Users
-            </p>
-          </div>
+            {/* Grounded shadow ellipse */}
+            <ellipse
+              cx={cx}
+              cy={cy + baseDepth + 6}
+              rx={outerR * 0.96}
+              ry={outerR * tiltY * 0.96}
+              fill="rgba(4, 6, 16, 0.72)"
+            />
+
+            {total > 0 ? (
+              <>
+                {/* 1. 3D Extruded Side Walls */}
+                {walls.map((w) => (
+                  <path
+                    key={w.key}
+                    d={w.d}
+                    fill={w.fill}
+                    stroke={w.fill}
+                    strokeWidth="0.6"
+                    onMouseEnter={() => setHoveredName(w.name)}
+                    onMouseLeave={() => setHoveredName(null)}
+                    className="cursor-pointer"
+                  />
+                ))}
+
+                {/* 2. Glowing Recessed Core Disc inside Donut Hole */}
+                <ellipse
+                  cx={cx}
+                  cy={cy + 3}
+                  rx={innerR - 2}
+                  ry={(innerR - 2) * tiltY}
+                  fill="url(#donutCoreGlow)"
+                  stroke="rgba(167,139,250,0.38)"
+                  strokeWidth="1"
+                />
+
+                {/* 3. Sculpted Top Caps */}
+                {topCaps.map((c) => (
+                  <path
+                    key={c.key}
+                    d={c.d}
+                    fill={c.fill}
+                    stroke={c.isHovered ? "#FFFFFF" : c.stroke}
+                    strokeWidth={c.isHovered ? "1.6" : "0.9"}
+                    onMouseEnter={() => setHoveredName(c.name)}
+                    onMouseLeave={() => setHoveredName(null)}
+                    className="cursor-pointer transition-opacity"
+                  />
+                ))}
+
+                {/* 4. Subtle Specular Rim Overlay for Glassy 3D Polish */}
+                <ellipse
+                  cx={cx}
+                  cy={cy}
+                  rx={outerR}
+                  ry={outerR * tiltY}
+                  fill="none"
+                  stroke="url(#rimHighlight)"
+                  strokeWidth="1.2"
+                  pointerEvents="none"
+                />
+              </>
+            ) : (
+              <>
+                <ellipse
+                  cx={cx}
+                  cy={cy + 8}
+                  rx={outerR}
+                  ry={outerR * tiltY}
+                  fill="none"
+                  stroke="rgba(139, 92, 246, 0.35)"
+                  strokeWidth="18"
+                />
+                <ellipse
+                  cx={cx}
+                  cy={cy}
+                  rx={outerR}
+                  ry={outerR * tiltY}
+                  fill="none"
+                  stroke="rgba(167, 139, 250, 0.65)"
+                  strokeWidth="18"
+                  strokeDasharray="18 10"
+                />
+              </>
+            )}
+
+            {/* Center Telemetry Badge directly centered over the donut */}
+            <g pointerEvents="none">
+              <text
+                x={cx}
+                y={cy - 1}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontSize="24"
+                fontWeight="800"
+                style={{
+                  filter: "drop-shadow(0 0 10px rgba(167,139,250,0.9))",
+                }}
+              >
+                {activeSlice ? activeSlice.value : total}
+              </text>
+              <text
+                x={cx}
+                y={cy + 14}
+                textAnchor="middle"
+                fill="#DDD6FE"
+                fontSize="8.5"
+                fontWeight="700"
+                letterSpacing="1.3"
+              >
+                {activeSlice
+                  ? `${Math.round((activeSlice.value / (total || 1)) * 100)}% ROLE`
+                  : "TOTAL USERS"}
+              </text>
+            </g>
+          </svg>
         </div>
 
-        {/* Legend */}
-        <div className="flex-1 space-y-2 min-w-0">
-          {rows.map((r) => (
-            <div key={r.name} className="flex items-center gap-2 text-[11px]">
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ background: r.color, boxShadow: `0 0 10px ${r.color}` }}
-              />
-              <span className="text-purple-100/90 truncate flex-1">{r.name}</span>
-              <span className="text-white font-semibold tabular-nums">{r.value}</span>
-              <span className="text-purple-300/60 w-9 text-right tabular-nums">
-                {total ? Math.round((r.value / total) * 100) : 0}%
-              </span>
-            </div>
-          ))}
+        {/* Role Breakdown Legend (Interactive hover syncs with 3D slices!) */}
+        <div className="flex-1 w-full space-y-1.5 min-w-0">
+          {rows.map((r) => {
+            const pct = total ? Math.round((r.value / total) * 100) : 0;
+            const isHovered = hoveredName === r.name;
+            return (
+              <div
+                key={r.name}
+                onMouseEnter={() => setHoveredName(r.name)}
+                onMouseLeave={() => setHoveredName(null)}
+                className={`flex items-center gap-2 px-2 py-1 rounded-lg text-[11px] cursor-pointer transition ${
+                  isHovered
+                    ? "bg-white/10 border border-purple-300/45"
+                    : "border border-transparent hover:bg-white/5"
+                }`}
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{
+                    background: r.color,
+                    boxShadow: `0 0 8px ${r.color}`,
+                  }}
+                />
+                <span className="text-purple-100/95 truncate flex-1 font-medium">
+                  {r.name}
+                </span>
+                <span className="text-white font-bold tabular-nums">
+                  {r.value}
+                </span>
+                <span className="text-purple-300/75 w-8 text-right tabular-nums text-[10.5px]">
+                  {pct}%
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

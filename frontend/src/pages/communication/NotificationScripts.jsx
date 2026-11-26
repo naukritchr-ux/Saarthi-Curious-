@@ -57,6 +57,85 @@ function GlowingSLogo({ size = "md" }) {
 }
 
 // ============================================================================
+// 1B. SMALL ANIMATED AI COMPANION AVATAR (NOTIFICATION SCRIPTS TAB)
+// ============================================================================
+function NotifAiAvatar({ size = "md" }) {
+  const dim = size === "sm" ? "w-9 h-9" : "w-11 h-11";
+  return (
+    <div
+      className={`relative ${dim} flex items-center justify-center shrink-0 select-none`}
+      aria-label="Saarthi Notification AI Avatar"
+    >
+      <style>{`
+        @keyframes notifBotFloat {
+          0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+          50%      { transform: translateY(-3.5px) rotate(1.5deg); }
+        }
+        @keyframes notifEyeBlink {
+          0%, 44%, 48%, 100% { transform: scaleY(1); }
+          46%                 { transform: scaleY(0.12); }
+        }
+        @keyframes notifBeaconPing {
+          0%, 100% { opacity: 0.7; transform: scale(1); }
+          50%      { opacity: 1; transform: scale(1.3); }
+        }
+        .notif-bot-rig {
+          animation: notifBotFloat 3.2s ease-in-out infinite;
+        }
+        .notif-bot-eye {
+          transform-origin: center;
+          transform-box: fill-box;
+          animation: notifEyeBlink 4.6s ease-in-out infinite;
+        }
+        .notif-bot-beacon {
+          transform-origin: center;
+          transform-box: fill-box;
+          animation: notifBeaconPing 1.8s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .notif-bot-rig, .notif-bot-eye, .notif-bot-beacon { animation: none !important; }
+        }
+      `}</style>
+      <div className="pointer-events-none absolute inset-0 rounded-full bg-amber-300/35 blur-md" />
+      <svg
+        viewBox="0 0 64 64"
+        className="w-full h-full relative z-10 notif-bot-rig drop-shadow-[0_4px_10px_rgba(180,83,9,0.28)]"
+      >
+        <defs>
+          <linearGradient id="nbShell" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FFFBEB" />
+            <stop offset="55%" stopColor="#FDE68A" />
+            <stop offset="100%" stopColor="#D97706" />
+          </linearGradient>
+          <linearGradient id="nbVisor" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#1E1B4B" />
+            <stop offset="100%" stopColor="#0F172A" />
+          </linearGradient>
+        </defs>
+        {/* Antenna & Pulsing Signal Beacon */}
+        <line x1="32" y1="13" x2="32" y2="6" stroke="#B45309" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="32" cy="5.5" r="3.2" fill="#F59E0B" className="notif-bot-beacon" />
+        {/* Side EarPods */}
+        <rect x="8" y="26" width="5.5" height="12" rx="2.75" fill="#B45309" />
+        <rect x="50.5" y="26" width="5.5" height="12" rx="2.75" fill="#B45309" />
+        {/* Sculpted Head Dome */}
+        <rect x="13" y="13" width="38" height="33" rx="14" fill="url(#nbShell)" stroke="#92400E" strokeWidth="1.5" />
+        {/* Dark Glossy Face Visor */}
+        <rect x="18" y="20" width="28" height="18" rx="8" fill="url(#nbVisor)" />
+        {/* Expressive Blinking Eyes */}
+        <ellipse cx="26.5" cy="28" rx="2.7" ry="3.2" fill="#38BDF8" className="notif-bot-eye" />
+        <ellipse cx="37.5" cy="28" rx="2.7" ry="3.2" fill="#38BDF8" className="notif-bot-eye" />
+        {/* Friendly Smile Wave */}
+        <path d="M27.5 33.5 Q32 36.2 36.5 33.5" fill="none" stroke="#FDE047" strokeWidth="1.8" strokeLinecap="round" />
+        {/* Compact Hover Torso / Shoulder Collar */}
+        <path d="M21 48 C21 44.5 43 44.5 43 48 L40 56 C38 58 26 58 24 56 Z" fill="url(#nbShell)" stroke="#92400E" strokeWidth="1.4" />
+        <circle cx="32" cy="51.5" r="2.2" fill="#0EA5E9" />
+      </svg>
+    </div>
+  );
+}
+
+// ============================================================================
 // 2. CLEAN VECTOR SVG ICONS
 // ============================================================================
 const Icon = ({ name, className = "w-4 h-4" }) => {
@@ -367,17 +446,10 @@ function SimpleAiAssistancePanel({
 
   return (
     <div className="bg-[#FFFDF9] rounded-3xl p-5 border border-[#E5DEC9] shadow-[0_10px_28px_-12px_rgba(68,52,28,0.07)] space-y-4">
-      {/* STRICTLY: Logo + "AI Assistance" + Small Refresh Icon */}
+      {/* STRICTLY: Animated AI Avatar + "AI Assistance" + Small Refresh Icon */}
       <div className="flex items-center justify-between border-b border-[#EDE6D6] pb-3">
         <div className="flex items-center gap-2.5">
-          <img
-            src="/ai_avatar.png"
-            alt="AI Assistance"
-            className="w-9 h-9 object-contain drop-shadow-sm select-none"
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
-          />
+          <NotifAiAvatar size="md" />
           <h3 className="text-base font-black text-[#1C1917] tracking-tight">
             AI Assistance
           </h3>

@@ -2,8 +2,9 @@ import React, { useState, useMemo } from "react";
 import { 
   Users, UserCheck, UserX, Clock, Search, Plus, Download, 
   MoreHorizontal, ShieldAlert, CheckCircle2, X, MessageSquare, 
-  Sparkles, Send, Shield, Activity, KeyRound
+  Send, Shield, Activity, KeyRound
 } from "lucide-react";
+import SaarthiAiCrest from "../../components/ui/SaarthiAiCrest";
 import MainLayout from "../../layout/mainLayout";
 import caAvatarImg from "../../assets/ca_avatar.png"; // Make sure this path is correct
 
@@ -82,7 +83,7 @@ export default function UsersAndAccessPage() {
               onClick={() => setIsAiDrawerOpen(true)}
               className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition flex items-center gap-2 shadow-[0_0_20px_rgba(147,51,234,0.4)]"
             >
-              <Sparkles size={16} /> Ask Saarthi AI
+              <SaarthiAiCrest size={16} /> Ask Saarthi AI
             </button>
             <button className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-white transition flex items-center gap-2">
               <Download size={16} /> Export
@@ -234,7 +235,7 @@ export default function UsersAndAccessPage() {
                 <div className="flex justify-between items-start relative z-10">
                   <div>
                     <h2 className="text-xl font-black text-white flex items-center gap-2">
-                      <Sparkles className="text-purple-400" size={20} /> Saarthi AI
+                      <SaarthiAiCrest className="text-purple-400" size={20} /> Saarthi AI
                     </h2>
                     <p className="text-xs text-purple-300 mt-1">User Lifecycle Assistant</p>
                   </div>

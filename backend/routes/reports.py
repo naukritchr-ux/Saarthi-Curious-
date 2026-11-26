@@ -228,7 +228,11 @@ def get_learner_full_report(
             raise HTTPException(status_code=404, detail="Learner not found")
 
         if requester.role_id not in (1, 2) and requester.user_id != user_id:
-            raise HTTPException(status_code=403, detail="Not authorized to view this learner")
+            allowed_ids = ReportService(db)._compute_allowed_user_ids(
+                requester.role_id, requester.user_id
+            )
+            if not allowed_ids or user_id not in allowed_ids:
+                raise HTTPException(status_code=403, detail="Not authorized to view this learner")
 
         role = db.query(Role).filter(Role.id == learner.role_id).first()
 

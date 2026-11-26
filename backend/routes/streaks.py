@@ -11,48 +11,65 @@ router = APIRouter(prefix="/streaks", tags=["Streak Management"])
 
 @router.get("/user/{user_id}")
 def get_user_streak(user_id: int, db: Session = Depends(get_db)):
-    """Get streak data for a specific user"""
+    """Get streak data for a specific user (returns zeroed streak if user exists with no rows yet)."""
+    user = db.query(User).filter(User.user_id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
     streak = db.query(LearningStreak).filter(
         LearningStreak.user_id == user_id
     ).first()
-    
+
     if not streak:
-        raise HTTPException(status_code=404, detail="User streak not found")
-    
+        return {
+            "user_id": user_id,
+            "current_streak": 0,
+            "longest_streak": 0,
+            "last_activity_date": None,
+            "total_learning_days": 0,
+            "freezes": 0,
+            "updated_at": None
+        }
+
     return {
         "user_id": streak.user_id,
         "current_streak": streak.current_streak,
         "longest_streak": streak.longest_streak,
         "last_activity_date": streak.last_activity_date,
         "total_learning_days": streak.total_learning_days,
-        "freezes": streak.freezes,  # Add this
+        "freezes": streak.freezes,
         "updated_at": streak.updated_at
     }
 
 
 @router.get("/current")
-def get_current_user_streak(db: Session = Depends(get_db)):
-    """Get current user's streak (placeholder - needs auth)"""
-    streak = db.query(LearningStreak).first()
-    
+def get_current_user_streak(
+    current_user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Get authenticated user's own streak."""
+    streak = db.query(LearningStreak).filter(
+        LearningStreak.user_id == current_user_id
+    ).first()
+
     if not streak:
         return {
-            "user_id": 0,
+            "user_id": current_user_id,
             "current_streak": 0,
             "longest_streak": 0,
             "last_activity_date": None,
             "total_learning_days": 0,
-            "freezes": 0,  # Add this
+            "freezes": 0,
             "updated_at": None
         }
-    
+
     return {
         "user_id": streak.user_id,
         "current_streak": streak.current_streak,
         "longest_streak": streak.longest_streak,
         "last_activity_date": streak.last_activity_date,
         "total_learning_days": streak.total_learning_days,
-        "freezes": streak.freezes,  # Add this
+        "freezes": streak.freezes,
         "updated_at": streak.updated_at
     }
 

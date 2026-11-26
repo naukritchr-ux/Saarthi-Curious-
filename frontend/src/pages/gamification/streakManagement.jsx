@@ -706,7 +706,12 @@ function ManageStreakModal({
 // 3. MAIN COMPONENT: StreakManagement.jsx (PURE DARK GLOWING NEON EDITION)
 // ============================================================================
 export default function StreakManagement() {
-  const [rawUsers, setRawUsers] = useState(INITIAL_STREAK_USERS);
+  const currentRoleId = Number(localStorage.getItem("role_id") || 0);
+  const currentUserId = Number(localStorage.getItem("user_id") || 0);
+  const isAdmin = [1, 2].includes(currentRoleId);
+
+  const [rawUsers, setRawUsers] = useState(isAdmin ? INITIAL_STREAK_USERS : []);
+  const [myStreak, setMyStreak] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -758,13 +763,27 @@ export default function StreakManagement() {
       7: "Head Office Staff",
     };
 
-    const endpoints = [
-      `${API_BASE_URL}/streaks/admin`,
-      `${API_BASE_URL}/admin/streak-management`,
-      `${API_BASE_URL}/admin/streaks`,
-      `${API_BASE_URL}/streaks`,
-      `${API_BASE_URL}/admin/users`,
-    ];
+    const endpoints = isAdmin
+      ? [
+          `${API_BASE_URL}/streaks/admin`,
+          `${API_BASE_URL}/admin/streak-management`,
+          `${API_BASE_URL}/admin/streaks`,
+          `${API_BASE_URL}/streaks`,
+          `${API_BASE_URL}/admin/users`,
+        ]
+      : [`${API_BASE_URL}/streaks/leaderboard`];
+
+    if (!isAdmin && currentUserId) {
+      try {
+        const myRes = await axios.get(`${API_BASE_URL}/streaks/user/${currentUserId}`, {
+          params: { _t: Date.now() },
+          headers,
+        });
+        setMyStreak(myRes.data || null);
+      } catch {
+        setMyStreak(null);
+      }
+    }
 
     for (const url of endpoints) {
       try {
@@ -817,7 +836,7 @@ export default function StreakManagement() {
       }
     }
     setSyncing(false);
-  }, []);
+  }, [isAdmin, currentUserId]);
 
   useEffect(() => {
     fetchStreaks();
@@ -1478,6 +1497,27 @@ export default function StreakManagement() {
         </button>
       </header>
 
+      {!isAdmin && myStreak && (
+        <section className="rounded-3xl p-5 bg-[#040814]/95 border border-[#00F5FF]/55 shadow-[0_0_24px_rgba(0,245,255,0.18)] flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#7DF9FF] block">
+              YOUR PERSONAL STREAK
+            </span>
+            <h2 className="text-lg sm:text-xl font-black text-white mt-0.5">
+              {Number(myStreak.current_streak || 0)} Day Current Streak
+            </h2>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Longest: {Number(myStreak.longest_streak || 0)} days • Total Active Days:{" "}
+              {Number(myStreak.total_learning_days || 0)} • Cryo-Freezes:{" "}
+              {Number(myStreak.freezes || 0)}
+            </p>
+          </div>
+          <span className="px-4 py-1.5 rounded-full bg-black/70 border border-[#00FF9D]/60 text-xs font-black text-[#7AFFCA]">
+            Last Active: {formatLastActive(myStreak.last_activity_date || "Never")}
+          </span>
+        </section>
+      )}
+
       {/* =====================================================================
           2. TOP SPLIT: 2x2 LIVE-GLOW NEON KPI CARDS + NEON HABIT REACTOR
       ===================================================================== */}
@@ -1725,8 +1765,9 @@ export default function StreakManagement() {
           </div>
 
           <span className="px-4 py-1.5 rounded-full bg-black/70 border border-[#00F5FF]/60 shadow-[0_0_16px_rgba(0,245,255,0.28)] text-[11px] font-black text-[#7DF9FF] backdrop-blur-md">
-            Click &ldquo;Manage&rdquo; on any learner tab to adjust streaks or
-            grant Cryo-Freezes
+            {isAdmin
+              ? "Click “Manage” on any learner tab to adjust streaks or grant Cryo-Freezes"
+              : "Cohort Streak Standings (Read-Only View)"}
           </span>
         </div>
 
@@ -1742,7 +1783,7 @@ export default function StreakManagement() {
               <div className="col-span-1 text-center">LEARNED</div>
               <div className="col-span-1 text-center">FREEZES</div>
               <div className="col-span-1 text-center">LAST ACTIVE</div>
-              <div className="col-span-1 text-right">ACTION</div>
+              <div className="col-span-1 text-right">{isAdmin ? "ACTION" : "RANK"}</div>
             </div>
 
             {/* Separate Translucent Neon User Tabs (5 Electric Neon Colours) */}
@@ -1761,9 +1802,11 @@ export default function StreakManagement() {
               return (
                 <div
                   key={u.id}
-                  onClick={() => setManagedUserId(u.id)}
+                  onClick={() => {
+                    if (isAdmin) setManagedUserId(u.id);
+                  }}
                   style={{ animationDelay: `${(idx % 5) * -0.65}s` }}
-                  className={`cursor-pointer group rounded-2xl px-5 py-3.5 grid grid-cols-12 items-center gap-3 select-none ${theme.tab}`}
+                  className={`${isAdmin ? "cursor-pointer" : ""} group rounded-2xl px-5 py-3.5 grid grid-cols-12 items-center gap-3 select-none ${theme.tab}`}
                 >
                   {/* COL 1 (col-span-3): GLOWING NAME ONLY (NO AVATAR / NO EMAIL) */}
                   <div className="col-span-3 min-w-0 flex items-center gap-2.5">
@@ -1868,19 +1911,25 @@ export default function StreakManagement() {
                     </span>
                   </div>
 
-                  {/* COL 8 (col-span-1): HIGH-VOLTAGE NEON MANAGE BUTTON */}
+                  {/* COL 8 (col-span-1): HIGH-VOLTAGE NEON MANAGE BUTTON (ADMIN ONLY) OR RANK */}
                   <div
                     onClick={(e) => e.stopPropagation()}
                     className="col-span-1 flex justify-end"
                   >
-                    <button
-                      type="button"
-                      onClick={() => setManagedUserId(u.id)}
-                      className={`px-4 py-1.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer ${theme.btn}`}
-                    >
-                      <Sliders className="w-3.5 h-3.5" />
-                      <span>Manage</span>
-                    </button>
+                    {isAdmin ? (
+                      <button
+                        type="button"
+                        onClick={() => setManagedUserId(u.id)}
+                        className={`px-4 py-1.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer ${theme.btn}`}
+                      >
+                        <Sliders className="w-3.5 h-3.5" />
+                        <span>Manage</span>
+                      </button>
+                    ) : (
+                      <span className="px-3 py-1 rounded-xl text-xs font-black bg-black/50 border border-white/15 text-cyan-200">
+                        #{idx + 1}
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -1890,18 +1939,20 @@ export default function StreakManagement() {
       </section>
 
       {/* =====================================================================
-          5. ELECTRIC NEON MANAGE STREAK MODAL
+          5. ELECTRIC NEON MANAGE STREAK MODAL (ADMIN ONLY)
       ===================================================================== */}
-      <ManageStreakModal
-        user={activeManagedUser}
-        onClose={() => setManagedUserId(null)}
-        onAdjustFreeze={handleAdjustFreeze}
-        onAdjustStreak={handleAdjustStreak}
-        onSendPersonalNudge={(u) =>
-          showToast(`🔥 Sent streak encouragement nudge to ${u.name}!`)
-        }
-        saving={saving}
-      />
+      {isAdmin && (
+        <ManageStreakModal
+          user={activeManagedUser}
+          onClose={() => setManagedUserId(null)}
+          onAdjustFreeze={handleAdjustFreeze}
+          onAdjustStreak={handleAdjustStreak}
+          onSendPersonalNudge={(u) =>
+            showToast(`🔥 Sent streak encouragement nudge to ${u.name}!`)
+          }
+          saving={saving}
+        />
+      )}
     </div>
   );
 }

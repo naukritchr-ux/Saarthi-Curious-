@@ -3,12 +3,12 @@ import axios from "axios";
 import {
   Calendar,
   Clock,
-  Sparkles,
   CheckCircle2,
   ExternalLink,
   X,
   Video,
 } from "lucide-react";
+import SaarthiAiCrest from "./ui/SaarthiAiCrest";
 
 const API_BASE_URL =
   import.meta.env?.VITE_API_URL ||
@@ -233,7 +233,7 @@ export default function MeetingSchedulerModal({
         {/* Editable Agenda */}
         <div className="space-y-1.5">
           <label className="text-[11px] font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
+            <SaarthiAiCrest className="w-3.5 h-3.5" />
             <span>Coaching Agenda (Sent in Invite)</span>
           </label>
           <textarea

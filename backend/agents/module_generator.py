@@ -5,9 +5,15 @@ import io
 import os
 import re
 from collections import Counter
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field
+
+from services.ai.model_router import get_pydantic_candidate_models
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 try:
     from pydantic_ai import Agent
@@ -286,15 +292,20 @@ def build_deterministic_module_kit(
 # ============================================================================
 # 4. PRIMARY PYDANTIC-AI V2 GENERATOR WITH AUTOMATIC DETERMINISTIC FAILOVER
 # ============================================================================
-MODEL_NAME = os.getenv("SAARTHI_AI_MODEL", "groq:llama-3.3-70b-versatile")
+def _resolve_kit_model() -> str:
+    models = get_pydantic_candidate_models()
+    return models[0] if models else "groq:openai/gpt-oss-120b"
 
 
-def _build_kit_agent() -> Optional[Any]:
+MODEL_NAME = _resolve_kit_model()
+
+
+def _build_kit_agent(model_override: Optional[str] = None) -> Optional[Any]:
     if not PYDANTIC_AI_AVAILABLE or not os.getenv("GROQ_API_KEY"):
         return None
 
     return Agent(
-        MODEL_NAME,
+        model_override or MODEL_NAME,
         output_type=GeneratedModuleKit,
         retries=2,
         system_prompt=(
@@ -357,16 +368,20 @@ async def generate_module_kit(
             f"Requested Question Count: {question_count}\n"
             f"Source Material:\n{combined_text or 'Use enterprise best practices for this module title.'}"
         )
-        try:
-            res = await asyncio.wait_for(_KIT_AGENT.run(prompt), timeout=14.0)
-            kit: GeneratedModuleKit = res.output
-            kit.engine = "saarthi_ai"
-            return {
-                "kit": kit.model_dump(),
-                "sources_used": sources_used or ["module_title"],
-            }
-        except Exception:
-            pass
+        for idx, cand_model in enumerate(get_pydantic_candidate_models()):
+            ag = _KIT_AGENT if (idx == 0 and cand_model == MODEL_NAME) else _build_kit_agent(cand_model)
+            if ag is None:
+                continue
+            try:
+                res = await asyncio.wait_for(ag.run(prompt), timeout=20.0)
+                kit: GeneratedModuleKit = res.output
+                kit.engine = "saarthi_ai"
+                return {
+                    "kit": kit.model_dump(),
+                    "sources_used": sources_used or ["module_title"],
+                }
+            except Exception:
+                continue
 
     backup_kit = build_deterministic_module_kit(
         module_title=module_title,
