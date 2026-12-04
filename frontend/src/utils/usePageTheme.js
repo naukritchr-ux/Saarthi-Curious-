@@ -3,15 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 export const GLOBAL_PAGE_THEME_KEY = "saarthi_lms_theme_v1";
 const THEME_SYNC_EVENT = "saarthi:theme-change";
 
-function readStoredTheme(storageKey) {
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (!saved) return "light";
-    if (saved === "cream" || saved === "light") return "light";
-    if (saved === "dark") return "dark";
-  } catch {
-    // Ignore storage access errors (e.g., restricted context)
-  }
+function readStoredTheme() {
   return "light";
 }
 
