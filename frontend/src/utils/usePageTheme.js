@@ -3,26 +3,25 @@ import { useState, useEffect, useCallback } from "react";
 export const GLOBAL_PAGE_THEME_KEY = "saarthi_lms_theme_v1";
 const THEME_SYNC_EVENT = "saarthi:theme-change";
 
-function readStoredTheme(storageKey, defaultMode) {
+function readStoredTheme(storageKey) {
   try {
     const saved = localStorage.getItem(storageKey);
-    if (!saved) return defaultMode;
+    if (!saved) return "light";
     if (saved === "cream" || saved === "light") return "light";
     if (saved === "dark") return "dark";
   } catch {
     // Ignore storage access errors (e.g., restricted context)
   }
-  return defaultMode;
+  return "light";
 }
 
 /**
- * Shared dual-theme hook that preserves Dark Mode by default while letting
- * any tab switch seamlessly to its bespoke Light Studio theme and persist
- * that choice across page transitions.
+ * Shared dual-theme hook that defaults to Light Studio across all tabs
+ * when no preference is stored in localStorage.
  */
 export function usePageTheme(
   storageKey = GLOBAL_PAGE_THEME_KEY,
-  defaultMode = "dark"
+  defaultMode = "light"
 ) {
   const [themeMode, setThemeModeState] = useState(() =>
     readStoredTheme(storageKey, defaultMode)
