@@ -2884,15 +2884,6 @@ export default function ReportsAnalytics({
                   <Sparkles className="w-3.5 h-3.5 text-[#9A651A]" />
                   <span>Report Contents</span>
                 </button>
-
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="rep-calm-pill px-3 py-1.5 rounded-xl text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Moon className="w-3.5 h-3.5 text-[#5E4F40]" />
-                  <span>Dark Mode</span>
-                </button>
               </div>
             </div>
           </header>
