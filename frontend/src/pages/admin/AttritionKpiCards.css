@@ -53,59 +53,79 @@
   }
 }
 
-/* Compact "normal not too big" height matching card text & adjacent wave chart */
+/* Crisp slightly compact height aligned flush with adjacent risk wave graph */
 .neon-kpi-card {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 16px;
-  padding: 14px 16px;
-  min-height: 128px;
+  border-radius: 18px;
+  padding: 10px 14px;
+  min-height: 0;
   height: 100%;
-  background-size: 240% 240%, 200% 200% !important;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.2s ease, outline-color 0.2s ease;
+  background-size: 100% 100%, 100% 100% !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease, border-color 0.22s ease, outline-color 0.22s ease;
+}
+
+.neon-kpi-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 86% 14%, rgba(255, 255, 255, 0.16) 0%, transparent 54%);
+  z-index: 0;
 }
 
 .neon-kpi-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
 
 .neon-kpi-card.is-selected {
-  outline: 1.5px solid #FFFFFF;
-  outline-offset: 1px;
+  border-width: 2.5px !important;
+  outline: 2.5px solid #FFFFFF;
+  outline-offset: 3px;
+  box-shadow: 0 0 30px rgba(255, 255, 255, 0.28), 0 18px 36px rgba(0, 0, 0, 0.72) !important;
+}
+
+.neon-kpi-card.is-light.is-selected {
+  outline: 2.5px solid #1E1B4B;
+  outline-offset: 3px;
 }
 
 .neon-kpi-purple {
   background-image:
-    radial-gradient(circle at 20% 20%, rgba(176, 38, 255, 0.34) 0%, rgba(217, 70, 239, 0.12) 45%, transparent 72%),
-    linear-gradient(135deg, #09031A 0%, #1D0A40 42%, #05040E 78%, #240B4B 100%) !important;
-  border: 1.6px solid rgba(216, 180, 254, 0.82) !important;
-  animation: neonBaseFlow 6.5s ease-in-out infinite, neonTubePulsePurple 4s ease-in-out infinite !important;
+    radial-gradient(circle at 86% 16%, rgba(99, 102, 241, 0.26) 0%, transparent 60%),
+    linear-gradient(145deg, #0D0B26 0%, #070617 58%, #03030B 100%) !important;
+  border: 1.8px solid rgba(129, 140, 248, 0.78) !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  animation: none !important;
 }
 
 .neon-kpi-flame {
   background-image:
-    radial-gradient(circle at 80% 20%, rgba(244, 63, 94, 0.34) 0%, rgba(251, 113, 133, 0.14) 45%, transparent 72%),
-    linear-gradient(135deg, #17040B 0%, #370918 42%, #090307 78%, #3B0E18 100%) !important;
-  border: 1.6px solid rgba(253, 164, 175, 0.82) !important;
-  animation: neonBaseFlow 6.5s ease-in-out infinite, neonTubePulseFlame 4s ease-in-out infinite !important;
+    radial-gradient(circle at 86% 16%, rgba(244, 63, 94, 0.26) 0%, transparent 60%),
+    linear-gradient(145deg, #29040F 0%, #170208 58%, #0A0103 100%) !important;
+  border: 1.8px solid rgba(251, 113, 133, 0.78) !important;
+  box-shadow: 0 12px 28px rgba(69, 10, 26, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  animation: none !important;
 }
 
 .neon-kpi-gold {
   background-image:
-    radial-gradient(circle at 25% 80%, rgba(250, 204, 21, 0.28) 0%, rgba(245, 158, 11, 0.14) 45%, transparent 72%),
-    linear-gradient(135deg, #150F03 0%, #322106 42%, #090703 78%, #2E1E06 100%) !important;
-  border: 1.6px solid rgba(253, 224, 71, 0.82) !important;
-  animation: neonBaseFlow 6.5s ease-in-out infinite, neonTubePulseGold 4s ease-in-out infinite !important;
+    radial-gradient(circle at 86% 16%, rgba(245, 158, 11, 0.24) 0%, transparent 60%),
+    linear-gradient(145deg, #211002 0%, #140A01 58%, #090400 100%) !important;
+  border: 1.8px solid rgba(251, 191, 36, 0.78) !important;
+  box-shadow: 0 12px 28px rgba(69, 26, 3, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  animation: none !important;
 }
 
 .neon-kpi-cyan {
   background-image:
-    radial-gradient(circle at 80% 78%, rgba(34, 211, 238, 0.34) 0%, rgba(14, 165, 233, 0.14) 45%, transparent 72%),
-    linear-gradient(135deg, #03111E 0%, #072842 42%, #030812 78%, #08243C 100%) !important;
-  border: 1.6px solid rgba(103, 232, 249, 0.82) !important;
-  animation: neonBaseFlow 6.5s ease-in-out infinite, neonTubePulseCyan 4s ease-in-out infinite !important;
+    radial-gradient(circle at 86% 16%, rgba(20, 184, 166, 0.25) 0%, transparent 60%),
+    linear-gradient(145deg, #031A24 0%, #021016 58%, #010609 100%) !important;
+  border: 1.8px solid rgba(45, 212, 191, 0.78) !important;
+  box-shadow: 0 12px 28px rgba(8, 51, 68, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  animation: none !important;
 }
 
 /* ============================================================================

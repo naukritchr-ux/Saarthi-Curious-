@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import axios from "axios";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import api from "../../utils/axios";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -28,160 +28,23 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { API_BASE } from "../../config/api";
-
-const API_BASE_URL =
-  import.meta.env?.VITE_API_URL ||
-  API_BASE ||
-  (import.meta.env?.DEV
-    ? "http://127.0.0.1:8000"
-    : "https://saarthi-curious-00e8.onrender.com");
-
-const STORAGE_KEY_STREAK_OVERRIDES = "saarthi_streak_management_overrides_v3";
-
-// ============================================================================
-// REALISTIC FALLBACK ROSTER (SYNCED WITH EXISTING DB RECORDS)
-// ============================================================================
-const INITIAL_STREAK_USERS = [
-  {
-    id: 1,
-    name: "Mousume Barick",
-    email: "mousumebaricktalentcorner@gmail.com",
-    role: "Master Admin",
-    current_streak: 3,
-    longest_streak: 5,
-    learning_days: 10,
-    freezes: 4,
-    last_active: "29 Oct 2026",
-  },
-  {
-    id: 2,
-    name: "Atharva Lohar",
-    email: "atharvalohar33@gmail.com",
-    role: "Franchise Employee",
-    current_streak: 2,
-    longest_streak: 4,
-    learning_days: 8,
-    freezes: 2,
-    last_active: "18 Nov 2026",
-  },
-  {
-    id: 3,
-    name: "Amy Kaul",
-    email: "amy.kaul@talentcorner.in",
-    role: "Franchise Partner",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-  {
-    id: 4,
-    name: "Surbhi Jain",
-    email: "surbhi.jain@talentcorner.in",
-    role: "Team Leader",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-  {
-    id: 5,
-    name: "Jiya Shinde",
-    email: "jiyashinde27052005@gmail.com",
-    role: "Admin",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-  {
-    id: 6,
-    name: "Rashesh Doshi",
-    email: "rashesh.doshi@talentcorner.in",
-    role: "Master Admin",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-  {
-    id: 7,
-    name: "Lav Chokhani",
-    email: "bhavana.nimbalkar@talentcorner.in",
-    role: "Franchise Partner",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-  {
-    id: 8,
-    name: "Preshita Rane",
-    email: "preshita.rane@talentcorner.in",
-    role: "Franchise Developer",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-  {
-    id: 9,
-    name: "Shreya Jain",
-    email: "shreyajain.2082005@gmail.com",
-    role: "Franchise Partner",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-  {
-    id: 10,
-    name: "Anuj Jadhav",
-    email: "anujjadhv3551@gmail.com",
-    role: "Master Admin",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-  {
-    id: 11,
-    name: "Shlok Verma",
-    email: "co2024.atharva.lohar@ves.ac.in",
-    role: "Franchise Developer",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-  {
-    id: 12,
-    name: "Vedika Tolani",
-    email: "vedika.tolani@talentcorner.in",
-    role: "Team Leader",
-    current_streak: 0,
-    longest_streak: 0,
-    learning_days: 0,
-    freezes: 0,
-    last_active: "Never",
-  },
-];
+import MainLayout from "../../layout/mainLayout";
+import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
+import { usePageTheme } from "../../utils/usePageTheme";
 
 // ============================================================================
 // ELECTRIC NEON ROLE BADGE STYLING
 // ============================================================================
-function getRoleBadgeStyle(role) {
+function getRoleBadgeStyle(role, isLight = false) {
   const r = String(role || "").toLowerCase();
+  if (isLight) {
+    if (r.includes("master")) return "bg-rose-50 text-rose-800 border-rose-200";
+    if (r.includes("admin")) return "bg-sky-50 text-sky-800 border-sky-200";
+    if (r.includes("partner")) return "bg-amber-50 text-amber-800 border-amber-200";
+    if (r.includes("leader")) return "bg-indigo-50 text-indigo-800 border-indigo-200";
+    if (r.includes("developer")) return "bg-emerald-50 text-emerald-800 border-emerald-200";
+    return "bg-slate-100 text-slate-700 border-slate-200";
+  }
   if (r.includes("master")) {
     return "bg-[#FF007F]/15 text-[#FF77B7] border-[#FF007F] shadow-[0_0_12px_rgba(255,0,127,0.55),inset_0_0_8px_rgba(255,0,127,0.28)]";
   }
@@ -213,14 +76,13 @@ function formatLastActive(val) {
 
 // ============================================================================
 // 1. RIGHT-SIDE STREAK LINE GRAPH PANEL WITH INDIVIDUAL USER SELECTOR
-//    - Option dropdown button + Prev/Next arrows to inspect ANY user's curve
-//    - Removed +1 Cryo All and Nudge buttons
 // ============================================================================
 function HabitMomentumReactorPanel({
   users = [],
   stats,
   pacesetter,
   onInspectPacesetter,
+  isLight = false,
 }) {
   const [selectedId, setSelectedId] = useState("ALL");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -242,52 +104,78 @@ function HabitMomentumReactorPanel({
     setSelectedId(optionIds[nextIdx]);
   };
 
-  // Build 7-day line graph data for either Cohort Total or the chosen individual user
+  // Build real 7-day rolling telemetry strictly from DB `last_active` and `current_streak`
   const streakGraphData = useMemo(() => {
-    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const daySlots = Array.from({ length: 7 }, (_, idx) => {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - (6 - idx));
+      const label = d.toLocaleDateString("en-US", { weekday: "short" });
+      return { day: `${label} ${d.getDate()}`, ms: d.getTime() };
+    });
+
+    const MS_PER_DAY = 24 * 60 * 60 * 1000;
+    const parseLocalDayMs = (val) => {
+      if (!val || String(val).toLowerCase() === "never") return null;
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return null;
+      d.setHours(0, 0, 0, 0);
+      return d.getTime();
+    };
 
     if (!selectedUser) {
-      const baseActive = Math.max(1, stats.activeCount);
-      return [
-        { day: "Mon", streaks: Math.max(1, baseActive + 1) },
-        { day: "Tue", streaks: Math.max(1, baseActive + 2) },
-        { day: "Wed", streaks: Math.max(1, baseActive) },
-        { day: "Thu", streaks: Math.max(2, baseActive + 3) },
-        { day: "Fri", streaks: Math.max(1, baseActive + 2) },
-        { day: "Sat", streaks: Math.max(1, baseActive + 1) },
-        { day: "Sun", streaks: stats.activeCount },
-      ];
+      return daySlots.map((slot) => {
+        let activeOnDay = 0;
+        users.forEach((u) => {
+          const cur = Number(u.current_streak || 0);
+          const endMs = parseLocalDayMs(u.last_active);
+          if (cur > 0 && endMs !== null) {
+            const startMs = endMs - (cur - 1) * MS_PER_DAY;
+            if (slot.ms >= startMs && slot.ms <= endMs) {
+              activeOnDay += 1;
+            }
+          }
+        });
+        return { day: slot.day, streaks: activeOnDay };
+      });
     }
 
     const cur = Number(selectedUser.current_streak || 0);
-    const longest = Number(selectedUser.longest_streak || 0);
+    const endMs = parseLocalDayMs(selectedUser.last_active);
+    const startMs = endMs !== null && cur > 0 ? endMs - (cur - 1) * MS_PER_DAY : null;
 
-    return days.map((day, idx) => {
-      const daysFromEnd = 6 - idx;
-      if (cur > 0 && daysFromEnd < cur) {
-        return { day, streaks: cur - daysFromEnd };
+    return daySlots.map((slot) => {
+      if (startMs !== null && endMs !== null && slot.ms >= startMs && slot.ms <= endMs) {
+        const dayIndexInStreak = Math.round((slot.ms - startMs) / MS_PER_DAY) + 1;
+        return { day: slot.day, streaks: dayIndexInStreak };
       }
-      // Show earlier recorded peak if user had a previous streak run this week
-      if (cur === 0 && longest > 0 && idx === 2) {
-        return { day, streaks: longest };
-      }
-      return { day, streaks: 0 };
+      return { day: slot.day, streaks: 0 };
     });
-  }, [selectedUser, stats.activeCount]);
+  }, [selectedUser, users]);
 
   const activePct = Math.round(
     (stats.activeCount / Math.max(1, stats.totalUsers)) * 100
   );
 
+  const lightStroke = selectedUser ? "#C2410C" : "#0284C7";
+
   return (
-    <div className="lg:col-span-5 neon-reactor-shell rounded-3xl p-5 flex flex-col justify-between space-y-4 relative overflow-visible">
+    <div
+      className={`lg:col-span-5 rounded-3xl p-3.5 sm:p-4 flex flex-col justify-between space-y-2.5 relative overflow-visible ${isLight
+          ? "bg-white border border-[#EBD8C8] shadow-[0_8px_24px_rgba(124,45,18,0.05)]"
+          : "neon-reactor-shell"
+        }`}
+    >
       {/* Header + Individual User Option Selector */}
       <div className="flex flex-wrap items-start justify-between gap-3 relative z-30">
         <div className="min-w-0">
-          <span className="text-[10px] font-black uppercase tracking-[0.22em] text-[#00F5FF] neon-text-cyan block">
+          <span
+            className={`text-[10px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-orange-800" : "text-[#00F5FF] neon-text-cyan"
+              }`}
+          >
             {selectedUser ? "INDIVIDUAL STREAK CURVE" : "7-DAY COHORT TELEMETRY"}
           </span>
-          <h3 className="text-base font-black text-white mt-0.5 truncate">
+          <h3 className={`text-base font-black mt-0.5 truncate ${isLight ? "text-slate-900" : "text-white"}`}>
             {selectedUser ? `${selectedUser.name}'s Streak` : "Active Streak Activity Graph"}
           </h3>
         </div>
@@ -298,7 +186,10 @@ function HabitMomentumReactorPanel({
             type="button"
             onClick={() => handleCycleUser(-1)}
             title="Previous user"
-            className="neon-btn-slate w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer"
+            className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition ${isLight
+              ? "bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700"
+              : "neon-btn-slate"
+              }`}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -306,16 +197,18 @@ function HabitMomentumReactorPanel({
           <button
             type="button"
             onClick={() => setPickerOpen((prev) => !prev)}
-            className="neon-btn-cyan px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 cursor-pointer max-w-[165px]"
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 cursor-pointer max-w-[165px] transition ${isLight
+              ? "bg-sky-700 hover:bg-sky-800 text-white shadow-xs"
+              : "neon-btn-cyan"
+              }`}
           >
             <User className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">
               {selectedUser ? selectedUser.name : "All Users"}
             </span>
             <ChevronDown
-              className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                pickerOpen ? "rotate-180" : ""
-              }`}
+              className={`w-3.5 h-3.5 shrink-0 transition-transform ${pickerOpen ? "rotate-180" : ""
+                }`}
             />
           </button>
 
@@ -323,33 +216,44 @@ function HabitMomentumReactorPanel({
             type="button"
             onClick={() => handleCycleUser(1)}
             title="Next user"
-            className="neon-btn-slate w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer"
+            className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition ${isLight
+              ? "bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700"
+              : "neon-btn-slate"
+              }`}
           >
             <ChevronRight className="w-4 h-4" />
           </button>
 
-          {/* Neon Dropdown Menu Listing Every User */}
+          {/* Dropdown Menu Listing Every User */}
           {pickerOpen && (
-            <div className="absolute right-0 top-10 w-64 max-h-64 overflow-y-auto rounded-2xl bg-[#040712] border-2 border-[#00F5FF] shadow-[0_0_32px_rgba(0,245,255,0.45),0_18px_40px_rgba(0,0,0,0.95)] p-1.5 space-y-1 z-50">
+            <div
+              className={`absolute right-0 top-10 w-64 max-h-64 overflow-y-auto rounded-2xl p-1.5 space-y-1 z-50 ${isLight
+                ? "bg-white border border-slate-300 shadow-[0_18px_40px_rgba(15,23,42,0.16)]"
+                : "bg-[#040712] border-2 border-[#00F5FF] shadow-[0_0_32px_rgba(0,245,255,0.45),0_18px_40px_rgba(0,0,0,0.95)]"
+                }`}
+            >
               <button
                 type="button"
                 onClick={() => {
                   setSelectedId("ALL");
                   setPickerOpen(false);
                 }}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-black flex items-center justify-between cursor-pointer transition ${
-                  selectedId === "ALL"
-                    ? "bg-[#00F5FF]/20 text-[#7DF9FF] border border-[#00F5FF]"
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-black flex items-center justify-between cursor-pointer transition ${selectedId === "ALL"
+                  ? isLight
+                    ? "bg-sky-50 text-sky-900 border border-sky-200"
+                    : "bg-[#00F5FF]/20 text-[#7DF9FF] border border-[#00F5FF]"
+                  : isLight
+                    ? "text-slate-700 hover:bg-slate-100"
                     : "text-slate-200 hover:bg-white/10"
-                }`}
+                  }`}
               >
                 <span>All Users (Cohort)</span>
-                <span className="text-[10px] text-[#00FF9D]">
+                <span className={`text-[10px] ${isLight ? "text-emerald-700" : "text-[#00FF9D]"}`}>
                   {activePct}% Active
                 </span>
               </button>
 
-              <div className="border-t border-white/10 my-1" />
+              <div className={`border-t my-1 ${isLight ? "border-slate-200" : "border-white/10"}`} />
 
               {users.map((u) => {
                 const isActiveOpt = String(selectedId) === String(u.id);
@@ -361,17 +265,21 @@ function HabitMomentumReactorPanel({
                       setSelectedId(String(u.id));
                       setPickerOpen(false);
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition ${
-                      isActiveOpt
-                        ? "bg-[#B026FF]/25 text-white border border-[#C04BFF]"
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition ${isActiveOpt
+                      ? isLight
+                        ? "bg-orange-50 text-orange-950 border border-orange-200"
+                        : "bg-[#B026FF]/25 text-white border border-[#C04BFF]"
+                      : isLight
+                        ? "text-slate-700 hover:bg-slate-100"
                         : "text-slate-200 hover:bg-white/10"
-                    }`}
+                      }`}
                   >
                     <span className="truncate">{u.name}</span>
                     <span
-                      className={`text-[10.5px] font-black shrink-0 ${
-                        u.current_streak > 0 ? "text-[#FFE600]" : "text-slate-400"
-                      }`}
+                      className={`text-[10.5px] font-black shrink-0 ${u.current_streak > 0
+                        ? isLight ? "text-amber-700" : "text-[#FFE600]"
+                        : "text-slate-400"
+                        }`}
                     >
                       🔥 {u.current_streak}d
                     </span>
@@ -383,8 +291,13 @@ function HabitMomentumReactorPanel({
         </div>
       </div>
 
-      {/* Standard Neon Streak Line/Area Graph */}
-      <div className="w-full h-48 rounded-2xl bg-[#03050D]/90 border border-[#00F5FF]/55 p-3 relative z-10 shadow-[0_0_18px_rgba(0,245,255,0.16),inset_0_0_18px_rgba(0,245,255,0.08)]">
+      {/* Standard Streak Line/Area Graph */}
+      <div
+        className={`w-full h-36 rounded-2xl p-2 relative z-10 border ${isLight
+            ? "bg-[#FFFDFB] border-[#EBD8C8]"
+            : "bg-[#03050D]/90 border-[#00F5FF]/55 shadow-[0_0_18px_rgba(0,245,255,0.16),inset_0_0_18px_rgba(0,245,255,0.08)]"
+          }`}
+      >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={streakGraphData}
@@ -394,66 +307,78 @@ function HabitMomentumReactorPanel({
               <linearGradient id="normalStreakFill" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="5%"
-                  stopColor={selectedUser ? "#FF2A85" : "#00F5FF"}
-                  stopOpacity={0.5}
+                  stopColor={isLight ? lightStroke : selectedUser ? "#FF2A85" : "#00F5FF"}
+                  stopOpacity={isLight ? 0.28 : 0.5}
                 />
                 <stop
                   offset="95%"
-                  stopColor={selectedUser ? "#FF2A85" : "#00F5FF"}
+                  stopColor={isLight ? lightStroke : selectedUser ? "#FF2A85" : "#00F5FF"}
                   stopOpacity={0.02}
                 />
               </linearGradient>
             </defs>
             <CartesianGrid
-              stroke="rgba(255,255,255,0.07)"
+              stroke={isLight ? "#E2E8F0" : "rgba(255,255,255,0.07)"}
               strokeDasharray="3 3"
               vertical={false}
             />
             <XAxis
               dataKey="day"
-              tick={{ fill: "#CBD5E1", fontSize: 11, fontWeight: 700 }}
+              tick={{ fill: isLight ? "#475569" : "#CBD5E1", fontSize: 11, fontWeight: 700 }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               allowDecimals={false}
               domain={[0, (dataMax) => Math.max(5, dataMax + 1)]}
-              tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700 }}
+              tick={{ fill: isLight ? "#64748B" : "#94A3B8", fontSize: 10, fontWeight: 700 }}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip
-              contentStyle={{
-                backgroundColor: "#040712",
-                border: `1.5px solid ${selectedUser ? "#FF2A85" : "#00F5FF"}`,
-                borderRadius: "12px",
-                fontSize: "12px",
-                fontWeight: 800,
-                color: "#FFFFFF",
-                boxShadow: selectedUser
-                  ? "0 0 18px rgba(255,42,133,0.4)"
-                  : "0 0 18px rgba(0,245,255,0.35)",
-              }}
-              itemStyle={{ color: selectedUser ? "#FF99C8" : "#7DF9FF" }}
-              labelStyle={{ color: "#FFE600", marginBottom: "2px" }}
+              contentStyle={
+                isLight
+                  ? {
+                    backgroundColor: "#FFFFFF",
+                    border: "1px solid #CBD5E1",
+                    borderRadius: "12px",
+                    fontSize: "12px",
+                    fontWeight: 800,
+                    color: "#0F172A",
+                    boxShadow: "0 10px 24px rgba(15,23,42,0.12)",
+                  }
+                  : {
+                    backgroundColor: "#040712",
+                    border: `1.5px solid ${selectedUser ? "#FF2A85" : "#00F5FF"}`,
+                    borderRadius: "12px",
+                    fontSize: "12px",
+                    fontWeight: 800,
+                    color: "#FFFFFF",
+                    boxShadow: selectedUser
+                      ? "0 0 18px rgba(255,42,133,0.4)"
+                      : "0 0 18px rgba(0,245,255,0.35)",
+                  }
+              }
+              itemStyle={{ color: isLight ? lightStroke : selectedUser ? "#FF99C8" : "#7DF9FF" }}
+              labelStyle={{ color: isLight ? "#0F172A" : "#FFE600", marginBottom: "2px" }}
             />
             <Area
               type="monotone"
               dataKey="streaks"
               name={selectedUser ? `${selectedUser.name} (Days)` : "Active Streaks"}
-              stroke={selectedUser ? "#FF2A85" : "#00F5FF"}
+              stroke={isLight ? lightStroke : selectedUser ? "#FF2A85" : "#00F5FF"}
               strokeWidth={3}
               fill="url(#normalStreakFill)"
               dot={{
                 r: 4.5,
-                fill: selectedUser ? "#FF2A85" : "#00F5FF",
+                fill: isLight ? lightStroke : selectedUser ? "#FF2A85" : "#00F5FF",
                 stroke: "#FFFFFF",
                 strokeWidth: 1.8,
               }}
               activeDot={{
                 r: 7,
-                fill: "#FFE600",
-                stroke: "#FFFFFF",
+                fill: isLight ? "#FFFFFF" : "#FFE600",
+                stroke: isLight ? lightStroke : "#FFFFFF",
                 strokeWidth: 2,
               }}
             />
@@ -461,18 +386,18 @@ function HabitMomentumReactorPanel({
         </ResponsiveContainer>
       </div>
 
-      {/* Bottom Telemetry Strip (Clean — No +1 Cryo All or Nudge Buttons) */}
-      <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5 relative z-10">
+      {/* Bottom Telemetry Strip */}
+      <div className={`pt-2.5 border-t flex flex-wrap items-center justify-between gap-2.5 relative z-10 ${isLight ? "border-slate-200" : "border-white/10"}`}>
         {selectedUser ? (
           <>
             <div className="flex items-center gap-3 text-xs font-black">
-              <span className="text-[#FFE600]">
+              <span className={isLight ? "text-amber-800" : "text-[#FFE600]"}>
                 🔥 {selectedUser.current_streak}d Current
               </span>
-              <span className="text-[#00F5FF]">
+              <span className={isLight ? "text-sky-800" : "text-[#00F5FF]"}>
                 🏆 {selectedUser.longest_streak}d Best
               </span>
-              <span className="text-[#7DF9FF]">
+              <span className={isLight ? "text-cyan-800" : "text-[#7DF9FF]"}>
                 ❄️ {selectedUser.freezes} Freezes
               </span>
             </div>
@@ -480,7 +405,8 @@ function HabitMomentumReactorPanel({
             <button
               type="button"
               onClick={() => onInspectPacesetter(selectedUser)}
-              className="neon-btn-purple px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer"
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer transition ${isLight ? "bg-indigo-700 hover:bg-indigo-800 text-white" : "neon-btn-purple"
+                }`}
             >
               Manage User →
             </button>
@@ -489,23 +415,26 @@ function HabitMomentumReactorPanel({
           <>
             <div
               onClick={() => onInspectPacesetter(pacesetter)}
-              className="cursor-pointer flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#FFE600]/10 border border-[#FFE600] shadow-[0_0_14px_rgba(255,230,0,0.3)] hover:shadow-[0_0_22px_rgba(255,230,0,0.5)] transition"
+              className={`cursor-pointer flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition ${isLight
+                ? "bg-amber-50 border-amber-300 hover:border-amber-500"
+                : "bg-[#FFE600]/10 border-[#FFE600] shadow-[0_0_14px_rgba(255,230,0,0.3)] hover:shadow-[0_0_22px_rgba(255,230,0,0.5)]"
+                }`}
             >
-              <Trophy className="w-4 h-4 text-[#FFE600] shrink-0" />
+              <Trophy className={`w-4 h-4 shrink-0 ${isLight ? "text-amber-700" : "text-[#FFE600]"}`} />
               <div className="text-left">
-                <span className="text-[9px] font-black uppercase tracking-widest text-[#FFE600] block leading-none">
+                <span className={`text-[9px] font-black uppercase tracking-widest block leading-none ${isLight ? "text-amber-800" : "text-[#FFE600]"}`}>
                   Pacesetter
                 </span>
-                <span className="text-xs font-black text-white">
+                <span className={`text-xs font-black ${isLight ? "text-slate-900" : "text-white"}`}>
                   {pacesetter.name}{" "}
-                  <span className="text-[#00F5FF]">
+                  <span className={isLight ? "text-orange-700" : "text-[#00F5FF]"}>
                     ({pacesetter.current_streak}d 🔥)
                   </span>
                 </span>
               </div>
             </div>
 
-            <span className="text-[11px] font-black text-[#00FF9D] neon-text-green">
+            <span className={`text-[11px] font-black ${isLight ? "text-emerald-700" : "text-[#00FF9D] neon-text-green"}`}>
               {stats.activeCount} / {stats.totalUsers} Active ({activePct}%)
             </span>
           </>
@@ -529,31 +458,41 @@ function ManageStreakModal({
   onAdjustStreak,
   onSendPersonalNudge,
   saving,
+  isLight = false,
 }) {
   if (!user) return null;
 
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${isLight ? "bg-slate-900/45 backdrop-blur-sm" : "bg-black/85 backdrop-blur-md"
+        }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-3xl p-6 bg-[#03050C] border-2 border-[#B026FF] shadow-[0_0_55px_rgba(176,38,255,0.55),0_0_20px_rgba(0,245,255,0.35),inset_0_0_24px_rgba(176,38,255,0.2)] text-slate-100 space-y-5 relative overflow-hidden"
+        className={`w-full max-w-lg rounded-3xl p-6 space-y-5 relative overflow-hidden ${isLight
+          ? "bg-white border border-[#EBD8C8] shadow-[0_24px_60px_rgba(124,45,18,0.16)] text-slate-900"
+          : "bg-[#03050C] border-2 border-[#B026FF] shadow-[0_0_55px_rgba(176,38,255,0.55),0_0_20px_rgba(0,245,255,0.35),inset_0_0_24px_rgba(176,38,255,0.2)] text-slate-100"
+          }`}
       >
-        <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-40 bg-[#B026FF]/35 rounded-full blur-3xl" />
+        {!isLight && (
+          <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-40 bg-[#B026FF]/35 rounded-full blur-3xl" />
+        )}
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/15 pb-4 relative z-10">
+        <div className={`flex items-start justify-between gap-3 border-b pb-4 relative z-10 ${isLight ? "border-slate-200" : "border-white/15"}`}>
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl neon-btn-pink flex items-center justify-center shrink-0">
+            <div
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${isLight ? "bg-orange-700 text-white shadow-xs" : "neon-btn-pink"
+                }`}
+            >
               <Flame className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] font-black uppercase tracking-[0.24em] text-[#00F5FF] neon-text-cyan block">
-                NEON STREAK &amp; CRYO CONTROLLER
+              <span className={`text-[10px] font-black uppercase tracking-[0.24em] block ${isLight ? "text-orange-800" : "text-[#00F5FF] neon-text-cyan"}`}>
+                STREAK &amp; CRYO CONTROLLER
               </span>
-              <h3 className="text-xl font-black text-white neon-text-white mt-0.5">
+              <h3 className={`text-xl font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white neon-text-white"}`}>
                 Manage Streak
               </h3>
             </div>
@@ -562,64 +501,93 @@ function ManageStreakModal({
           <button
             type="button"
             onClick={onClose}
-            className="neon-btn-slate w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer"
+            className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition ${isLight
+              ? "bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700"
+              : "neon-btn-slate"
+              }`}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* User Identity Pod (No Email / No Avatar Clutter) */}
-        <div className="p-4 rounded-2xl bg-[#070B18] border border-[#00F5FF]/60 shadow-[0_0_18px_rgba(0,245,255,0.2)] flex items-center justify-between gap-3 relative z-10">
+        {/* User Identity Pod */}
+        <div
+          className={`p-4 rounded-2xl border flex items-center justify-between gap-3 relative z-10 ${isLight
+            ? "bg-[#FAF4EE] border-[#EBD8C8]"
+            : "bg-[#070B18] border-[#00F5FF]/60 shadow-[0_0_18px_rgba(0,245,255,0.2)]"
+            }`}
+        >
           <div>
-            <h4 className="text-base font-black text-white">{user.name}</h4>
-            <span className="text-xs text-slate-300 font-semibold flex items-center gap-1.5 mt-0.5">
-              <Calendar className="w-3.5 h-3.5 text-[#00F5FF]" />
+            <h4 className={`text-base font-black ${isLight ? "text-slate-900" : "text-white"}`}>{user.name}</h4>
+            <span className={`text-xs font-semibold flex items-center gap-1.5 mt-0.5 ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+              <Calendar className={`w-3.5 h-3.5 ${isLight ? "text-orange-700" : "text-[#00F5FF]"}`} />
               <span>Last Activity: {formatLastActive(user.last_active)}</span>
             </span>
           </div>
           <span
             className={`px-3 py-1 rounded-full text-[11px] font-black border ${getRoleBadgeStyle(
-              user.role
+              user.role,
+              isLight
             )}`}
           >
             {user.role}
           </span>
         </div>
 
-        {/* 4 Neon Glowing Stat Boxes */}
+        {/* 4 Stat Boxes */}
         <div className="grid grid-cols-4 gap-2.5 text-center relative z-10">
-          <div className="p-3 rounded-2xl bg-[#050812] border border-[#FF5500] shadow-[0_0_16px_rgba(255,85,0,0.4),inset_0_0_12px_rgba(255,85,0,0.2)]">
-            <span className="text-[9.5px] font-black uppercase text-[#FF8C42] block">
+          <div
+            className={`p-3 rounded-2xl border ${isLight
+              ? "bg-[#FFF4ED] border-orange-200"
+              : "bg-[#050812] border-[#FF5500] shadow-[0_0_16px_rgba(255,85,0,0.4),inset_0_0_12px_rgba(255,85,0,0.2)]"
+              }`}
+          >
+            <span className={`text-[9.5px] font-black uppercase block ${isLight ? "text-orange-800" : "text-[#FF8C42]"}`}>
               CURRENT
             </span>
-            <span className="text-lg font-black text-white mt-1 block">
+            <span className={`text-lg font-black mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
               🔥 {user.current_streak}
             </span>
           </div>
 
-          <div className="p-3 rounded-2xl bg-[#050812] border border-[#FFE600] shadow-[0_0_16px_rgba(255,230,0,0.38),inset_0_0_12px_rgba(255,230,0,0.18)]">
-            <span className="text-[9.5px] font-black uppercase text-[#FFE600] block">
+          <div
+            className={`p-3 rounded-2xl border ${isLight
+              ? "bg-[#FEF9EB] border-amber-200"
+              : "bg-[#050812] border-[#FFE600] shadow-[0_0_16px_rgba(255,230,0,0.38),inset_0_0_12px_rgba(255,230,0,0.18)]"
+              }`}
+          >
+            <span className={`text-[9.5px] font-black uppercase block ${isLight ? "text-amber-800" : "text-[#FFE600]"}`}>
               LONGEST
             </span>
-            <span className="text-lg font-black text-white mt-1 block">
+            <span className={`text-lg font-black mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
               🏆 {user.longest_streak}
             </span>
           </div>
 
-          <div className="p-3 rounded-2xl bg-[#050812] border border-[#B026FF] shadow-[0_0_16px_rgba(176,38,255,0.4),inset_0_0_12px_rgba(176,38,255,0.2)]">
-            <span className="text-[9.5px] font-black uppercase text-[#DF99FF] block">
+          <div
+            className={`p-3 rounded-2xl border ${isLight
+              ? "bg-[#F3F2FF] border-indigo-200"
+              : "bg-[#050812] border-[#B026FF] shadow-[0_0_16px_rgba(176,38,255,0.4),inset_0_0_12px_rgba(176,38,255,0.2)]"
+              }`}
+          >
+            <span className={`text-[9.5px] font-black uppercase block ${isLight ? "text-indigo-800" : "text-[#DF99FF]"}`}>
               LEARNED
             </span>
-            <span className="text-lg font-black text-white mt-1 block">
+            <span className={`text-lg font-black mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
               {user.learning_days}d
             </span>
           </div>
 
-          <div className="p-3 rounded-2xl bg-[#050812] border border-[#00F5FF] shadow-[0_0_16px_rgba(0,245,255,0.4),inset_0_0_12px_rgba(0,245,255,0.2)]">
-            <span className="text-[9.5px] font-black uppercase text-[#00F5FF] block">
+          <div
+            className={`p-3 rounded-2xl border ${isLight
+              ? "bg-[#EFF8FF] border-sky-200"
+              : "bg-[#050812] border-[#00F5FF] shadow-[0_0_16px_rgba(0,245,255,0.4),inset_0_0_12px_rgba(0,245,255,0.2)]"
+              }`}
+          >
+            <span className={`text-[9.5px] font-black uppercase block ${isLight ? "text-sky-800" : "text-[#00F5FF]"}`}>
               FREEZES
             </span>
-            <span className="text-lg font-black text-[#7DF9FF] mt-1 block">
+            <span className={`text-lg font-black mt-1 block ${isLight ? "text-sky-900" : "text-[#7DF9FF]"}`}>
               ❄️ {user.freezes}
             </span>
           </div>
@@ -627,7 +595,7 @@ function ManageStreakModal({
 
         {/* Adjust Cryo-Shield Balance */}
         <div className="space-y-2.5 relative z-10">
-          <span className="text-[10.5px] font-black uppercase tracking-wider text-[#00F5FF] neon-text-cyan block">
+          <span className={`text-[10.5px] font-black uppercase tracking-wider block ${isLight ? "text-sky-800" : "text-[#00F5FF] neon-text-cyan"}`}>
             Adjust Cryo-Shield Balance
           </span>
           <div className="grid grid-cols-2 gap-3">
@@ -635,7 +603,8 @@ function ManageStreakModal({
               type="button"
               disabled={saving}
               onClick={() => onAdjustFreeze(user, 1)}
-              className="neon-btn-cyan py-3 px-4 rounded-2xl text-xs font-black flex items-center justify-center gap-2 cursor-pointer"
+              className={`py-3 px-4 rounded-2xl text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition ${isLight ? "bg-sky-700 hover:bg-sky-800 text-white" : "neon-btn-cyan"
+                }`}
             >
               <Snowflake className="w-4 h-4" />
               <span>Add Freeze (+1)</span>
@@ -645,11 +614,14 @@ function ManageStreakModal({
               type="button"
               disabled={saving || user.freezes <= 0}
               onClick={() => onAdjustFreeze(user, -1)}
-              className={`py-3 px-4 rounded-2xl text-xs font-black flex items-center justify-center gap-2 ${
-                user.freezes <= 0
-                  ? "bg-white/5 border border-white/10 text-slate-600 cursor-not-allowed"
+              className={`py-3 px-4 rounded-2xl text-xs font-black flex items-center justify-center gap-2 border ${user.freezes <= 0
+                ? isLight
+                  ? "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed"
+                  : "bg-white/5 border-white/10 text-slate-600 cursor-not-allowed"
+                : isLight
+                  ? "bg-rose-700 hover:bg-rose-800 border-rose-700 text-white cursor-pointer"
                   : "neon-btn-pink cursor-pointer"
-              }`}
+                }`}
             >
               <Minus className="w-4 h-4" />
               <span>Remove Freeze (-1)</span>
@@ -658,8 +630,8 @@ function ManageStreakModal({
         </div>
 
         {/* Manual Streak Adjustment & Nudge */}
-        <div className="space-y-2.5 pt-2 border-t border-white/10 relative z-10">
-          <span className="text-[10.5px] font-black uppercase tracking-wider text-[#FFE600] block">
+        <div className={`space-y-2.5 pt-2 border-t relative z-10 ${isLight ? "border-slate-200" : "border-white/10"}`}>
+          <span className={`text-[10.5px] font-black uppercase tracking-wider block ${isLight ? "text-amber-800" : "text-[#FFE600]"}`}>
             Manual Streak Override &amp; Nudge
           </span>
           <div className="grid grid-cols-3 gap-2.5">
@@ -667,7 +639,8 @@ function ManageStreakModal({
               type="button"
               disabled={saving}
               onClick={() => onAdjustStreak(user, 1)}
-              className="neon-btn-emerald py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${isLight ? "bg-emerald-700 hover:bg-emerald-800 text-white" : "neon-btn-emerald"
+                }`}
             >
               <Plus className="w-3.5 h-3.5" />
               <span>+1 Day</span>
@@ -677,11 +650,14 @@ function ManageStreakModal({
               type="button"
               disabled={saving || user.current_streak <= 0}
               onClick={() => onAdjustStreak(user, -1)}
-              className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 ${
-                user.current_streak <= 0
-                  ? "bg-white/5 border border-white/10 text-slate-600 cursor-not-allowed"
+              className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 border ${user.current_streak <= 0
+                ? isLight
+                  ? "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed"
+                  : "bg-white/5 border-white/10 text-slate-600 cursor-not-allowed"
+                : isLight
+                  ? "bg-slate-200 hover:bg-slate-300 border-slate-300 text-slate-800 cursor-pointer"
                   : "neon-btn-slate cursor-pointer"
-              }`}
+                }`}
             >
               <Minus className="w-3.5 h-3.5" />
               <span>-1 Day</span>
@@ -690,7 +666,8 @@ function ManageStreakModal({
             <button
               type="button"
               onClick={() => onSendPersonalNudge(user)}
-              className="neon-btn-gold py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${isLight ? "bg-amber-600 hover:bg-amber-700 text-white" : "neon-btn-gold"
+                }`}
             >
               <Send className="w-3.5 h-3.5" />
               <span>Nudge</span>
@@ -703,55 +680,49 @@ function ManageStreakModal({
 }
 
 // ============================================================================
-// 3. MAIN COMPONENT: StreakManagement.jsx (PURE DARK GLOWING NEON EDITION)
+// 3. MAIN COMPONENT: StreakManagement.jsx (DUAL THEME)
 // ============================================================================
 export default function StreakManagement() {
+  const { isLight, toggleTheme } = usePageTheme();
   const currentRoleId = Number(localStorage.getItem("role_id") || 0);
   const currentUserId = Number(localStorage.getItem("user_id") || 0);
   const isAdmin = [1, 2].includes(currentRoleId);
 
-  const [rawUsers, setRawUsers] = useState(isAdmin ? INITIAL_STREAK_USERS : []);
+  const [rawUsers, setRawUsers] = useState([]);
   const [myStreak, setMyStreak] = useState(null);
-  const [syncing, setSyncing] = useState(false);
+  const [syncing, setSyncing] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const [overrides, setOverrides] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_STREAK_OVERRIDES);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY_STREAK_OVERRIDES,
-        JSON.stringify(overrides)
-      );
-    } catch {
-      // Ignore storage quota
-    }
-  }, [overrides]);
+  const [overrides] = useState({});
 
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("All Roles");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [selectedKpiCard, setSelectedKpiCard] = useState(null);
+  const kpiGridRef = useRef(null);
   const [managedUserId, setManagedUserId] = useState(null);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (!selectedKpiCard) return;
+    const handleOutsideClick = (e) => {
+      if (kpiGridRef.current && !kpiGridRef.current.contains(e.target)) {
+        setSelectedKpiCard(null);
+        setStatusFilter("ALL");
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [selectedKpiCard]);
 
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Sync Real Streak Records from Backend Endpoints
+  // Sync Real Streak Records from Backend Database Only
   const fetchStreaks = useCallback(async () => {
     setSyncing(true);
-    const token =
-      localStorage.getItem("access_token") || localStorage.getItem("token");
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
     const ROLE_NAME_LOOKUP = {
       1: "Master Admin",
@@ -763,21 +734,10 @@ export default function StreakManagement() {
       7: "Head Office Staff",
     };
 
-    const endpoints = isAdmin
-      ? [
-          `${API_BASE_URL}/streaks/admin`,
-          `${API_BASE_URL}/admin/streak-management`,
-          `${API_BASE_URL}/admin/streaks`,
-          `${API_BASE_URL}/streaks`,
-          `${API_BASE_URL}/admin/users`,
-        ]
-      : [`${API_BASE_URL}/streaks/leaderboard`];
-
     if (!isAdmin && currentUserId) {
       try {
-        const myRes = await axios.get(`${API_BASE_URL}/streaks/user/${currentUserId}`, {
+        const myRes = await api.get(`/streaks/user/${currentUserId}`, {
           params: { _t: Date.now() },
-          headers,
         });
         setMyStreak(myRes.data || null);
       } catch {
@@ -785,57 +745,41 @@ export default function StreakManagement() {
       }
     }
 
-    for (const url of endpoints) {
-      try {
-        const res = await axios.get(url, {
-          params: { _t: Date.now() },
-          headers,
-        });
-        const list =
-          res.data?.users ||
-          res.data?.streaks ||
-          res.data?.data ||
-          (Array.isArray(res.data) ? res.data : null);
+    try {
+      const endpoint = isAdmin ? "/streaks/admin" : "/streaks/leaderboard";
+      const res = await api.get(endpoint, { params: { _t: Date.now() } });
+      const list = Array.isArray(res.data)
+        ? res.data
+        : res.data?.users || res.data?.streaks || res.data?.data || [];
 
-        if (Array.isArray(list) && list.length > 0) {
-          setRawUsers(
-            list.map((u, idx) => ({
-              id: u.id ?? u.user_id ?? idx + 1,
-              name: u.name || u.full_name || u.username || `Learner #${idx + 1}`,
-              email: u.email || "",
-              role:
-                u.role ||
-                u.role_name ||
-                (u.role_id ? ROLE_NAME_LOOKUP[u.role_id] : null) ||
-                "Learner",
-              current_streak: Number(
-                u.current_streak ?? u.streak_days ?? u.streak ?? 0
-              ),
-              longest_streak: Number(
-                u.longest_streak ?? u.max_streak ?? u.current_streak ?? 0
-              ),
-              learning_days: Number(
-                u.learning_days ?? u.total_learning_days ?? u.active_days ?? 0
-              ),
-              freezes: Number(
-                u.freezes ?? u.streak_freezes ?? u.cryo_shields ?? 0
-              ),
-              last_active:
-                u.last_active ||
-                u.last_activity ||
-                u.last_activity_date ||
-                u.last_login ||
-                "Never",
-            }))
-          );
-          setSyncing(false);
-          return;
-        }
-      } catch {
-        // Try next route
-      }
+      setRawUsers(
+        list.map((u, idx) => ({
+          id: u.id ?? u.user_id ?? idx + 1,
+          name: u.name || u.full_name || u.username || `User #${idx + 1}`,
+          email: u.email || "",
+          role:
+            u.role ||
+            u.role_name ||
+            (u.role_id ? ROLE_NAME_LOOKUP[u.role_id] : null) ||
+            "Learner",
+          current_streak: Number(u.current_streak ?? u.streak_days ?? u.streak ?? 0),
+          longest_streak: Number(u.longest_streak ?? u.max_streak ?? u.current_streak ?? 0),
+          learning_days: Number(u.learning_days ?? u.total_learning_days ?? u.active_days ?? 0),
+          freezes: Number(u.freezes ?? u.streak_freezes ?? u.cryo_shields ?? 0),
+          last_active:
+            u.last_active ||
+            u.last_activity ||
+            u.last_activity_date ||
+            u.last_login ||
+            "Never",
+        }))
+      );
+    } catch (err) {
+      console.error("Failed to fetch streak records from backend:", err);
+      setRawUsers([]);
+    } finally {
+      setSyncing(false);
     }
-    setSyncing(false);
   }, [isAdmin, currentUserId]);
 
   useEffect(() => {
@@ -944,111 +888,56 @@ export default function StreakManagement() {
   );
 
   const handleAdjustFreeze = async (user, delta) => {
-    const nextFreezes = Math.max(0, user.freezes + delta);
     setSaving(true);
-    setOverrides((prev) => ({
-      ...prev,
-      [user.id]: {
-        ...(prev[user.id] || {}),
-        freezes: nextFreezes,
-      },
-    }));
-
     try {
-      const token =
-        localStorage.getItem("access_token") || localStorage.getItem("token");
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      if (delta > 0) {
-        await axios.post(
-          `${API_BASE_URL}/streaks/user/${user.id}/freeze`,
-          {},
-          { headers }
-        );
-      } else {
-        await axios.post(
-          `${API_BASE_URL}/streaks/user/${user.id}/freeze/remove`,
-          {},
-          { headers }
-        );
-      }
-    } catch {
-      try {
-        await axios.patch(`${API_BASE_URL}/admin/streaks/${user.id}/freeze`, {
-          delta,
-          freezes: nextFreezes,
-        });
-      } catch {
-        // Persisted optimistically
-      }
-    } finally {
-      setSaving(false);
+      const endpoint =
+        delta > 0
+          ? `/streaks/user/${user.id}/freeze`
+          : `/streaks/user/${user.id}/freeze/remove`;
+      const res = await api.post(endpoint);
+      const updatedFreezes = Number(res.data?.freezes ?? Math.max(0, user.freezes + delta));
+      await fetchStreaks();
       showToast(
         delta > 0
-          ? `❄️ Granted +1 Cryo-Shield to ${user.name} (Total: ${nextFreezes})`
-          : `❄️ Removed 1 Cryo-Shield from ${user.name} (Total: ${nextFreezes})`
+          ? `❄️ Granted +1 Cryo-Shield to ${user.name} (Total: ${updatedFreezes})`
+          : `❄️ Removed 1 Cryo-Shield from ${user.name} (Total: ${updatedFreezes})`
       );
+    } catch (err) {
+      const msg = err?.response?.data?.detail || "Could not update Cryo-Shield in database.";
+      showToast(`⚠️ ${msg}`);
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleAdjustStreak = async (user, delta) => {
-    const nextStreak = Math.max(0, user.current_streak + delta);
-    const nextLongest = Math.max(user.longest_streak, nextStreak);
-    const nextLearned = Math.max(0, user.learning_days + (delta > 0 ? 1 : 0));
-
-    setSaving(true);
-    setOverrides((prev) => ({
-      ...prev,
-      [user.id]: {
-        ...(prev[user.id] || {}),
-        current_streak: nextStreak,
-        longest_streak: nextLongest,
-        learning_days: nextLearned,
-        last_active: delta > 0 ? "19 Nov 2026" : user.last_active,
-      },
-    }));
-
-    try {
-      await axios.patch(`${API_BASE_URL}/admin/streaks/${user.id}`, {
-        current_streak: nextStreak,
-        longest_streak: nextLongest,
-      });
-    } catch {
-      // Persisted locally
-    } finally {
-      setSaving(false);
-      showToast(
-        delta > 0
-          ? `🔥 Boosted ${user.name}'s streak to ${nextStreak} days!`
-          : `Adjusted ${user.name}'s streak to ${nextStreak} days.`
-      );
-    }
-  };
-
-  const handleGrantCryoToAllActive = () => {
-    const activeList = mergedUsers.filter((u) => u.current_streak > 0);
-    if (activeList.length === 0) {
-      showToast("ℹ️ No active streak holders to shield right now.");
+    if (delta <= 0) {
+      showToast("ℹ️ Streak day decrement is not supported on backend records.");
       return;
     }
-    setOverrides((prev) => {
-      const next = { ...prev };
-      activeList.forEach((u) => {
-        next[u.id] = {
-          ...(next[u.id] || {}),
-          freezes: u.freezes + 1,
-        };
-      });
-      return next;
-    });
-    showToast(
-      `❄️ Granted +1 Cryo-Freeze Shield to all ${activeList.length} active streak holders!`
-    );
+    setSaving(true);
+    try {
+      await api.post(`/streaks/user/${user.id}/activity`);
+      await fetchStreaks();
+      showToast(`🔥 Recorded today's learning activity for ${user.name} in database!`);
+    } catch (err) {
+      const msg = err?.response?.data?.detail || "Could not record streak activity in database.";
+      showToast(`⚠️ ${msg}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="min-h-screen w-full neon-void-page text-slate-100 font-sans p-5 sm:p-7 space-y-6 overflow-x-hidden relative selection:bg-[#00F5FF] selection:text-black">
-      {/* =====================================================================
+    <MainLayout dark={!isLight} mainClassName={isLight ? "!bg-[#F7EFE0]" : ""}>
+      <div
+        style={{ colorScheme: isLight ? "light" : "dark" }}
+        className={`-m-4 sm:-m-6 min-h-screen font-sans p-5 sm:p-7 pb-16 space-y-6 overflow-x-hidden relative ${isLight
+          ? "bg-[#F7EFE0] text-[#1C1917] selection:bg-amber-200 selection:text-amber-950"
+          : "neon-void-page text-slate-100 selection:bg-[#00F5FF] selection:text-black"
+          }`}
+      >
+        {/* =====================================================================
           HIGH-VOLTAGE DARK GLOWING NEON CSS SYSTEM
           - Pitch-Black Void (#02030A) + Cyber Grid Backdrop
           - Live-Glow & Live-Moving Neon KPI Cards
@@ -1056,7 +945,7 @@ export default function StreakManagement() {
             Translucent Multi-Colour Neon Horizontal User Tabs
           - Laser-Edge Neon Buttons & Glowing Typography
       ===================================================================== */}
-      <style>{`
+        <style>{`
         /* 0. PITCH-BLACK CYBER-GRID VOID BACKDROP */
         .neon-void-page {
           background-color: #02030A;
@@ -1458,501 +1347,768 @@ export default function StreakManagement() {
         }
       `}</style>
 
-      {/* Neon Toast Notification */}
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl bg-[#03050C] border-2 border-[#00F5FF] shadow-[0_0_28px_rgba(0,245,255,0.65)] text-white flex items-center gap-3 text-xs font-black">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#00FF9D] shadow-[0_0_10px_#00FF9D] animate-ping" />
-          <span>{toast}</span>
-        </div>
-      )}
+        {/* Toast Notification */}
+        {toast && (
+          <div
+            className={`fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl flex items-center gap-3 text-xs font-black ${isLight
+              ? "bg-white border border-orange-300 shadow-[0_12px_28px_rgba(124,45,18,0.14)] text-slate-900"
+              : "bg-[#03050C] border-2 border-[#00F5FF] shadow-[0_0_28px_rgba(0,245,255,0.65)] text-white"
+              }`}
+          >
+            <span
+              className={`w-2.5 h-2.5 rounded-full ${isLight
+                ? "bg-emerald-600"
+                : "bg-[#00FF9D] shadow-[0_0_10px_#00FF9D] animate-ping"
+                }`}
+            />
+            <span>{toast}</span>
+          </div>
+        )}
 
-      {/* =====================================================================
-          1. CLEAN DARK NEON PAGE HEADER (HERO BANNER TO BE ADDED LATER)
+        {/* =====================================================================
+          1. BOTANICAL HABIT STUDIO HEADER (LIGHT) / DARK NEON HEADER (DARK)
       ===================================================================== */}
-      <header className="rounded-3xl px-6 py-5 bg-[#040610]/95 border-2 border-[#00F5FF]/70 shadow-[0_0_28px_rgba(0,245,255,0.22),inset_0_0_18px_rgba(0,245,255,0.08)] flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl neon-btn-pink flex items-center justify-center shrink-0">
-            <Flame className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-[10px] font-black uppercase tracking-[0.26em] text-[#FF77B7] neon-text-pink block">
-              HABIT CONSISTENCY &amp; CRYO-SHIELD TELEMETRY
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white neon-text-white mt-0.5">
-              Streak Management
-            </h1>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            fetchStreaks();
-            showToast("↻ Synced live cohort streak telemetry!");
-          }}
-          className="neon-btn-cyan px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 cursor-pointer"
+        <header
+          className={`rounded-3xl px-6 py-5 flex flex-wrap items-center justify-between gap-4 ${isLight
+            ? "bg-white border border-[#EBD8C8] shadow-[0_8px_24px_rgba(124,45,18,0.06)]"
+            : "bg-[#040610]/95 border-2 border-[#00F5FF]/70 shadow-[0_0_28px_rgba(0,245,255,0.22),inset_0_0_18px_rgba(0,245,255,0.08)]"
+            }`}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
-          <span>{syncing ? "Syncing..." : "Sync Streaks"}</span>
-        </button>
-      </header>
-
-      {!isAdmin && myStreak && (
-        <section className="rounded-3xl p-5 bg-[#040814]/95 border border-[#00F5FF]/55 shadow-[0_0_24px_rgba(0,245,255,0.18)] flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#7DF9FF] block">
-              YOUR PERSONAL STREAK
-            </span>
-            <h2 className="text-lg sm:text-xl font-black text-white mt-0.5">
-              {Number(myStreak.current_streak || 0)} Day Current Streak
-            </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
-              Longest: {Number(myStreak.longest_streak || 0)} days • Total Active Days:{" "}
-              {Number(myStreak.total_learning_days || 0)} • Cryo-Freezes:{" "}
-              {Number(myStreak.freezes || 0)}
-            </p>
-          </div>
-          <span className="px-4 py-1.5 rounded-full bg-black/70 border border-[#00FF9D]/60 text-xs font-black text-[#7AFFCA]">
-            Last Active: {formatLastActive(myStreak.last_activity_date || "Never")}
-          </span>
-        </section>
-      )}
-
-      {/* =====================================================================
-          2. TOP SPLIT: 2x2 LIVE-GLOW NEON KPI CARDS + NEON HABIT REACTOR
-      ===================================================================== */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* LEFT (7 COLS): 2x2 LIVE-GLOW & LIVE-MOVING NEON KPI CARDS */}
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {[
-            {
-              key: "ALL",
-              title: "TOTAL USERS",
-              value: stats.totalUsers,
-              sub: "Synced Organization Roster",
-              cardCls: "neon-kpi-purple",
-              valCls: "text-[#F0C7FF] neon-text-purple",
-              iconBox: "neon-btn-purple",
-              barCls:
-                "bg-gradient-to-r from-[#B026FF] via-[#E879F9] to-[#00F5FF] shadow-[0_0_12px_#B026FF]",
-              delay: "0s",
-              icon: <Users className="w-5 h-5" />,
-            },
-            {
-              key: "ACTIVE",
-              title: "ACTIVE STREAKS",
-              value: stats.activeCount,
-              sub: pacesetter
-                ? `Pacesetter: ${pacesetter.name}`
-                : "No active streaks",
-              cardCls: "neon-kpi-flame",
-              valCls: "text-[#FF99C8] neon-text-flame",
-              iconBox: "neon-btn-pink",
-              barCls:
-                "bg-gradient-to-r from-[#FF007F] via-[#FF5500] to-[#FFE600] shadow-[0_0_12px_#FF007F]",
-              delay: "-1.4s",
-              icon: <Flame className="w-5 h-5" />,
-            },
-            {
-              key: "TOP",
-              title: "LONGEST STREAK",
-              value: `${stats.longestRecord} Days`,
-              sub: "All-Time Cohort Record",
-              cardCls: "neon-kpi-gold",
-              valCls: "text-[#FFF37A] neon-text-gold",
-              iconBox: "neon-btn-gold",
-              barCls:
-                "bg-gradient-to-r from-[#FF8800] via-[#FFE600] to-[#FFFFFF] shadow-[0_0_12px_#FFE600]",
-              delay: "-2.8s",
-              icon: <Trophy className="w-5 h-5" />,
-            },
-            {
-              key: "SHIELDED",
-              title: "TOTAL FREEZES",
-              value: stats.totalFreezes,
-              sub: "Cryo-Protection Shields",
-              cardCls: "neon-kpi-cyan",
-              valCls: "text-[#A5F3FC] neon-text-cyan",
-              iconBox: "neon-btn-cyan",
-              barCls:
-                "bg-gradient-to-r from-[#0088FF] via-[#00F5FF] to-[#00FF9D] shadow-[0_0_12px_#00F5FF]",
-              delay: "-4.2s",
-              icon: <Snowflake className="w-5 h-5" />,
-            },
-          ].map((card) => {
-            const isSelected = statusFilter === card.key;
-            return (
-              <div
-                key={card.key}
-                onClick={() =>
-                  setStatusFilter(statusFilter === card.key ? "ALL" : card.key)
-                }
-                style={{ animationDelay: card.delay }}
-                className={`cursor-pointer rounded-3xl p-5 flex flex-col justify-between space-y-3.5 select-none neon-kpi-card ${
-                  card.cardCls
-                } ${isSelected ? "ring-2 ring-white" : ""}`}
+          <div className="flex items-center gap-4">
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${isLight ? "bg-[#9A3412] text-amber-100 shadow-xs" : "neon-btn-pink"
+                }`}
+            >
+              <Flame className="w-6 h-6" />
+            </div>
+            <div>
+              <span
+                className={`text-[10px] font-black uppercase tracking-[0.26em] block ${isLight ? "text-orange-800" : "text-[#FF77B7] neon-text-pink"
+                  }`}
               >
-                <div className="flex items-start justify-between gap-3 relative z-10">
-                  <div className="flex items-center gap-3.5">
+                {isLight
+                  ? "BOTANICAL HABIT STUDIO & STREAK JOURNAL"
+                  : "HABIT CONSISTENCY & CRYO-SHIELD TELEMETRY"}
+              </span>
+              <h1
+                className={`text-2xl sm:text-3xl font-black tracking-tight mt-0.5 ${isLight ? "text-slate-900" : "text-white neon-text-white"
+                  }`}
+              >
+                Streak Management
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                fetchStreaks();
+                showToast("↻ Synced live cohort streak telemetry!");
+              }}
+              className={`px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 cursor-pointer transition ${isLight ? "bg-sky-700 hover:bg-sky-800 text-white shadow-xs" : "neon-btn-cyan"
+                }`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
+              <span>{syncing ? "Syncing..." : "Sync Streaks"}</span>
+            </button>
+
+            <ThemeToggleButton isLight={isLight} onToggle={toggleTheme} />
+          </div>
+        </header>
+
+        {!isAdmin && myStreak && (
+          <section
+            className={`rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4 border ${isLight
+              ? "bg-white border-[#EBD8C8] shadow-xs"
+              : "bg-[#040814]/95 border-[#00F5FF]/55 shadow-[0_0_24px_rgba(0,245,255,0.18)]"
+              }`}
+          >
+            <div>
+              <span className={`text-[10px] font-black uppercase tracking-[0.2em] block ${isLight ? "text-orange-800" : "text-[#7DF9FF]"}`}>
+                YOUR PERSONAL STREAK
+              </span>
+              <h2 className={`text-lg sm:text-xl font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
+                {Number(myStreak.current_streak || 0)} Day Current Streak
+              </h2>
+              <p className={`text-xs mt-0.5 ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+                Longest: {Number(myStreak.longest_streak || 0)} days • Total Active Days:{" "}
+                {Number(myStreak.total_learning_days || 0)} • Cryo-Freezes:{" "}
+                {Number(myStreak.freezes || 0)}
+              </p>
+            </div>
+            <span
+              className={`px-4 py-1.5 rounded-full border text-xs font-black ${isLight
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-black/70 border-[#00FF9D]/60 text-[#7AFFCA]"
+                }`}
+            >
+              Last Active: {formatLastActive(myStreak.last_activity_date || "Never")}
+            </span>
+          </section>
+        )}
+
+        {/* =====================================================================
+          2. TOP SPLIT: 2x2 KPI CARDS + HABIT REACTOR
+      ===================================================================== */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          {/* LEFT (7 COLS): 2x2 KPI CARDS */}
+          <div
+            ref={kpiGridRef}
+            className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 grid-rows-2 gap-3.5 h-full"
+          >
+            {[
+              {
+                key: "ALL",
+                title: "TOTAL USERS",
+                value: stats.totalUsers,
+                sub: "Synced Organization Roster",
+                cardCls: "neon-kpi-purple",
+                valCls: "text-[#F0C7FF] neon-text-purple",
+                iconBox: "neon-btn-purple",
+                lightBox:
+                  "bg-gradient-to-br from-[#E4DCFF] to-[#C8B9FE] border-[1.8px] border-[#A78BFA] hover:border-[#7C3AED] shadow-[0_6px_18px_rgba(109,40,217,0.14)] hover:-translate-y-0.5",
+                lightTitle: "text-[#3B0764]",
+                lightVal: "text-[#1E1B4B]",
+                lightIcon: "bg-indigo-800 text-white shadow-xs",
+                delay: "0s",
+                icon: <Users className="w-5 h-5" />,
+              },
+              {
+                key: "ACTIVE",
+                title: "ACTIVE STREAKS",
+                value: stats.activeCount,
+                sub: pacesetter
+                  ? `Pacesetter: ${pacesetter.name}`
+                  : "No active streaks",
+                cardCls: "neon-kpi-flame",
+                valCls: "text-[#FF99C8] neon-text-flame",
+                iconBox: "neon-btn-pink",
+                lightBox:
+                  "bg-gradient-to-br from-[#FFE4D3] to-[#FBC6A4] border-[1.8px] border-[#FB923C] hover:border-[#EA580C] shadow-[0_6px_18px_rgba(234,88,12,0.15)] hover:-translate-y-0.5",
+                lightTitle: "text-[#7C2D12]",
+                lightVal: "text-[#431407]",
+                lightIcon: "bg-orange-800 text-white shadow-xs",
+                delay: "-1.4s",
+                icon: <Flame className="w-5 h-5" />,
+              },
+              {
+                key: "TOP",
+                title: "LONGEST STREAK",
+                value: `${stats.longestRecord} Days`,
+                sub: "All-Time Cohort Record",
+                cardCls: "neon-kpi-gold",
+                valCls: "text-[#FFF37A] neon-text-gold",
+                iconBox: "neon-btn-gold",
+                lightBox:
+                  "bg-gradient-to-br from-[#FEEBA8] to-[#FBD561] border-[1.8px] border-[#F59E0B] hover:border-[#B45309] shadow-[0_6px_18px_rgba(217,119,6,0.16)] hover:-translate-y-0.5",
+                lightTitle: "text-[#78350F]",
+                lightVal: "text-[#451A03]",
+                lightIcon: "bg-amber-800 text-[#FEF3C7] shadow-xs",
+                delay: "-2.8s",
+                icon: <Trophy className="w-5 h-5" />,
+              },
+              {
+                key: "SHIELDED",
+                title: "TOTAL FREEZES",
+                value: stats.totalFreezes,
+                sub: "Cryo-Protection Shields",
+                cardCls: "neon-kpi-cyan",
+                valCls: "text-[#A5F3FC] neon-text-cyan",
+                iconBox: "neon-btn-cyan",
+                lightBox:
+                  "bg-gradient-to-br from-[#D4EDFE] to-[#A6D7FC] border-[1.8px] border-[#38BDF8] hover:border-[#0284C7] shadow-[0_6px_18px_rgba(2,132,199,0.14)] hover:-translate-y-0.5",
+                lightTitle: "text-[#0C4A6E]",
+                lightVal: "text-[#082F49]",
+                lightIcon: "bg-sky-800 text-white shadow-xs",
+                delay: "-4.2s",
+                icon: <Snowflake className="w-5 h-5" />,
+              },
+            ].map((card) => {
+              const isSelected = selectedKpiCard === card.key;
+              const handleCardClick = () => {
+                if (isSelected) {
+                  setSelectedKpiCard(null);
+                  setStatusFilter("ALL");
+                } else {
+                  setSelectedKpiCard(card.key);
+                  setStatusFilter(card.key);
+                }
+              };
+
+              if (isLight) {
+                return (
+                  <div
+                    key={card.key}
+                    onClick={handleCardClick}
+                    className={`cursor-pointer rounded-2xl p-3.5 sm:p-4 h-full transition-all duration-200 flex flex-col justify-between gap-2 select-none ${card.lightBox} ${isSelected ? "ring-2 ring-amber-800 ring-offset-2 ring-offset-[#F7EFE0]" : ""
+                      }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${card.lightIcon}`}>
+                        {card.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <span className={`text-xs font-black uppercase tracking-[0.13em] block ${card.lightTitle}`}>
+                          {card.title}
+                        </span>
+                        <span className={`text-3xl sm:text-[34px] font-black leading-none mt-1 block tabular-nums ${card.lightVal}`}>
+                          {card.value}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[13px] font-extrabold text-[#1C1917]/85">
+                      <span className="truncate">{card.sub}</span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-white/95 border border-black/15 text-slate-900 shadow-2xs shrink-0">
+                        {isSelected ? "● Active" : "Filter →"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={card.key}
+                  onClick={handleCardClick}
+                  style={{ animationDelay: card.delay }}
+                  className={`cursor-pointer rounded-2xl p-3.5 sm:p-4 h-full flex flex-col justify-between gap-2 select-none neon-kpi-card ${card.cardCls
+                    } ${isSelected ? "ring-2 ring-white" : ""}`}
+                >
+                  <div className="flex items-center gap-3.5 relative z-10">
                     <div
-                      className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${card.iconBox}`}
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${card.iconBox}`}
                     >
                       {card.icon}
                     </div>
-                    <div>
-                      <span className="text-[11px] font-black uppercase tracking-[0.14em] text-white/85 block">
+                    <div className="min-w-0">
+                      <span className="text-xs font-black uppercase tracking-[0.13em] text-white/90 block">
                         {card.title}
                       </span>
                       <span
-                        className={`text-3xl sm:text-4xl font-black leading-tight mt-0.5 block ${card.valCls}`}
+                        className={`text-3xl sm:text-[34px] font-black leading-none mt-1 block tabular-nums ${card.valCls}`}
                       >
                         {card.value}
                       </span>
                     </div>
                   </div>
-                </div>
 
-                <div className="space-y-2.5 relative z-10">
-                  <div className="w-full h-1.5 rounded-full bg-black/70 overflow-hidden">
-                    <div className={`h-full w-full rounded-full ${card.barCls}`} />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-200">
+                  <div className="flex items-center justify-between gap-2 text-[13px] font-extrabold text-slate-200 relative z-10">
                     <span className="truncate">{card.sub}</span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-black/70 border border-white/30 text-white shrink-0">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-black/70 border border-white/30 text-white shrink-0">
                       {isSelected ? "● Active" : "Filter →"}
                     </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* RIGHT (5 COLS): INDIVIDUAL & COHORT STREAK LINE GRAPH */}
-        <HabitMomentumReactorPanel
-          users={mergedUsers}
-          stats={stats}
-          pacesetter={pacesetter}
-          onInspectPacesetter={(u) => setManagedUserId(u.id)}
-        />
-      </section>
-
-      {/* =====================================================================
-          3. NEON SEARCH, ROLE FILTER & STATUS PILLS BAR
-      ===================================================================== */}
-      <section className="rounded-3xl p-4 sm:p-5 bg-[#040610]/95 border border-[#00F5FF]/55 shadow-[0_0_24px_rgba(0,245,255,0.16)] flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[230px]">
-          <Search className="w-4 h-4 text-[#00F5FF] absolute left-4 top-3" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search learner name or role..."
-            className="w-full rounded-2xl bg-[#02030A] border border-white/20 focus:border-[#00F5FF] focus:shadow-[0_0_16px_rgba(0,245,255,0.35)] pl-11 pr-4 py-2.5 text-xs font-bold text-white placeholder-slate-400 outline-none transition"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="neon-btn-slate rounded-2xl px-4 py-2.5 text-xs font-black outline-none cursor-pointer"
-          >
-            <option value="All Roles" className="bg-[#03050C] text-white">
-              All Roles ({mergedUsers.length})
-            </option>
-            {distinctRoles.map((r) => (
-              <option key={r} value={r} className="bg-[#03050C] text-white">
-                {r}
-              </option>
-            ))}
-          </select>
-
-          {[
-            { id: "ALL", label: "All", activeCls: "neon-btn-gold" },
-            { id: "ACTIVE", label: "🔥 Active", activeCls: "neon-btn-pink" },
-            {
-              id: "SHIELDED",
-              label: "❄️ Shielded",
-              activeCls: "neon-btn-cyan",
-            },
-            { id: "NEVER", label: "💤 Never", activeCls: "neon-btn-purple" },
-          ].map((pill) => (
-            <button
-              key={pill.id}
-              type="button"
-              onClick={() => setStatusFilter(pill.id)}
-              className={`px-4 py-2 rounded-2xl text-xs font-black cursor-pointer ${
-                statusFilter === pill.id ? pill.activeCls : "neon-btn-slate"
-              }`}
-            >
-              {pill.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* =====================================================================
-          4. MAIN USER STREAKS TABLE VAULT:
-             - 4 High-Voltage Roaming Neon Orbs Moving THROUGH the Translucent
-               Multi-Colour Horizontal User Tabs
-             - NO Avatar Icon & NO Email Beside Names — Crisp Glowing Names Only
-      ===================================================================== */}
-      <section className="neon-table-vault rounded-3xl p-5 sm:p-6 space-y-4">
-        {/* Clearly Visible Calm Single-Colour Cyan Waves Moving Through All User Tabs */}
-        <div className="neon-calm-single-orb" />
-        <div className="neon-calm-single-orb-2" />
-
-        {/* Table Header Bar with Enhanced Custom User Streaks Logo */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4">
-          <div className="flex items-center gap-3.5">
-            {/* Enhanced Custom Neon Flame-Bolt Emblem Logo */}
-            <div className="relative w-12 h-12 rounded-2xl bg-[#040918] border-2 border-[#00F5FF] shadow-[0_0_22px_rgba(0,245,255,0.55),inset_0_0_14px_rgba(255,85,0,0.3)] flex items-center justify-center shrink-0 overflow-hidden">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(0,245,255,0.35),transparent_65%)]" />
-              <svg
-                viewBox="0 0 48 48"
-                className="w-8 h-8 relative z-10 overflow-visible"
-              >
-                <defs>
-                  <linearGradient id="userStreaksFlame" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#FFF7B2" />
-                    <stop offset="45%" stopColor="#FF7A00" />
-                    <stop offset="100%" stopColor="#FF007F" />
-                  </linearGradient>
-                  <linearGradient id="userStreaksBolt" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#FFFFFF" />
-                    <stop offset="100%" stopColor="#00F5FF" />
-                  </linearGradient>
-                </defs>
-                {/* Outer Glowing Orbital Ring */}
-                <circle
-                  cx="24"
-                  cy="24"
-                  r="20"
-                  fill="none"
-                  stroke="#00F5FF"
-                  strokeWidth="1.4"
-                  strokeDasharray="6 4"
-                  opacity="0.75"
-                />
-                {/* Sculpted Outer Neon Flame */}
-                <path
-                  d="M24 6 C24 6, 35 16, 35 26.5 C35 33.4, 30.1 39, 24 39 C17.9 39, 13 33.4, 13 26.5 C13 21.8, 15.8 17.5, 18.2 14.5 C18.2 14.5, 17.6 19.2, 20.4 20.2 C19.8 14.2, 24 6, 24 6 Z"
-                  fill="url(#userStreaksFlame)"
-                  style={{
-                    filter: "drop-shadow(0 0 7px rgba(255, 85, 0, 0.9))",
-                  }}
-                />
-                {/* Crisp Inner Electric Cyan Streak Bolt */}
-                <polygon
-                  points="25.8,16 19.8,26 24.4,26 22.4,35 28.8,24 24.2,24"
-                  fill="url(#userStreaksBolt)"
-                  style={{
-                    filter: "drop-shadow(0 0 5px rgba(0, 245, 255, 0.95))",
-                  }}
-                />
-              </svg>
-            </div>
-
-            <div>
-              <h2 className="text-xl font-black text-white neon-text-white tracking-tight">
-                User Streaks
-              </h2>
-              <p className="text-xs text-[#A5F3FC] font-bold">
-                Showing {filteredUsers.length} of {mergedUsers.length} learners
-              </p>
-            </div>
-          </div>
-
-          <span className="px-4 py-1.5 rounded-full bg-black/70 border border-[#00F5FF]/60 shadow-[0_0_16px_rgba(0,245,255,0.28)] text-[11px] font-black text-[#7DF9FF] backdrop-blur-md">
-            {isAdmin
-              ? "Click “Manage” on any learner tab to adjust streaks or grant Cryo-Freezes"
-              : "Cohort Streak Standings (Read-Only View)"}
-          </span>
-        </div>
-
-        {/* Aligned Columns + Separate Translucent Neon Horizontal User Tabs */}
-        <div className="relative z-10 overflow-x-auto">
-          <div className="min-w-[860px] space-y-3">
-            {/* Neon Column Header Strip */}
-            <div className="grid grid-cols-12 items-center gap-3 px-5 py-3 rounded-2xl bg-black/75 border border-white/20 backdrop-blur-md text-[10.5px] font-black uppercase tracking-[0.18em] text-[#00F5FF] neon-text-cyan">
-              <div className="col-span-3">LEARNER</div>
-              <div className="col-span-2">ROLE</div>
-              <div className="col-span-2">CURRENT STREAK</div>
-              <div className="col-span-1 text-center">LONGEST</div>
-              <div className="col-span-1 text-center">LEARNED</div>
-              <div className="col-span-1 text-center">FREEZES</div>
-              <div className="col-span-1 text-center">LAST ACTIVE</div>
-              <div className="col-span-1 text-right">{isAdmin ? "ACTION" : "RANK"}</div>
-            </div>
-
-            {/* Separate Translucent Neon User Tabs (5 Electric Neon Colours) */}
-            {filteredUsers.map((u, idx) => {
-              const neonThemes = [
-                { tab: "neon-user-tab-cyan", btn: "neon-btn-cyan" },
-                { tab: "neon-user-tab-pink", btn: "neon-btn-pink" },
-                { tab: "neon-user-tab-purple", btn: "neon-btn-purple" },
-                { tab: "neon-user-tab-green", btn: "neon-btn-emerald" },
-                { tab: "neon-user-tab-gold", btn: "neon-btn-gold" },
-              ];
-              const theme = neonThemes[idx % neonThemes.length];
-              const isBurning = u.current_streak > 0;
-              const filledPips = Math.min(5, u.current_streak);
-
-              return (
-                <div
-                  key={u.id}
-                  onClick={() => {
-                    if (isAdmin) setManagedUserId(u.id);
-                  }}
-                  style={{ animationDelay: `${(idx % 5) * -0.65}s` }}
-                  className={`${isAdmin ? "cursor-pointer" : ""} group rounded-2xl px-5 py-3.5 grid grid-cols-12 items-center gap-3 select-none ${theme.tab}`}
-                >
-                  {/* COL 1 (col-span-3): GLOWING NAME ONLY (NO AVATAR / NO EMAIL) */}
-                  <div className="col-span-3 min-w-0 flex items-center gap-2.5">
-                    {isBurning && (
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#FF5500] shadow-[0_0_12px_#FF5500,0_0_20px_#FF007F] animate-pulse shrink-0" />
-                    )}
-                    <span className="text-[15px] font-black tracking-wide text-white neon-text-white group-hover:text-[#00F5FF] transition truncate">
-                      {u.name}
-                    </span>
-                  </div>
-
-                  {/* COL 2 (col-span-2): NEON ROLE PILL */}
-                  <div className="col-span-2 min-w-0">
-                    <span
-                      className={`inline-block px-3 py-1 rounded-full text-[11px] font-black border truncate max-w-full ${getRoleBadgeStyle(
-                        u.role
-                      )}`}
-                    >
-                      {u.role}
-                    </span>
-                  </div>
-
-                  {/* COL 3 (col-span-2): CURRENT STREAK + 5 NEON ENERGY PIPS */}
-                  <div className="col-span-2 flex items-center gap-2.5">
-                    <span
-                      className={`text-sm font-black inline-flex items-center gap-1.5 ${
-                        isBurning
-                          ? "text-[#FFE600] neon-text-flame"
-                          : "text-slate-300"
-                      }`}
-                    >
-                      <Flame
-                        className={`w-4 h-4 ${
-                          isBurning
-                            ? "text-[#FF5500] drop-shadow-[0_0_10px_#FF5500]"
-                            : "text-slate-500"
-                        }`}
-                      />
-                      <span>{u.current_streak} days</span>
-                    </span>
-
-                    <div className="hidden xl:flex items-center gap-1">
-                      {[0, 1, 2, 3, 4].map((pip) => (
-                        <span
-                          key={pip}
-                          className={`w-2 h-2 rounded-full transition ${
-                            pip < filledPips
-                              ? "bg-[#FFE600] shadow-[0_0_10px_#FFE600,0_0_16px_#FF5500]"
-                              : "bg-white/15"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* COL 4 (col-span-1): LONGEST STREAK */}
-                  <div className="col-span-1 text-center">
-                    <span
-                      className={`text-xs font-black inline-flex items-center gap-1 ${
-                        u.longest_streak > 0
-                          ? "text-[#FFE600] neon-text-gold"
-                          : "text-slate-400"
-                      }`}
-                    >
-                      <Trophy className="w-3.5 h-3.5 text-[#FFE600]" />
-                      <span>{u.longest_streak}d</span>
-                    </span>
-                  </div>
-
-                  {/* COL 5 (col-span-1): LEARNING DAYS */}
-                  <div className="col-span-1 text-center">
-                    <span className="text-sm font-black text-white neon-text-white">
-                      {u.learning_days}
-                    </span>
-                  </div>
-
-                  {/* COL 6 (col-span-1): CRYO-FREEZES NEON PILL */}
-                  <div className="col-span-1 flex justify-center">
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-black inline-flex items-center gap-1 border ${
-                        u.freezes > 0
-                          ? "bg-[#00F5FF]/15 text-[#7DF9FF] border-[#00F5FF] shadow-[0_0_14px_rgba(0,245,255,0.6)]"
-                          : "bg-black/60 text-slate-400 border-white/15"
-                      }`}
-                    >
-                      <Snowflake className="w-3 h-3" />
-                      <span>{u.freezes}</span>
-                    </span>
-                  </div>
-
-                  {/* COL 7 (col-span-1): LAST ACTIVE NEON PILL */}
-                  <div className="col-span-1 flex justify-center">
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-black border whitespace-nowrap ${
-                        u.last_active &&
-                        String(u.last_active).toLowerCase() !== "never"
-                          ? "bg-[#00FF9D]/15 text-[#7AFFCA] border-[#00FF9D] shadow-[0_0_14px_rgba(0,255,157,0.5)]"
-                          : "bg-black/60 text-slate-400 border-white/15"
-                      }`}
-                    >
-                      {formatLastActive(u.last_active)}
-                    </span>
-                  </div>
-
-                  {/* COL 8 (col-span-1): HIGH-VOLTAGE NEON MANAGE BUTTON (ADMIN ONLY) OR RANK */}
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="col-span-1 flex justify-end"
-                  >
-                    {isAdmin ? (
-                      <button
-                        type="button"
-                        onClick={() => setManagedUserId(u.id)}
-                        className={`px-4 py-1.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer ${theme.btn}`}
-                      >
-                        <Sliders className="w-3.5 h-3.5" />
-                        <span>Manage</span>
-                      </button>
-                    ) : (
-                      <span className="px-3 py-1 rounded-xl text-xs font-black bg-black/50 border border-white/15 text-cyan-200">
-                        #{idx + 1}
-                      </span>
-                    )}
                   </div>
                 </div>
               );
             })}
           </div>
-        </div>
-      </section>
 
-      {/* =====================================================================
-          5. ELECTRIC NEON MANAGE STREAK MODAL (ADMIN ONLY)
+          {/* RIGHT (5 COLS): INDIVIDUAL & COHORT STREAK LINE GRAPH */}
+          <HabitMomentumReactorPanel
+            users={mergedUsers}
+            stats={stats}
+            pacesetter={pacesetter}
+            isLight={isLight}
+            onInspectPacesetter={(u) => setManagedUserId(u.id)}
+          />
+        </section>
+
+        {/* =====================================================================
+          3. SEARCH, ROLE FILTER & STATUS PILLS BAR
       ===================================================================== */}
-      {isAdmin && (
-        <ManageStreakModal
-          user={activeManagedUser}
-          onClose={() => setManagedUserId(null)}
-          onAdjustFreeze={handleAdjustFreeze}
-          onAdjustStreak={handleAdjustStreak}
-          onSendPersonalNudge={(u) =>
-            showToast(`🔥 Sent streak encouragement nudge to ${u.name}!`)
+        <section
+          className={
+            isLight
+              ? "rounded-3xl p-4 sm:p-5 bg-white border border-stone-200/90 shadow-sm flex flex-wrap items-center justify-between gap-3"
+              : "rounded-3xl p-4 sm:p-5 bg-[#040610]/95 border border-[#00F5FF]/55 shadow-[0_0_24px_rgba(0,245,255,0.16)] flex flex-wrap items-center justify-between gap-3"
           }
-          saving={saving}
-        />
-      )}
-    </div>
+        >
+          <div className="relative flex-1 min-w-[230px]">
+            <Search
+              className={`w-4 h-4 absolute left-4 top-3 ${isLight ? "text-amber-700" : "text-[#00F5FF]"
+                }`}
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search learner name or role..."
+              className={
+                isLight
+                  ? "w-full rounded-2xl bg-[#FAF6F0] border border-stone-300 focus:border-amber-600 focus:ring-2 focus:ring-amber-200/60 pl-11 pr-4 py-2.5 text-xs font-bold text-stone-900 placeholder-stone-400 outline-none transition"
+                  : "w-full rounded-2xl bg-[#02030A] border border-white/20 focus:border-[#00F5FF] focus:shadow-[0_0_16px_rgba(0,245,255,0.35)] pl-11 pr-4 py-2.5 text-xs font-bold text-white placeholder-slate-400 outline-none transition"
+              }
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className={
+                isLight
+                  ? "rounded-2xl bg-[#FAF6F0] border border-stone-300 text-stone-800 px-4 py-2.5 text-xs font-bold outline-none cursor-pointer hover:border-amber-600 transition"
+                  : "neon-btn-slate rounded-2xl px-4 py-2.5 text-xs font-black outline-none cursor-pointer"
+              }
+            >
+              <option
+                value="All Roles"
+                className={
+                  isLight ? "bg-white text-stone-900" : "bg-[#03050C] text-white"
+                }
+              >
+                All Roles ({mergedUsers.length})
+              </option>
+              {distinctRoles.map((r) => (
+                <option
+                  key={r}
+                  value={r}
+                  className={
+                    isLight ? "bg-white text-stone-900" : "bg-[#03050C] text-white"
+                  }
+                >
+                  {r}
+                </option>
+              ))}
+            </select>
+
+            {[
+              {
+                id: "ALL",
+                label: "All",
+                activeCls: "neon-btn-gold",
+                lightActive: "bg-amber-700 text-white border border-amber-800 shadow-sm",
+              },
+              {
+                id: "ACTIVE",
+                label: "🔥 Active",
+                activeCls: "neon-btn-pink",
+                lightActive: "bg-rose-700 text-white border border-rose-800 shadow-sm",
+              },
+              {
+                id: "SHIELDED",
+                label: "❄️ Shielded",
+                activeCls: "neon-btn-cyan",
+                lightActive: "bg-sky-700 text-white border border-sky-800 shadow-sm",
+              },
+              {
+                id: "NEVER",
+                label: "💤 Never",
+                activeCls: "neon-btn-purple",
+                lightActive: "bg-violet-700 text-white border border-violet-800 shadow-sm",
+              },
+            ].map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setStatusFilter(pill.id)}
+                className={
+                  isLight
+                    ? `px-4 py-2 rounded-2xl text-xs font-bold cursor-pointer transition ${statusFilter === pill.id
+                      ? pill.lightActive
+                      : "bg-stone-100 text-stone-700 border border-stone-200 hover:bg-stone-200/70"
+                    }`
+                    : `px-4 py-2 rounded-2xl text-xs font-black cursor-pointer ${statusFilter === pill.id ? pill.activeCls : "neon-btn-slate"
+                    }`
+                }
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* =====================================================================
+          4. MAIN USER STREAKS TABLE VAULT
+      ===================================================================== */}
+        <section
+          className={
+            isLight
+              ? "rounded-3xl p-5 sm:p-6 space-y-4 bg-white border border-stone-200 shadow-[0_12px_36px_-14px_rgba(28,25,23,0.1)]"
+              : "neon-table-vault rounded-3xl p-5 sm:p-6 space-y-4"
+          }
+        >
+          {/* Clearly Visible Calm Single-Colour Cyan Waves Moving Through All User Tabs */}
+          {!isLight && (
+            <>
+              <div className="neon-calm-single-orb" />
+              <div className="neon-calm-single-orb-2" />
+            </>
+          )}
+
+          {/* Table Header Bar with Enhanced Custom User Streaks Logo */}
+          <div
+            className={`relative z-10 flex flex-wrap items-center justify-between gap-3 pb-4 ${isLight
+              ? "border-b border-stone-200"
+              : "border-b border-white/15"
+              }`}
+          >
+            <div className="flex items-center gap-3.5">
+              {/* Enhanced Custom Neon Flame-Bolt Emblem Logo */}
+              <div
+                className={
+                  isLight
+                    ? "relative w-12 h-12 rounded-2xl bg-amber-50 border border-amber-300 shadow-sm flex items-center justify-center shrink-0 overflow-hidden"
+                    : "relative w-12 h-12 rounded-2xl bg-[#040918] border-2 border-[#00F5FF] shadow-[0_0_22px_rgba(0,245,255,0.55),inset_0_0_14px_rgba(255,85,0,0.3)] flex items-center justify-center shrink-0 overflow-hidden"
+                }
+              >
+                {!isLight && (
+                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(0,245,255,0.35),transparent_65%)]" />
+                )}
+                <svg
+                  viewBox="0 0 48 48"
+                  className="w-8 h-8 relative z-10 overflow-visible"
+                >
+                  <defs>
+                    <linearGradient id="userStreaksFlame" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={isLight ? "#FDE68A" : "#FFF7B2"} />
+                      <stop offset="45%" stopColor={isLight ? "#EA580C" : "#FF7A00"} />
+                      <stop offset="100%" stopColor={isLight ? "#BE123C" : "#FF007F"} />
+                    </linearGradient>
+                    <linearGradient id="userStreaksBolt" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#FFFFFF" />
+                      <stop offset="100%" stopColor={isLight ? "#FEF08A" : "#00F5FF"} />
+                    </linearGradient>
+                  </defs>
+                  {/* Outer Orbital Ring */}
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r="20"
+                    fill="none"
+                    stroke={isLight ? "#D97706" : "#00F5FF"}
+                    strokeWidth="1.4"
+                    strokeDasharray="6 4"
+                    opacity="0.75"
+                  />
+                  {/* Sculpted Outer Flame */}
+                  <path
+                    d="M24 6 C24 6, 35 16, 35 26.5 C35 33.4, 30.1 39, 24 39 C17.9 39, 13 33.4, 13 26.5 C13 21.8, 15.8 17.5, 18.2 14.5 C18.2 14.5, 17.6 19.2, 20.4 20.2 C19.8 14.2, 24 6, 24 6 Z"
+                    fill="url(#userStreaksFlame)"
+                    style={
+                      isLight
+                        ? undefined
+                        : {
+                          filter: "drop-shadow(0 0 7px rgba(255, 85, 0, 0.9))",
+                        }
+                    }
+                  />
+                  {/* Crisp Inner Streak Bolt */}
+                  <polygon
+                    points="25.8,16 19.8,26 24.4,26 22.4,35 28.8,24 24.2,24"
+                    fill="url(#userStreaksBolt)"
+                    style={
+                      isLight
+                        ? undefined
+                        : {
+                          filter: "drop-shadow(0 0 5px rgba(0, 245, 255, 0.95))",
+                        }
+                    }
+                  />
+                </svg>
+              </div>
+
+              <div>
+                <h2
+                  className={
+                    isLight
+                      ? "text-xl font-black text-stone-900 tracking-tight"
+                      : "text-xl font-black text-white neon-text-white tracking-tight"
+                  }
+                >
+                  User Streaks
+                </h2>
+                <p
+                  className={
+                    isLight
+                      ? "text-xs text-stone-600 font-bold"
+                      : "text-xs text-[#A5F3FC] font-bold"
+                  }
+                >
+                  Showing {filteredUsers.length} of {mergedUsers.length} learners
+                </p>
+              </div>
+            </div>
+
+            <span
+              className={
+                isLight
+                  ? "px-4 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900"
+                  : "px-4 py-1.5 rounded-full bg-black/70 border border-[#00F5FF]/60 shadow-[0_0_16px_rgba(0,245,255,0.28)] text-[11px] font-black text-[#7DF9FF] backdrop-blur-md"
+              }
+            >
+              {isAdmin
+                ? "Click “Manage” on any learner tab to adjust streaks or grant Cryo-Freezes"
+                : "Cohort Streak Standings (Read-Only View)"}
+            </span>
+          </div>
+
+          {/* Aligned Columns + Horizontal User Tabs */}
+          <div className="relative z-10 overflow-x-auto">
+            <div className="min-w-[860px] space-y-3">
+              {/* Column Header Strip */}
+              <div
+                className={
+                  isLight
+                    ? "grid grid-cols-12 items-center gap-3 px-5 py-3 rounded-2xl bg-[#F6F1E9] border border-stone-200 text-[10.5px] font-black uppercase tracking-[0.18em] text-stone-600"
+                    : "grid grid-cols-12 items-center gap-3 px-5 py-3 rounded-2xl bg-black/75 border border-white/20 backdrop-blur-md text-[10.5px] font-black uppercase tracking-[0.18em] text-[#00F5FF] neon-text-cyan"
+                }
+              >
+                <div className="col-span-3">LEARNER</div>
+                <div className="col-span-2">ROLE</div>
+                <div className="col-span-2">CURRENT STREAK</div>
+                <div className="col-span-1 text-center">LONGEST</div>
+                <div className="col-span-1 text-center">LEARNED</div>
+                <div className="col-span-1 text-center">FREEZES</div>
+                <div className="col-span-1 text-center">LAST ACTIVE</div>
+                <div className="col-span-1 text-right">{isAdmin ? "ACTION" : "RANK"}</div>
+              </div>
+
+              {/* Separate User Tabs (Botanical Mineral Pastels in Light Mode / Electric Neon in Dark Mode) */}
+              {filteredUsers.map((u, idx) => {
+                const neonThemes = [
+                  { tab: "neon-user-tab-cyan", btn: "neon-btn-cyan" },
+                  { tab: "neon-user-tab-pink", btn: "neon-btn-pink" },
+                  { tab: "neon-user-tab-purple", btn: "neon-btn-purple" },
+                  { tab: "neon-user-tab-green", btn: "neon-btn-emerald" },
+                  { tab: "neon-user-tab-gold", btn: "neon-btn-gold" },
+                ];
+                const lightThemes = [
+                  {
+                    tab: "bg-[#DCF0E4] hover:bg-[#CBE8D7] border-[1.5px] border-emerald-300 hover:border-emerald-600 shadow-xs hover:shadow-[0_8px_18px_rgba(16,185,129,0.18)] hover:-translate-y-0.5",
+                    btn: "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-800 shadow-xs",
+                  },
+                  {
+                    tab: "bg-[#F9E0C7] hover:bg-[#F5D0AD] border-[1.5px] border-amber-300 hover:border-amber-600 shadow-xs hover:shadow-[0_8px_18px_rgba(217,119,6,0.18)] hover:-translate-y-0.5",
+                    btn: "bg-amber-700 hover:bg-amber-800 text-white border border-amber-800 shadow-xs",
+                  },
+                  {
+                    tab: "bg-[#D3E9FA] hover:bg-[#C1DFFA] border-[1.5px] border-sky-300 hover:border-sky-600 shadow-xs hover:shadow-[0_8px_18px_rgba(2,132,199,0.18)] hover:-translate-y-0.5",
+                    btn: "bg-sky-700 hover:bg-sky-800 text-white border border-sky-800 shadow-xs",
+                  },
+                  {
+                    tab: "bg-[#E4D8FA] hover:bg-[#D5C4F7] border-[1.5px] border-violet-300 hover:border-violet-600 shadow-xs hover:shadow-[0_8px_18px_rgba(124,58,237,0.18)] hover:-translate-y-0.5",
+                    btn: "bg-violet-700 hover:bg-violet-800 text-white border border-violet-800 shadow-xs",
+                  },
+                  {
+                    tab: "bg-[#F9D2DD] hover:bg-[#F6BECA] border-[1.5px] border-rose-300 hover:border-rose-600 shadow-xs hover:shadow-[0_8px_18px_rgba(225,29,72,0.18)] hover:-translate-y-0.5",
+                    btn: "bg-rose-700 hover:bg-rose-800 text-white border border-rose-800 shadow-xs",
+                  },
+                ];
+                const theme = (isLight ? lightThemes : neonThemes)[
+                  idx % neonThemes.length
+                ];
+                const isBurning = u.current_streak > 0;
+                const filledPips = Math.min(5, u.current_streak);
+
+                return (
+                  <div
+                    key={u.id}
+                    onClick={() => {
+                      if (isAdmin) setManagedUserId(u.id);
+                    }}
+                    style={
+                      isLight
+                        ? undefined
+                        : { animationDelay: `${(idx % 5) * -0.65}s` }
+                    }
+                    className={`cursor-pointer group rounded-2xl px-5 py-3.5 grid grid-cols-12 items-center gap-3 select-none transition-all duration-200 ${theme.tab}`}
+                  >
+                    {/* COL 1 (col-span-3): NAME ONLY (NO AVATAR / NO EMAIL) */}
+                    <div className="col-span-3 min-w-0 flex items-center gap-2.5">
+                      {isBurning && (
+                        <span
+                          className={
+                            isLight
+                              ? "w-2.5 h-2.5 rounded-full bg-orange-600 shrink-0"
+                              : "w-2.5 h-2.5 rounded-full bg-[#FF5500] shadow-[0_0_12px_#FF5500,0_0_20px_#FF007F] animate-pulse shrink-0"
+                          }
+                        />
+                      )}
+                      <span
+                        className={
+                          isLight
+                            ? "text-[15px] font-black tracking-tight text-stone-900 group-hover:text-amber-800 transition truncate"
+                            : "text-[15px] font-black tracking-wide text-white neon-text-white group-hover:text-[#00F5FF] transition truncate"
+                        }
+                      >
+                        {u.name}
+                      </span>
+                    </div>
+
+                    {/* COL 2 (col-span-2): ROLE PILL */}
+                    <div className="col-span-2 min-w-0">
+                      <span
+                        className={`inline-block px-3 py-1 rounded-full text-[11px] font-black border truncate max-w-full ${getRoleBadgeStyle(
+                          u.role,
+                          isLight
+                        )}`}
+                      >
+                        {u.role}
+                      </span>
+                    </div>
+
+                    {/* COL 3 (col-span-2): CURRENT STREAK + 5 ENERGY PIPS */}
+                    <div className="col-span-2 flex items-center gap-2.5">
+                      <span
+                        className={`text-sm font-black inline-flex items-center gap-1.5 ${isLight
+                          ? isBurning
+                            ? "text-amber-800"
+                            : "text-stone-500"
+                          : isBurning
+                            ? "text-[#FFE600] neon-text-flame"
+                            : "text-slate-300"
+                          }`}
+                      >
+                        <Flame
+                          className={`w-4 h-4 ${isLight
+                            ? isBurning
+                              ? "text-orange-600"
+                              : "text-stone-400"
+                            : isBurning
+                              ? "text-[#FF5500] drop-shadow-[0_0_10px_#FF5500]"
+                              : "text-slate-500"
+                            }`}
+                        />
+                        <span>{u.current_streak} days</span>
+                      </span>
+
+                      <div className="hidden xl:flex items-center gap-1">
+                        {[0, 1, 2, 3, 4].map((pip) => (
+                          <span
+                            key={pip}
+                            className={`w-2 h-2 rounded-full transition ${isLight
+                              ? pip < filledPips
+                                ? "bg-amber-500"
+                                : "bg-stone-300"
+                              : pip < filledPips
+                                ? "bg-[#FFE600] shadow-[0_0_10px_#FFE600,0_0_16px_#FF5500]"
+                                : "bg-white/15"
+                              }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* COL 4 (col-span-1): LONGEST STREAK */}
+                    <div className="col-span-1 text-center">
+                      <span
+                        className={`text-xs font-black inline-flex items-center gap-1 ${isLight
+                          ? u.longest_streak > 0
+                            ? "text-amber-800"
+                            : "text-stone-400"
+                          : u.longest_streak > 0
+                            ? "text-[#FFE600] neon-text-gold"
+                            : "text-slate-400"
+                          }`}
+                      >
+                        <Trophy
+                          className={`w-3.5 h-3.5 ${isLight ? "text-amber-600" : "text-[#FFE600]"
+                            }`}
+                        />
+                        <span>{u.longest_streak}d</span>
+                      </span>
+                    </div>
+
+                    {/* COL 5 (col-span-1): LEARNING DAYS */}
+                    <div className="col-span-1 text-center">
+                      <span
+                        className={
+                          isLight
+                            ? "text-sm font-black text-stone-900"
+                            : "text-sm font-black text-white neon-text-white"
+                        }
+                      >
+                        {u.learning_days}
+                      </span>
+                    </div>
+
+                    {/* COL 6 (col-span-1): CRYO-FREEZES PILL */}
+                    <div className="col-span-1 flex justify-center">
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-black inline-flex items-center gap-1 border ${isLight
+                          ? u.freezes > 0
+                            ? "bg-sky-100 text-sky-900 border-sky-300"
+                            : "bg-stone-100 text-stone-500 border-stone-200"
+                          : u.freezes > 0
+                            ? "bg-[#00F5FF]/15 text-[#7DF9FF] border-[#00F5FF] shadow-[0_0_14px_rgba(0,245,255,0.6)]"
+                            : "bg-black/60 text-slate-400 border-white/15"
+                          }`}
+                      >
+                        <Snowflake className="w-3 h-3" />
+                        <span>{u.freezes}</span>
+                      </span>
+                    </div>
+
+                    {/* COL 7 (col-span-1): LAST ACTIVE PILL */}
+                    <div className="col-span-1 flex justify-center">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-black border whitespace-nowrap ${isLight
+                          ? u.last_active &&
+                            String(u.last_active).toLowerCase() !== "never"
+                            ? "bg-emerald-100 text-emerald-900 border-emerald-300"
+                            : "bg-stone-100 text-stone-500 border-stone-200"
+                          : u.last_active &&
+                            String(u.last_active).toLowerCase() !== "never"
+                            ? "bg-[#00FF9D]/15 text-[#7AFFCA] border-[#00FF9D] shadow-[0_0_14px_rgba(0,255,157,0.5)]"
+                            : "bg-black/60 text-slate-400 border-white/15"
+                          }`}
+                      >
+                        {formatLastActive(u.last_active)}
+                      </span>
+                    </div>
+
+                    {/* COL 8 (col-span-1): MANAGE BUTTON (ADMIN ONLY) OR RANK */}
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="col-span-1 flex justify-end"
+                    >
+                      {isAdmin ? (
+                        <button
+                          type="button"
+                          onClick={() => setManagedUserId(u.id)}
+                          className={`px-4 py-1.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition ${theme.btn}`}
+                        >
+                          <Sliders className="w-3.5 h-3.5" />
+                          <span>Manage</span>
+                        </button>
+                      ) : (
+                        <span
+                          className={
+                            isLight
+                              ? "px-3 py-1 rounded-xl text-xs font-black bg-stone-100 border border-stone-200 text-stone-700"
+                              : "px-3 py-1 rounded-xl text-xs font-black bg-black/50 border border-white/15 text-cyan-200"
+                          }
+                        >
+                          #{idx + 1}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* =====================================================================
+          5. MANAGE STREAK MODAL (ADMIN ONLY)
+      ===================================================================== */}
+        {isAdmin && (
+          <ManageStreakModal
+            user={activeManagedUser}
+            onClose={() => setManagedUserId(null)}
+            onAdjustFreeze={handleAdjustFreeze}
+            onAdjustStreak={handleAdjustStreak}
+            onSendPersonalNudge={(u) =>
+              showToast(`🔥 Sent streak encouragement nudge to ${u.name}!`)
+            }
+            saving={saving}
+            isLight={isLight}
+          />
+        )}
+      </div>
+    </MainLayout>
   );
 }

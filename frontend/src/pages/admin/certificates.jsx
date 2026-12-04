@@ -15,54 +15,21 @@ import {
   RefreshCw,
   Search,
   Sparkles,
-  Users,
+  Layers,
+  ShieldCheck,
 } from "lucide-react";
 import MainLayout from "../../layout/mainLayout";
 import api from "../../utils/axios";
+import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
+import { usePageTheme } from "../../utils/usePageTheme";
 
-const STORAGE_KEY_CERT_OVERRIDES = "saarthi_certificate_overrides_v1";
-
-// ============================================================================
-// FALLBACK SEED (USED IF BACKEND DATABASE IS OFFLINE OR INITIALIZING)
-// ============================================================================
-const FALLBACK_CERTIFICATES = [
-  {
-    id: 1,
-    certificate_id: 1,
-    user_id: 101,
-    program_id: 1,
-    learner_name: "Lav Chokhani",
-    program_name: "Client Relationships",
-    status: "Pending",
-    certificate_number: null,
-    completion_date: "22 Sept 2026",
-    issued_date: null,
-  },
-  {
-    id: 2,
-    certificate_id: 2,
-    user_id: 102,
-    program_id: 1,
-    learner_name: "Atharva Lohar",
-    program_name: "Client Relationships",
-    status: "Issued",
-    certificate_number: "CERT-38-66-20260906175538",
-    completion_date: "06 Sept 2026",
-    issued_date: "06 Sept 2026",
-  },
-  {
-    id: 3,
-    certificate_id: 3,
-    user_id: 103,
-    program_id: 1,
-    learner_name: "MOUSUME BARICK",
-    program_name: "Client Relationships",
-    status: "Issued",
-    certificate_number: "CERT-43-66-20260907194346",
-    completion_date: "07 Sept 2026",
-    issued_date: "07 Sept 2026",
-  },
-];
+function formatLearnerName(name) {
+  if (!name) return "";
+  return String(name)
+    .trim()
+    .toLowerCase()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
 
 function formatCertDate(val) {
   if (!val || val === "-") return "-";
@@ -92,154 +59,142 @@ function generateCertificateCode(id) {
   return `CERT-${num}-66-${stamp}`;
 }
 
-// Fallback printable certificate generator if backend PDF generation is unreachable
+// Fallback printable certificate generator matching official Certificate Of Appreciation template
 function openPrintableCertificate(cert) {
-  const win = window.open("", "_blank", "width=1040,height=760");
+  const win = window.open("", "_blank", "width=1080,height=800");
   if (!win) {
     window.print();
     return;
   }
 
   const certNum = cert.certificate_number || "PENDING-VERIFICATION";
-  const compDate = formatCertDate(cert.completion_date);
-  const issueDate = formatCertDate(cert.issued_date);
+  const issueDate = formatCertDate(cert.issued_date || cert.completion_date);
 
   win.document.write(`
     <!DOCTYPE html>
     <html>
       <head>
+        <meta charset="UTF-8" />
         <title>Certificate - ${cert.learner_name}</title>
         <style>
-          @page { size: landscape; margin: 12mm; }
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          @page { size: 1000px 750px; margin: 0; }
+          * { box-sizing: border-box; }
+          html, body {
             margin: 0;
-            background: #06080F;
-            color: #F8FAFC;
+            padding: 0;
+            background: #ffffff;
+            font-family: "Times New Roman", serif;
             display: flex;
             align-items: center;
             justify-content: center;
-            min-height: 98vh;
-            padding: 20px;
-            box-sizing: border-box;
+            min-height: 100vh;
           }
-          .frame {
+          .certificate {
             position: relative;
-            width: 100%;
-            max-width: 960px;
-            background: linear-gradient(135deg, #0E1222 0%, #070913 55%, #151126 100%);
-            border: 4px solid #FACC15;
-            border-radius: 28px;
-            padding: 44px 52px;
-            box-sizing: border-box;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+            width: 1000px;
+            height: 750px;
+            overflow: hidden;
+            background: white;
+          }
+          .certificate-bg {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 1000px;
+            height: 750px;
+            object-fit: fill;
+            z-index: 1;
+          }
+          .sample-text-cover {
+            position: absolute;
+            left: 245px;
+            top: 300px;
+            width: 570px;
+            height: 185px;
+            background: white;
+            z-index: 5;
+          }
+          .old-program-period-cover {
+            position: absolute;
+            left: 245px;
+            top: 430px;
+            width: 570px;
+            height: 70px;
+            background: white;
+            z-index: 5;
+          }
+          .old-date-cover {
+            position: absolute;
+            left: 610px;
+            top: 645px;
+            width: 330px;
+            height: 48px;
+            background: white;
+            clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
+            z-index: 5;
+          }
+          .certificate-number-cover {
+            position: absolute;
+            left: 780px;
+            top: 720px;
+            width: 205px;
+            height: 18px;
+            background: white;
+            z-index: 5;
+          }
+          .content {
+            position: absolute;
+            left: 245px;
+            top: 300px;
+            width: 570px;
             text-align: center;
+            z-index: 10;
+            color: #111111;
           }
-          .inner-border {
-            border: 1.5px dashed rgba(250, 204, 21, 0.5);
-            border-radius: 18px;
-            padding: 36px 32px;
+          .awarded { font-size: 20px; font-style: italic; margin-bottom: 8px; }
+          .recipient { font-size: 31px; font-weight: bold; font-style: italic; line-height: 1.15; margin-bottom: 8px; }
+          .program { font-size: 21px; font-weight: bold; font-style: italic; line-height: 1.2; margin-bottom: 7px; }
+          .completion { font-size: 18px; font-style: italic; line-height: 1.25; }
+          .date {
+            position: absolute;
+            left: 635px;
+            top: 645px;
+            font-size: 17px;
+            font-style: italic;
+            white-space: nowrap;
+            z-index: 20;
+            color: #111111;
           }
-          .eyebrow {
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.28em;
-            text-transform: uppercase;
-            color: #FACC15;
-            margin-bottom: 12px;
+          .certificate-number {
+            position: absolute;
+            right: 20px;
+            bottom: 7px;
+            font-family: Arial, sans-serif;
+            font-size: 8px;
+            color: #555;
+            white-space: nowrap;
+            z-index: 20;
           }
-          h1 {
-            font-size: 34px;
-            font-weight: 900;
-            letter-spacing: 0.04em;
-            color: #FFFFFF;
-            margin: 0 0 10px 0;
-          }
-          .sub {
-            font-size: 13px;
-            color: #94A3B8;
-            font-weight: 500;
-            margin-bottom: 24px;
-          }
-          .recipient {
-            font-size: 36px;
-            font-weight: 900;
-            color: #FDE047;
-            margin: 16px 0 12px 0;
-            letter-spacing: 0.02em;
-          }
-          .divider {
-            width: 160px;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, #FACC15, transparent);
-            margin: 16px auto 20px auto;
-          }
-          .program-label {
-            font-size: 12px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.14em;
-            color: #CBD5E1;
-            margin-bottom: 8px;
-          }
-          .program {
-            font-size: 22px;
-            font-weight: 800;
-            color: #A78BFA;
-            margin-bottom: 34px;
-          }
-          .meta {
-            display: flex;
-            justify-content: space-around;
-            border-top: 1px solid rgba(255, 255, 255, 0.12);
-            padding-top: 24px;
-            margin-top: 20px;
-          }
-          .meta-box span {
-            display: block;
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.18em;
-            color: #64748B;
-            margin-bottom: 4px;
-          }
-          .meta-box strong {
-            font-size: 13px;
-            font-weight: 700;
-            color: #F1F5F9;
-          }
-          .cert-id {
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            color: #FEF08A !important;
+          @media print {
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           }
         </style>
       </head>
       <body>
-        <div class="frame">
-          <div class="inner-border">
-            <div class="eyebrow">SAARTHI CURIOUS • VERIFIED CREDENTIAL</div>
-            <h1>CERTIFICATE OF COMPLETION</h1>
-            <div class="sub">This proudly certifies that</div>
+        <div class="certificate">
+          <img src="/certificate_template.jpg" class="certificate-bg" alt="Certificate Template" />
+          <div class="sample-text-cover"></div>
+          <div class="old-program-period-cover"></div>
+          <div class="old-date-cover"></div>
+          <div class="certificate-number-cover"></div>
+          <div class="content">
+            <div class="awarded">awarded to</div>
             <div class="recipient">${cert.learner_name}</div>
-            <div class="divider"></div>
-            <div class="program-label">has successfully completed all requirements for the enterprise program</div>
             <div class="program">${cert.program_name}</div>
-            <div class="meta">
-              <div class="meta-box">
-                <span>Completion Date</span>
-                <strong>${compDate}</strong>
-              </div>
-              <div class="meta-box">
-                <span>Credential ID</span>
-                <strong class="cert-id">${certNum}</strong>
-              </div>
-              <div class="meta-box">
-                <span>Issued Date</span>
-                <strong>${issueDate}</strong>
-              </div>
-            </div>
+            <div class="completion">For the successful completion of the program</div>
           </div>
+          <div class="date">Date: ${issueDate}</div>
+          <div class="certificate-number">Certificate No: ${certNum}</div>
         </div>
         <script>
           window.onload = function() { setTimeout(function() { window.print(); }, 350); };
@@ -251,32 +206,13 @@ function openPrintableCertificate(cert) {
 }
 
 export default function CertificateManagement() {
-  const [rawRecords, setRawRecords] = useState(FALLBACK_CERTIFICATES);
+  const { isLight, toggleTheme } = usePageTheme();
+  const [rawRecords, setRawRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [issuingId, setIssuingId] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
   const [viewingId, setViewingId] = useState(null);
-
-  const [overrides, setOverrides] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_CERT_OVERRIDES);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY_CERT_OVERRIDES,
-        JSON.stringify(overrides)
-      );
-    } catch {
-      // Ignore storage quota
-    }
-  }, [overrides]);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL"); // 'ALL' | 'Issued' | 'Pending'
@@ -302,7 +238,7 @@ export default function CertificateManagement() {
         params: { _t: Date.now() },
       });
       const list = res.data?.certificates;
-      if (Array.isArray(list) && list.length > 0) {
+      if (Array.isArray(list)) {
         const normalized = list.map((item, idx) => {
           const certNum =
             item.certificate_number ||
@@ -458,12 +394,7 @@ export default function CertificateManagement() {
     fetchCertificates(false);
   }, [fetchCertificates]);
 
-  const certificates = useMemo(() => {
-    return rawRecords.map((rec) => {
-      const ov = overrides[rec.id];
-      return ov ? { ...rec, ...ov } : rec;
-    });
-  }, [rawRecords, overrides]);
+  const certificates = rawRecords;
 
   const kpis = useMemo(() => {
     const total = certificates.length;
@@ -500,7 +431,7 @@ export default function CertificateManagement() {
 
   const handleCopyCertNumber = (certNum) => {
     if (!certNum) return;
-    navigator.clipboard?.writeText(certNum).catch(() => {});
+    navigator.clipboard?.writeText(certNum).catch(() => { });
     setCopiedId(certNum);
     showToast(`Copied ${certNum} to clipboard`);
     setTimeout(() => setCopiedId(null), 1800);
@@ -512,7 +443,6 @@ export default function CertificateManagement() {
   const handleIssueCertificate = async (cert) => {
     setIssuingId(cert.id);
     const newCode = generateCertificateCode(cert.id);
-    const todayFormatted = formatCertDate(new Date().toISOString());
 
     try {
       await api.post("/certificates/admin/issue", {
@@ -524,16 +454,8 @@ export default function CertificateManagement() {
       showToast(`Issued certificate to ${cert.learner_name}`);
       await fetchCertificates(true);
     } catch (err) {
-      console.warn("Backend issue endpoint error, using local state fallback:", err);
-      setOverrides((prev) => ({
-        ...prev,
-        [cert.id]: {
-          status: "Issued",
-          certificate_number: newCode,
-          issued_date: todayFormatted,
-        },
-      }));
-      showToast(`Issued certificate ${newCode} to ${cert.learner_name}`);
+      const msg = err?.response?.data?.detail || "Failed to issue certificate on backend database.";
+      showToast(`⚠️ ${msg}`);
     } finally {
       setIssuingId(null);
     }
@@ -550,33 +472,18 @@ export default function CertificateManagement() {
     try {
       await Promise.all(
         pendingList.map((c) =>
-          api
-            .post("/certificates/admin/issue", {
-              user_id: c.user_id,
-              program_id: c.program_id,
-              progress_id: c.progress_id,
-            })
-            .catch(() => null)
+          api.post("/certificates/admin/issue", {
+            user_id: c.user_id,
+            program_id: c.program_id,
+            progress_id: c.progress_id,
+          })
         )
       );
       await fetchCertificates(true);
       showToast(`Successfully issued ${pendingList.length} certificate(s)`);
-    } catch {
-      const todayFormatted = formatCertDate(new Date().toISOString());
-      setOverrides((prev) => {
-        const next = { ...prev };
-        pendingList.forEach((c, i) => {
-          next[c.id] = {
-            status: "Issued",
-            certificate_number: generateCertificateCode(
-              Number(c.id || 10) + i + 1
-            ),
-            issued_date: todayFormatted,
-          };
-        });
-        return next;
-      });
-      showToast(`Issued ${pendingList.length} pending certificate(s)`);
+    } catch (err) {
+      const msg = err?.response?.data?.detail || "Failed to issue pending certificates on backend.";
+      showToast(`⚠️ ${msg}`);
     }
   };
 
@@ -597,6 +504,7 @@ export default function CertificateManagement() {
       if (certId) {
         const res = await api.get(`/certificates/${certId}/file`, {
           responseType: "blob",
+          params: { _t: Date.now() },
         });
         if (res.data && res.data.size > 0) {
           const blob = new Blob([res.data], { type: "application/pdf" });
@@ -613,7 +521,9 @@ export default function CertificateManagement() {
     try {
       // 2. Fetch via download endpoint redirect/signed URL
       if (certId) {
-        const downloadRes = await api.get(`/certificates/${certId}/download`);
+        const downloadRes = await api.get(`/certificates/${certId}/download`, {
+          params: { _t: Date.now() },
+        });
         const dlUrl = downloadRes.data?.download_url;
         if (dlUrl) {
           if (dlUrl.startsWith("http")) {
@@ -621,7 +531,10 @@ export default function CertificateManagement() {
             setViewingId(null);
             return;
           }
-          const fullRes = await api.get(dlUrl, { responseType: "blob" });
+          const fullRes = await api.get(dlUrl, {
+            responseType: "blob",
+            params: { _t: Date.now() },
+          });
           if (fullRes.data && fullRes.data.size > 0) {
             const blob = new Blob([fullRes.data], { type: "application/pdf" });
             const blobUrl = URL.createObjectURL(blob);
@@ -632,15 +545,11 @@ export default function CertificateManagement() {
         }
       }
     } catch (err) {
-      console.warn("Download endpoint route failed, trying route navigation or print fallback:", err);
+      console.warn("Download endpoint route failed, using official print template fallback:", err);
     }
 
-    // 3. Fallback: Open learner certificate route or printable template
-    if (certId) {
-      window.open(`/learner/certificate/${certId}`, "_blank");
-    } else {
-      openPrintableCertificate(cert);
-    }
+    // 3. Fallback: Open official Certificate Of Appreciation printable template
+    openPrintableCertificate(cert);
     setViewingId(null);
   };
 
@@ -661,6 +570,7 @@ export default function CertificateManagement() {
       if (certId) {
         const res = await api.get(`/certificates/${certId}/file`, {
           responseType: "blob",
+          params: { _t: Date.now() },
         });
         if (res.data && res.data.size > 0) {
           const blob = new Blob([res.data], { type: "application/pdf" });
@@ -729,8 +639,7 @@ export default function CertificateManagement() {
       "Learner Name,Program,Status,Certificate Number,Completion Date,Issued Date";
     const rows = filteredCertificates.map(
       (c) =>
-        `"${c.learner_name}","${c.program_name}","${c.status}","${
-          c.certificate_number || "-"
+        `"${c.learner_name}","${c.program_name}","${c.status}","${c.certificate_number || "-"
         }","${formatCertDate(c.completion_date)}","${formatCertDate(
           c.issued_date
         )}"`
@@ -749,7 +658,7 @@ export default function CertificateManagement() {
     showToast("Exported Certificate Registry CSV");
   };
 
-  // Distinct bright crisp border per opaque user tab
+  // Distinct bright crisp border per opaque user tab (Dark Vault vs Light Parchment Ledger)
   const userTabBorderVariants = [
     "cert-row-border-gold",
     "cert-row-border-cyan",
@@ -757,10 +666,23 @@ export default function CertificateManagement() {
     "cert-row-border-emerald",
     "cert-row-border-rose",
   ];
+  const lightRowAccents = [
+    "cert-light-tab-amber border-l-4 border-l-[#B45309] border-[#C9AE74] hover:border-[#92400E]",
+    "cert-light-tab-sky border-l-4 border-l-[#0369A1] border-[#96C2DF] hover:border-[#0284C7]",
+    "cert-light-tab-violet border-l-4 border-l-[#4338CA] border-[#ABA9DE] hover:border-[#4F46E5]",
+    "cert-light-tab-emerald border-l-4 border-l-[#047857] border-[#8ECBB0] hover:border-[#059669]",
+    "cert-light-tab-rose border-l-4 border-l-[#BE123C] border-[#DF9CAD] hover:border-[#E11D48]",
+  ];
 
   return (
-    <MainLayout>
-      <div className="-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen cert-page-calm-bg text-slate-100 font-sans space-y-6 overflow-x-hidden relative selection:bg-amber-400 selection:text-slate-950">
+    <MainLayout dark={!isLight} mainClassName={isLight ? "!bg-[#F7EFE0]" : ""}>
+      <div
+        style={{ colorScheme: isLight ? "light" : "dark" }}
+        className={`-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen font-sans space-y-6 overflow-x-hidden relative transition-colors duration-200 ${isLight
+            ? "bg-[#F7EFE0] text-[#1C1917] selection:bg-amber-200 selection:text-amber-950"
+            : "cert-page-calm-bg text-slate-100 selection:bg-amber-400 selection:text-slate-950"
+          }`}
+      >
         {/* ===================================================================
             FINALIZED CERTIFICATE MANAGEMENT CSS ARCHITECTURE:
             1. Outer Page Background: Ultra-calm ambient drift (blocked from
@@ -773,6 +695,101 @@ export default function CertificateManagement() {
             5. Razor-Sharp, Zero-Blur Royal & Golden Buttons
         =================================================================== */}
         <style>{`
+          @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&display=swap');
+
+          .font-cert-serif {
+            font-family: "Playfair Display", Georgia, Cambria, "Times New Roman", serif;
+          }
+
+          /* LIGHT MODE: DENSE 4-SIDED ANTIQUE BRONZE HERO BORDER & DARK CREAM TEXTURED TABS */
+          .cert-hero-light-enhanced {
+            position: relative;
+            z-index: 10;
+            overflow: hidden;
+            background-color: #FCF7EA;
+            background-image:
+              radial-gradient(ellipse 60% 90% at 88% 20%, rgba(245, 158, 11, 0.16) 0%, transparent 66%),
+              radial-gradient(ellipse 50% 80% at 10% 10%, rgba(255, 255, 255, 0.94) 0%, transparent 70%),
+              linear-gradient(122deg, #FFFDF8 0%, #FAF0D8 52%, #F3E4C2 100%);
+            border: 3.5px solid #7C4E12 !important;
+            box-shadow:
+              0 10px 26px rgba(120, 82, 24, 0.13),
+              inset 0 1px 0 rgba(255, 255, 255, 0.85);
+          }
+
+          .cert-light-cream-tab {
+            position: relative;
+            z-index: 10;
+            overflow: hidden;
+            background-color: #EFE0BA;
+            background-image:
+              repeating-linear-gradient(
+                135deg,
+                rgba(154, 104, 24, 0.065) 0px,
+                rgba(154, 104, 24, 0.065) 1px,
+                transparent 1px,
+                transparent 5px
+              ),
+              repeating-linear-gradient(
+                45deg,
+                rgba(255, 255, 255, 0.34) 0px,
+                rgba(255, 255, 255, 0.34) 1px,
+                transparent 1px,
+                transparent 6px
+              ),
+              linear-gradient(135deg, #F6E8C6 0%, #EAD3A1 54%, #F2DFAF 100%);
+            border-width: 1.5px;
+            border-style: solid;
+            box-shadow:
+              inset 0 1px 0 rgba(255, 250, 235, 0.84),
+              inset 0 -1px 0 rgba(138, 92, 20, 0.18),
+              0 4px 12px rgba(108, 72, 18, 0.10);
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+          }
+          .cert-light-cream-tab:hover {
+            transform: translateY(-2px);
+            box-shadow:
+              inset 0 1px 0 rgba(255, 252, 242, 0.94),
+              0 10px 24px rgba(108, 72, 18, 0.16);
+          }
+
+          .cert-light-tab-amber {
+            background-color: #EFE0BA;
+            background-image:
+              repeating-linear-gradient(135deg, rgba(154, 104, 24, 0.065) 0px, rgba(154, 104, 24, 0.065) 1px, transparent 1px, transparent 5px),
+              repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.34) 0px, rgba(255, 255, 255, 0.34) 1px, transparent 1px, transparent 6px),
+              linear-gradient(135deg, #F6E8C6 0%, #EAD3A1 54%, #F2DFAF 100%);
+          }
+          .cert-light-tab-sky {
+            background-color: #DCEEFB;
+            background-image:
+              repeating-linear-gradient(135deg, rgba(3, 105, 161, 0.06) 0px, rgba(3, 105, 161, 0.06) 1px, transparent 1px, transparent 5px),
+              repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.38) 0px, rgba(255, 255, 255, 0.38) 1px, transparent 1px, transparent 6px),
+              linear-gradient(135deg, #EAF5FE 0%, #D3E8FA 54%, #E1F0FC 100%);
+          }
+          .cert-light-tab-violet {
+            background-color: #E5E0FA;
+            background-image:
+              repeating-linear-gradient(135deg, rgba(67, 56, 202, 0.06) 0px, rgba(67, 56, 202, 0.06) 1px, transparent 1px, transparent 5px),
+              repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.38) 0px, rgba(255, 255, 255, 0.38) 1px, transparent 1px, transparent 6px),
+              linear-gradient(135deg, #F0ECFE 0%, #DCD6FA 54%, #E7E3FC 100%);
+          }
+          .cert-light-tab-emerald {
+            background-color: #D9F2E6;
+            background-image:
+              repeating-linear-gradient(135deg, rgba(4, 120, 87, 0.06) 0px, rgba(4, 120, 87, 0.06) 1px, transparent 1px, transparent 5px),
+              repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.38) 0px, rgba(255, 255, 255, 0.38) 1px, transparent 1px, transparent 6px),
+              linear-gradient(135deg, #E8F8F0 0%, #CEEBD9 54%, #DEF4E9 100%);
+          }
+          .cert-light-tab-rose {
+            background-color: #F8DDE4;
+            background-image:
+              repeating-linear-gradient(135deg, rgba(190, 18, 60, 0.055) 0px, rgba(190, 18, 60, 0.055) 1px, transparent 1px, transparent 5px),
+              repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.38) 0px, rgba(255, 255, 255, 0.38) 1px, transparent 1px, transparent 6px),
+              linear-gradient(135deg, #FDEBF0 0%, #F4CED9 54%, #F9DCE4 100%);
+          }
+
           /* 1. ULTRA-CALM WHOLE-PAGE AMBIENT DRIFT */
           @keyframes ultraCalmPageDrift {
             0%   { background-position: 0% 50%; }
@@ -840,7 +857,7 @@ export default function CertificateManagement() {
             position: relative;
             z-index: 10;
             background: linear-gradient(135deg, #0D1020 0%, #090C18 60%, #110F1A 100%) !important;
-            border: 2px solid rgba(250, 204, 21, 0.78) !important;
+            border: 3px solid #FACC15 !important;
             box-shadow:
               0 16px 38px rgba(0, 0, 0, 0.85),
               inset 0 1px 0 rgba(254, 249, 195, 0.28);
@@ -1301,292 +1318,481 @@ export default function CertificateManagement() {
           }
         `}</style>
 
-        {/* Ultra-Calm Outer Page Drift Orbs (Blocked from all foreground containers) */}
-        <div className="page-calm-orb-a" />
-        <div className="page-calm-orb-b" />
+        {/* Ultra-Calm Outer Page Drift Orbs (Dark Mode Only) */}
+        {!isLight && (
+          <>
+            <div className="page-calm-orb-a" />
+            <div className="page-calm-orb-b" />
+          </>
+        )}
 
         {/* Crisp Toast Notification */}
         {toast && (
-          <div className="fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl bg-[#0D1020] border-2 border-[#FACC15] shadow-[0_14px_34px_rgba(0,0,0,0.92)] text-amber-100 flex items-center gap-3 text-xs font-extrabold">
+          <div
+            className={`fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl flex items-center gap-3 text-xs font-extrabold ${isLight
+                ? "bg-[#1C1917] border border-[#B45309] shadow-xl text-amber-50"
+                : "bg-[#0D1020] border-2 border-[#FACC15] shadow-[0_14px_34px_rgba(0,0,0,0.92)] text-amber-100"
+              }`}
+          >
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
             <span>{toast}</span>
           </div>
         )}
 
         {/* ===================================================================
-            1. OPAQUE BANNER HEADER WITH CRISP NOTICEABLE GOLDEN BORDER
+            1. BANNER HEADER (ENHANCED ARCHIVAL CREDENTIAL HERO vs DARK VAULT)
         =================================================================== */}
-        <header className="cert-banner-shell rounded-3xl px-6 py-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-13 h-13 rounded-2xl bg-[#1A132F] border-2 border-[#FACC15] flex items-center justify-center shrink-0">
-              <Award className="w-7 h-7 text-[#FDE047]" />
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-[0.24em] text-amber-300">
-                  CREDENTIAL REGISTRY &amp; ISSUANCE VAULT
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-400 text-slate-950">
-                  {kpis.issuanceRate}% Issued
-                </span>
+        <header
+          style={
+            isLight
+              ? { border: "3.5px solid #7C4E12" }
+              : { border: "3px solid #FACC15" }
+          }
+          className={`rounded-3xl overflow-hidden ${
+            isLight
+              ? "cert-hero-light-enhanced"
+              : "cert-banner-shell px-6 py-5 flex flex-wrap items-center justify-between gap-4"
+          }`}
+        >
+          <div
+            className={
+              isLight
+                ? "relative z-10 px-6 py-5 sm:px-7 sm:py-6 flex flex-wrap items-center justify-between gap-4"
+                : "contents"
+            }
+          >
+            <div className="flex items-center gap-4">
+              <div
+                className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${
+                  isLight
+                    ? "bg-gradient-to-br from-[#FDE68A] via-[#F59E0B] to-[#B45309] border border-[#B45309] text-[#FFFDF8] shadow-xs"
+                    : "bg-[#1A132F] border-2 border-[#FACC15]"
+                }`}
+              >
+                <Award className={`w-7 h-7 ${isLight ? "text-[#FFFDF8]" : "text-[#FDE047]"}`} />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-0.5">
-                Certificate Management
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-300 font-semibold mt-0.5">
-                Track completed learner programs, verified credentials, and
-                certificate issuance.
-              </p>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 ml-auto">
-            {kpis.pending > 0 && (
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`text-[10px] font-black uppercase tracking-[0.22em] ${
+                      isLight
+                        ? "px-2.5 py-0.5 rounded-full bg-white/95 border border-[#C6A260] text-[#854D0E]"
+                        : "text-amber-300"
+                    }`}
+                  >
+                    CREDENTIAL REGISTRY &amp; ISSUANCE {isLight ? "LEDGER" : "VAULT"}
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
+                      isLight
+                        ? "bg-[#ECFDF5] text-[#047857] border border-[#6EE7B7]"
+                        : "bg-emerald-400 text-slate-950"
+                    }`}
+                  >
+                    {kpis.issuanceRate}% Issued
+                  </span>
+                  {isLight && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-white/95 text-[#1E1B4B] border border-[#CBD5E1]">
+                      {kpis.total} {kpis.total === 1 ? "Record" : "Records"}
+                    </span>
+                  )}
+                </div>
+                <h1
+                  className={`text-2xl sm:text-3xl font-black tracking-tight mt-1 ${
+                    isLight
+                      ? "font-cert-serif text-[#1E1409] sm:text-[34px] leading-tight"
+                      : "text-white"
+                  }`}
+                >
+                  Certificate Management
+                </h1>
+                <p
+                  className={`text-xs sm:text-sm font-medium mt-0.5 max-w-xl ${
+                    isLight ? "text-[#4D3B27] font-semibold" : "text-slate-300 font-semibold"
+                  }`}
+                >
+                  Track completed learner programs, verified credentials, and
+                  certificate issuance.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 ml-auto relative z-10">
+              <ThemeToggleButton
+                isLight={isLight}
+                onToggle={toggleTheme}
+                lightLabel="Parchment Light"
+                darkLabel="Dark Vault"
+              />
+
+              {kpis.pending > 0 && (
+                <button
+                  type="button"
+                  onClick={handleIssueAllPending}
+                  className={`px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 cursor-pointer transition ${
+                    isLight
+                      ? "bg-gradient-to-b from-[#D97706] to-[#B45309] hover:from-[#B45309] hover:to-[#92400E] border border-[#78350F] text-white shadow-[0_4px_12px_rgba(146,64,14,0.28)]"
+                      : "btn-crisp-gold"
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Issue All Pending ({kpis.pending})</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={handleIssueAllPending}
-                className="btn-crisp-gold px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 cursor-pointer"
+                onClick={handleExportRegistryCSV}
+                className={`px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 cursor-pointer transition ${
+                  isLight
+                    ? "bg-[#1E1B4B] hover:bg-[#312E81] text-white shadow-[0_4px_12px_rgba(30,27,75,0.22)]"
+                    : "btn-crisp-royal"
+                }`}
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Issue All Pending ({kpis.pending})</span>
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={handleExportRegistryCSV}
-              className="btn-crisp-royal px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                fetchCertificates(true);
-                showToast("Synced live certificate registry");
-              }}
-              className="btn-crisp-dark px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 cursor-pointer"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`}
-              />
-              <span>{syncing ? "Syncing..." : "Sync"}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  fetchCertificates(true);
+                  showToast("Synced live certificate registry");
+                }}
+                className={`px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 cursor-pointer transition ${
+                  isLight
+                    ? "bg-white/95 hover:bg-[#FAF1DA] border border-[#C8B185] text-[#1C1917] shadow-xs"
+                    : "btn-crisp-dark"
+                }`}
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`}
+                />
+                <span>{syncing ? "Syncing..." : "Sync"}</span>
+              </button>
+            </div>
           </div>
         </header>
 
         {/* ===================================================================
-            2. 3 MACHINED ANODIZED METALLIC KPI CARDS (FROM CANDIDATE ATTRITION & USER MGMT)
-               - Violet Titanium (Total Certificates)
-               - Cryo-Cyan Ice Steel (Certificates Issued)
-               - Brushed Crimson Steel (Certificates Pending)
+            2. 3 KPI CARDS (ARCHIVAL MINERAL FOLIOS IN LIGHT / ANODIZED IN DARK)
         =================================================================== */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative z-10">
-          {[
-            {
-              key: "ALL",
-              filterKey: "ALL",
-              metal: "violet",
-              title: "TOTAL CERTIFICATES",
-              value: `${kpis.total} ${kpis.total === 1 ? "Credential" : "Credentials"}`,
-              sub: `Across ${distinctPrograms.length || 1} Programs`,
-              percent: 100,
-              icon: (
-                /* 3D Lavender/Violet Badge & Users Cluster */
-                <svg viewBox="0 0 36 36" fill="none">
-                  <defs>
-                    <linearGradient id="certKpi_uBack" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#e9d5ff" />
-                      <stop offset="100%" stopColor="#9333ea" />
-                    </linearGradient>
-                    <linearGradient id="certKpi_uFront" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#ffffff" />
-                      <stop offset="55%" stopColor="#d8b4fe" />
-                      <stop offset="100%" stopColor="#7e22ce" />
-                    </linearGradient>
-                  </defs>
-                  <circle cx="10.5" cy="14.5" r="3.6" fill="url(#certKpi_uBack)" />
-                  <path d="M4.5 25.5c0-3.1 2.7-5.5 6-5.5s6 2.4 6 5.5v1H4.5v-1z" fill="url(#certKpi_uBack)" opacity="0.9" />
-                  <circle cx="25.5" cy="14.5" r="3.6" fill="url(#certKpi_uBack)" />
-                  <path d="M19.5 25.5c0-3.1 2.7-5.5 6-5.5s6 2.4 6 5.5v1h-12v-1z" fill="url(#certKpi_uBack)" opacity="0.9" />
-                  <circle cx="18" cy="12.5" r="4.6" fill="url(#certKpi_uFront)" />
-                  <path d="M10 27c0-4.1 3.6-7.2 8-7.2s8 3.1 8 7.2v1.2H10V27z" fill="url(#certKpi_uFront)" />
-                </svg>
-              ),
-            },
-            {
-              key: "Issued",
-              filterKey: "Issued",
-              metal: "cyan",
-              title: "CERTIFICATES ISSUED",
-              value: `${kpis.issued} ${kpis.issued === 1 ? "Issued" : "Issued"}`,
-              sub: `${kpis.issuanceRate}% Verified & Active`,
-              percent: kpis.issuanceRate,
-              icon: (
-                /* 3D Glowing Cryo-Crystal / Star Shield */
-                <svg viewBox="0 0 36 36" fill="none">
-                  <defs>
-                    <linearGradient id="certKpi_iceCrystal" x1="8" y1="6" x2="28" y2="30" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#ffffff" />
-                      <stop offset="45%" stopColor="#67e8f9" />
-                      <stop offset="100%" stopColor="#0284c7" />
-                    </linearGradient>
-                  </defs>
-                  <g stroke="url(#certKpi_iceCrystal)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="18" y1="5.5" x2="18" y2="30.5" />
-                    <line x1="7.2" y1="11.8" x2="28.8" y2="24.2" />
-                    <line x1="28.8" y1="11.8" x2="7.2" y2="24.2" />
-                    <path d="M15 8.5L18 11l3-2.5M15 27.5L18 25l3 2.5" />
-                    <path d="M8.8 15.8l3.8-.6-1.3-3.6M27.2 20.2l-3.8.6 1.3 3.6" />
-                    <path d="M24.7 11.6l-1.3 3.6 3.8.6M11.3 24.4l1.3-3.6-3.8-.6" />
-                  </g>
-                </svg>
-              ),
-            },
-            {
-              key: "Pending",
-              filterKey: "Pending",
-              metal: "crimson",
-              title: "CERTIFICATES PENDING",
-              value: `${kpis.pending} ${kpis.pending === 1 ? "Pending" : "Pending"}`,
-              sub:
-                kpis.pending > 0
-                  ? `${kpis.pending} Awaiting Admin Issuance`
-                  : "Issuance Queue 100% Cleared",
-              percent:
-                kpis.total > 0
-                  ? Math.round((kpis.pending / kpis.total) * 100)
-                  : 0,
-              icon: (
-                /* 3D Multi-Layered Flame */
-                <svg viewBox="0 0 36 36" fill="none">
-                  <defs>
-                    <linearGradient id="certKpi_fireOuter" x1="18" y1="4" x2="18" y2="32" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#fb923c" />
-                      <stop offset="55%" stopColor="#ef4444" />
-                      <stop offset="100%" stopColor="#991b1b" />
-                    </linearGradient>
-                    <linearGradient id="certKpi_fireInner" x1="18" y1="12" x2="18" y2="31" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#fef08a" />
-                      <stop offset="65%" stopColor="#facc15" />
-                      <stop offset="100%" stopColor="#ea580c" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M18.8 4.5c.4 4.3-2.6 6.9-4.1 9.8-1.6 3.1-.8 5.8 1.2 6.8-.9-2.2.1-4.5 2.2-5.9-.2 2.7 1.7 4.4 2.9 6.6 1.5 2.8.4 6.8-3.1 8.4 5.9.5 10.6-4.1 10.6-10.1 0-5.4-3.7-9.6-5.7-11.8-.5 1.7-1.6 2.7-2.6 3-.2-2.6-.4-4.9-1.4-6.8z"
-                    fill="url(#certKpi_fireOuter)"
-                  />
-                  <path
-                    d="M14.2 11.2c-3.9 3.2-6.7 7.4-6.7 11.7 0 5.5 4.5 9.6 10.5 9.6 6 0 10.5-4.1 10.5-9.6 0-4.7-3.1-8.9-6.6-12.1.3 2.6-.9 4.5-2.4 5.4.4-3.4-1.5-6.7-3.7-9-.1 2.1-.7 3.2-1.6 4z"
-                    fill="url(#certKpi_fireOuter)"
-                  />
-                  <path
-                    d="M18.1 15.8c-2.3 2.3-4.6 5.1-4.6 8.4 0 3.4 2.5 5.8 5.2 5.8 3.1 0 5.3-2.4 5.3-5.6 0-2.8-1.9-5.2-3.6-7.2-.2 1.5-1.1 2.5-2.1 2.9.4-1.5.3-3-.2-4.3z"
-                    fill="url(#certKpi_fireInner)"
-                  />
-                </svg>
-              ),
-            },
-          ].map((card, idx) => {
-            const isSelected = statusFilter === card.filterKey;
-            return (
-              <div
-                key={card.key}
-                onClick={() =>
-                  setStatusFilter(statusFilter === card.filterKey ? "ALL" : card.filterKey)
-                }
-                style={{ "--phase": `${idx * -1.15}s` }}
-                className={`metal-kpi-card metal-${card.metal} ${
-                  isSelected ? "is-selected" : ""
-                }`}
-              >
-                {/* 1. Brushed Metal Micro-Grain */}
-                <div className="metal-brushed-surface" aria-hidden="true" />
-
-                {/* 2. Studio Corner Specular Reflections */}
-                <div className="metal-studio-bevel" aria-hidden="true" />
-
-                {/* 3. 120FPS Live Anisotropic Metal Shine */}
-                <div className="metal-live-luster" aria-hidden="true" />
-                <div className="metal-live-underglow" aria-hidden="true" />
-
-                {/* 4. Machined 3D Rim Highlight */}
-                <div className="metal-chamfer-rim" aria-hidden="true" />
-
-                {/* 5. Card Content */}
-                <div className="metal-kpi-inner">
-                  {/* Top Row: Squircle Icon + Label & Metric */}
-                  <div className="metal-top-section">
-                    <div className="metal-icon-squircle">{card.icon}</div>
-                    <div className="metal-title-stack">
-                      <span className="metal-kpi-title">{card.title}</span>
-                      <span className="metal-kpi-number">{card.value}</span>
+        {isLight ? (
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative z-10">
+            {[
+              {
+                key: "ALL",
+                filterKey: "ALL",
+                title: "Total Certificates",
+                value: `${kpis.total} ${kpis.total === 1 ? "Credential" : "Credentials"}`,
+                sub: `Across ${distinctPrograms.length || 1} Programs`,
+                bg: "bg-gradient-to-br from-[#D6DBFE] via-[#BEC5FC] to-[#A4AEFA] border-2 border-[#5B5CE6] hover:border-[#3730A3]",
+                iconBox: "bg-[#E0E7FF]/90 text-[#312E81] border-[#6366F1]",
+                titleCls: "text-[#2E296E]",
+                subCls: "text-[#2E296E]",
+                numCls: "text-[#141142]",
+                pillCls: "bg-white/90 text-[#312E81] border-[#6366F1]",
+                Icon: Layers,
+              },
+              {
+                key: "Issued",
+                filterKey: "Issued",
+                title: "Certificates Issued",
+                value: `${kpis.issued} Issued`,
+                sub: `${kpis.issuanceRate}% Verified & Active`,
+                bg: "bg-gradient-to-br from-[#BFEAD5] via-[#9ADFC0] to-[#74D0A8] border-2 border-[#059669] hover:border-[#047857]",
+                iconBox: "bg-[#D1FAE5]/90 text-[#065F46] border-[#10B981]",
+                titleCls: "text-[#064E3B]",
+                subCls: "text-[#064E3B]",
+                numCls: "text-[#032E22]",
+                pillCls: "bg-white/90 text-[#065F46] border-[#10B981]",
+                Icon: ShieldCheck,
+              },
+              {
+                key: "Pending",
+                filterKey: "Pending",
+                title: "Certificates Pending",
+                value: `${kpis.pending} Pending`,
+                sub:
+                  kpis.pending > 0
+                    ? `${kpis.pending} Awaiting Admin Issuance`
+                    : "Issuance Queue 100% Cleared",
+                bg: "bg-gradient-to-br from-[#FACAD2] via-[#F5AEC0] to-[#EC8EA3] border-2 border-[#E11D48] hover:border-[#9F1239]",
+                iconBox: "bg-[#FFE4E6]/90 text-[#9F1239] border-[#F43F5E]",
+                titleCls: "text-[#881337]",
+                subCls: "text-[#881337]",
+                numCls: "text-[#5C0823]",
+                pillCls: "bg-white/90 text-[#9F1239] border-[#F43F5E]",
+                Icon: Clock,
+              },
+            ].map((card) => {
+              const isSelected =
+                statusFilter === card.filterKey && card.filterKey !== "ALL";
+              const Icon = card.Icon;
+              return (
+                <div
+                  key={card.key}
+                  onClick={() =>
+                    setStatusFilter(
+                      card.filterKey === "ALL" || statusFilter === card.filterKey
+                        ? "ALL"
+                        : card.filterKey
+                    )
+                  }
+                  className={`cursor-pointer rounded-2xl p-5 flex flex-col justify-between gap-4 transition shadow-[0_6px_18px_rgba(15,23,42,0.08)] ${card.bg} ${
+                    isSelected ? "ring-2 ring-[#78350F] ring-offset-2" : ""
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span
+                        className={`text-[10.5px] font-black uppercase tracking-[0.14em] block ${card.titleCls}`}
+                      >
+                        {card.title}
+                      </span>
+                      <span
+                        className={`text-2xl sm:text-[26px] font-black mt-1 block leading-tight ${card.numCls}`}
+                      >
+                        {card.value}
+                      </span>
+                    </div>
+                    <div
+                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 shadow-xs ${card.iconBox}`}
+                    >
+                      <Icon className="w-5 h-5" />
                     </div>
                   </div>
 
-                  {/* Middle Row: Progress Track */}
-                  <div className="metal-progress-track">
-                    <div
-                      className="metal-progress-bar"
-                      style={{ width: `${card.percent}%` }}
-                    />
-                  </div>
-
-                  {/* Bottom Row: Subtitle + Action Filter Pill */}
-                  <div className="metal-bottom-section">
-                    <span className="metal-kpi-sub">{card.sub}</span>
-                    <button
-                      type="button"
-                      className="metal-filter-pill"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setStatusFilter(
-                          statusFilter === card.filterKey ? "ALL" : card.filterKey
-                        );
-                      }}
+                  <div className="flex items-center justify-between gap-2 text-xs pt-0.5">
+                    <span className={`font-bold truncate ${card.subCls}`}>
+                      {card.sub}
+                    </span>
+                    <span
+                      className={`px-3 py-1 rounded-full border text-[10.5px] font-black shrink-0 ${card.pillCls}`}
                     >
-                      {isSelected ? "Active" : "Filter"}{" "}
-                      <span className="metal-filter-arrow">→</span>
-                    </button>
+                      {card.filterKey === "ALL"
+                        ? "All →"
+                        : isSelected
+                        ? "Active ✓"
+                        : "Filter →"}
+                    </span>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </section>
+              );
+            })}
+          </section>
+        ) : (
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative z-10">
+            {[
+              {
+                key: "ALL",
+                filterKey: "ALL",
+                metal: "violet",
+                title: "TOTAL CERTIFICATES",
+                value: `${kpis.total} ${kpis.total === 1 ? "Credential" : "Credentials"}`,
+                sub: `Across ${distinctPrograms.length || 1} Programs`,
+                percent: 100,
+                icon: (
+                  <svg viewBox="0 0 36 36" fill="none">
+                    <defs>
+                      <linearGradient id="certKpi_uBack" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#e9d5ff" />
+                        <stop offset="100%" stopColor="#9333ea" />
+                      </linearGradient>
+                      <linearGradient id="certKpi_uFront" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#ffffff" />
+                        <stop offset="55%" stopColor="#d8b4fe" />
+                        <stop offset="100%" stopColor="#7e22ce" />
+                      </linearGradient>
+                    </defs>
+                    <circle cx="10.5" cy="14.5" r="3.6" fill="url(#certKpi_uBack)" />
+                    <path d="M4.5 25.5c0-3.1 2.7-5.5 6-5.5s6 2.4 6 5.5v1H4.5v-1z" fill="url(#certKpi_uBack)" opacity="0.9" />
+                    <circle cx="25.5" cy="14.5" r="3.6" fill="url(#certKpi_uBack)" />
+                    <path d="M19.5 25.5c0-3.1 2.7-5.5 6-5.5s6 2.4 6 5.5v1h-12v-1z" fill="url(#certKpi_uBack)" opacity="0.9" />
+                    <circle cx="18" cy="12.5" r="4.6" fill="url(#certKpi_uFront)" />
+                    <path d="M10 27c0-4.1 3.6-7.2 8-7.2s8 3.1 8 7.2v1.2H10V27z" fill="url(#certKpi_uFront)" />
+                  </svg>
+                ),
+              },
+              {
+                key: "Issued",
+                filterKey: "Issued",
+                metal: "cyan",
+                title: "CERTIFICATES ISSUED",
+                value: `${kpis.issued} Issued`,
+                sub: `${kpis.issuanceRate}% Verified & Active`,
+                percent: kpis.issuanceRate,
+                icon: (
+                  <svg viewBox="0 0 36 36" fill="none">
+                    <defs>
+                      <linearGradient id="certKpi_iceCrystal" x1="8" y1="6" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#ffffff" />
+                        <stop offset="45%" stopColor="#67e8f9" />
+                        <stop offset="100%" stopColor="#0284c7" />
+                      </linearGradient>
+                    </defs>
+                    <g stroke="url(#certKpi_iceCrystal)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="18" y1="5.5" x2="18" y2="30.5" />
+                      <line x1="7.2" y1="11.8" x2="28.8" y2="24.2" />
+                      <line x1="28.8" y1="11.8" x2="7.2" y2="24.2" />
+                      <path d="M15 8.5L18 11l3-2.5M15 27.5L18 25l3 2.5" />
+                      <path d="M8.8 15.8l3.8-.6-1.3-3.6M27.2 20.2l-3.8.6 1.3 3.6" />
+                      <path d="M24.7 11.6l-1.3 3.6 3.8.6M11.3 24.4l1.3-3.6-3.8-.6" />
+                    </g>
+                  </svg>
+                ),
+              },
+              {
+                key: "Pending",
+                filterKey: "Pending",
+                metal: "crimson",
+                title: "CERTIFICATES PENDING",
+                value: `${kpis.pending} Pending`,
+                sub:
+                  kpis.pending > 0
+                    ? `${kpis.pending} Awaiting Admin Issuance`
+                    : "Issuance Queue 100% Cleared",
+                percent:
+                  kpis.total > 0
+                    ? Math.round((kpis.pending / kpis.total) * 100)
+                    : 0,
+                icon: (
+                  <svg viewBox="0 0 36 36" fill="none">
+                    <defs>
+                      <linearGradient id="certKpi_fireOuter" x1="18" y1="4" x2="18" y2="32" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#fb923c" />
+                        <stop offset="55%" stopColor="#ef4444" />
+                        <stop offset="100%" stopColor="#991b1b" />
+                      </linearGradient>
+                      <linearGradient id="certKpi_fireInner" x1="18" y1="12" x2="18" y2="31" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#fef08a" />
+                        <stop offset="65%" stopColor="#facc15" />
+                        <stop offset="100%" stopColor="#ea580c" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M18.8 4.5c.4 4.3-2.6 6.9-4.1 9.8-1.6 3.1-.8 5.8 1.2 6.8-.9-2.2.1-4.5 2.2-5.9-.2 2.7 1.7 4.4 2.9 6.6 1.5 2.8.4 6.8-3.1 8.4 5.9.5 10.6-4.1 10.6-10.1 0-5.4-3.7-9.6-5.7-11.8-.5 1.7-1.6 2.7-2.6 3-.2-2.6-.4-4.9-1.4-6.8z"
+                      fill="url(#certKpi_fireOuter)"
+                    />
+                    <path
+                      d="M14.2 11.2c-3.9 3.2-6.7 7.4-6.7 11.7 0 5.5 4.5 9.6 10.5 9.6 6 0 10.5-4.1 10.5-9.6 0-4.7-3.1-8.9-6.6-12.1.3 2.6-.9 4.5-2.4 5.4.4-3.4-1.5-6.7-3.7-9-.1 2.1-.7 3.2-1.6 4z"
+                      fill="url(#certKpi_fireOuter)"
+                    />
+                    <path
+                      d="M18.1 15.8c-2.3 2.3-4.6 5.1-4.6 8.4 0 3.4 2.5 5.8 5.2 5.8 3.1 0 5.3-2.4 5.3-5.6 0-2.8-1.9-5.2-3.6-7.2-.2 1.5-1.1 2.5-2.1 2.9.4-1.5.3-3-.2-4.3z"
+                      fill="url(#certKpi_fireInner)"
+                    />
+                  </svg>
+                ),
+              },
+            ].map((card, idx) => {
+              const isSelected =
+                statusFilter === card.filterKey && card.filterKey !== "ALL";
+              return (
+                <div
+                  key={card.key}
+                  onClick={() =>
+                    setStatusFilter(
+                      card.filterKey === "ALL" || statusFilter === card.filterKey
+                        ? "ALL"
+                        : card.filterKey
+                    )
+                  }
+                  style={{ "--phase": `${idx * -1.15}s` }}
+                  className={`metal-kpi-card metal-${card.metal} ${
+                    isSelected ? "is-selected" : ""
+                  }`}
+                >
+                  <div className="metal-brushed-surface" aria-hidden="true" />
+                  <div className="metal-studio-bevel" aria-hidden="true" />
+                  <div className="metal-live-luster" aria-hidden="true" />
+                  <div className="metal-live-underglow" aria-hidden="true" />
+                  <div className="metal-chamfer-rim" aria-hidden="true" />
 
+                  <div className="metal-kpi-inner justify-between gap-3">
+                    <div className="metal-top-section">
+                      <div className="metal-icon-squircle">{card.icon}</div>
+                      <div className="metal-title-stack">
+                        <span className="metal-kpi-title">{card.title}</span>
+                        <span className="metal-kpi-number">{card.value}</span>
+                      </div>
+                    </div>
+
+                    <div className="metal-bottom-section">
+                      <span className="metal-kpi-sub">{card.sub}</span>
+                      <button
+                        type="button"
+                        className="metal-filter-pill"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setStatusFilter(
+                            card.filterKey === "ALL" ||
+                              statusFilter === card.filterKey
+                              ? "ALL"
+                              : card.filterKey
+                          );
+                        }}
+                      >
+                        {card.filterKey === "ALL"
+                          ? "All"
+                          : isSelected
+                          ? "Active"
+                          : "Filter"}{" "}
+                        <span className="metal-filter-arrow">→</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
 
         {/* ===================================================================
-            3. OPAQUE SEARCH & FILTER BAR WITH NOTICEABLE CRISP BORDER
+            3. SEARCH & FILTER BAR
         =================================================================== */}
-        <section className="cert-filter-shell rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <section
+          className={`rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${isLight
+              ? "bg-white border border-[#E5DEC9] shadow-[0_1px_4px_rgba(15,23,42,0.04)]"
+              : "cert-filter-shell"
+            }`}
+        >
           <div className="relative flex-1 min-w-[240px]">
-            <Search className="w-4 h-4 text-amber-300 absolute left-4 top-3" />
+            <Search
+              className={`w-4 h-4 absolute left-4 top-3 ${isLight ? "text-[#92400E]" : "text-amber-300"
+                }`}
+            />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search learner, program, or certificate number..."
-              className="w-full rounded-2xl bg-[#05070F] border-2 border-slate-600/80 focus:border-amber-300 pl-11 pr-4 py-2.5 text-xs font-bold text-white placeholder-slate-400 outline-none transition"
+              className={`w-full rounded-2xl border pl-11 pr-4 py-2.5 text-xs font-bold outline-none transition ${isLight
+                  ? "bg-[#FAF8F3] border-[#DCD2BA] focus:border-[#B45309] focus:bg-white text-[#1C1917] placeholder-[#78716C]"
+                  : "bg-[#05070F] border-2 border-slate-600/80 focus:border-amber-300 text-white placeholder-slate-400"
+                }`}
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {[
-              { id: "ALL", label: "All Statuses", activeCls: "btn-crisp-royal" },
-              { id: "Issued", label: "✓ Issued", activeCls: "btn-crisp-gold" },
-              { id: "Pending", label: "⏳ Pending", activeCls: "btn-crisp-gold" },
+              { id: "ALL", label: "All Statuses", activeCls: "btn-crisp-royal", lightActive: "bg-[#1E1B4B] text-white border-[#1E1B4B]" },
+              { id: "Issued", label: "✓ Issued", activeCls: "btn-crisp-gold", lightActive: "bg-[#047857] text-white border-[#047857]" },
+              { id: "Pending", label: "⏳ Pending", activeCls: "btn-crisp-gold", lightActive: "bg-[#B45309] text-white border-[#B45309]" },
             ].map((pill) => (
               <button
                 key={pill.id}
                 type="button"
                 onClick={() => setStatusFilter(pill.id)}
-                className={`px-4 py-2 rounded-2xl text-xs font-black cursor-pointer ${
-                  statusFilter === pill.id ? pill.activeCls : "btn-crisp-dark"
-                }`}
+                className={`px-4 py-2 rounded-2xl text-xs font-black cursor-pointer transition ${isLight
+                    ? statusFilter === pill.id
+                      ? `border ${pill.lightActive}`
+                      : "bg-[#FAF8F3] hover:bg-[#F3EFE4] text-[#44403C] border border-[#E5DEC9]"
+                    : statusFilter === pill.id
+                      ? pill.activeCls
+                      : "btn-crisp-dark"
+                  }`}
               >
                 {pill.label}
               </button>
@@ -1595,16 +1801,19 @@ export default function CertificateManagement() {
             <select
               value={programFilter}
               onChange={(e) => setProgramFilter(e.target.value)}
-              className="btn-crisp-dark rounded-2xl px-4 py-2.5 text-xs font-black outline-none cursor-pointer"
+              className={`rounded-2xl px-4 py-2.5 text-xs font-black outline-none cursor-pointer ${isLight
+                  ? "bg-white border border-[#DCD2BA] text-[#1C1917] focus:border-[#B45309]"
+                  : "btn-crisp-dark"
+                }`}
             >
-              <option value="ALL" className="bg-[#090C16] text-white">
+              <option value="ALL" className={isLight ? "bg-white text-[#1C1917]" : "bg-[#090C16] text-white"}>
                 All Programs ({distinctPrograms.length})
               </option>
               {distinctPrograms.map((prog) => (
                 <option
                   key={prog}
                   value={prog}
-                  className="bg-[#090C16] text-white"
+                  className={isLight ? "bg-white text-[#1C1917]" : "bg-[#090C16] text-white"}
                 >
                   {prog}
                 </option>
@@ -1614,63 +1823,99 @@ export default function CertificateManagement() {
         </section>
 
         {/* ===================================================================
-            4. CREDENTIAL VAULT: 16-SECOND SEQUENTIAL ONE-COLOUR-AT-A-TIME
-               SWEEP BEHIND 100% OPAQUE USER TABS (NO MODAL ON CLICK!)
+            4. CREDENTIAL REGISTRY LIST (PURE WHITE MAIN TABLE + DARK CREAM TABS)
         =================================================================== */}
-        <section className="cert-vault-sequential-bg rounded-3xl p-6 sm:p-7 space-y-5">
-          {/* 2 Continuous Organic Orbs Inheriting the Seamless 36s Single-Colour Morph */}
-          <div className="vault-organic-orb-1" />
-          <div className="vault-organic-orb-2" />
+        <section
+          className={`rounded-3xl p-6 sm:p-7 space-y-5 ${isLight
+              ? "bg-white border-2 border-[#D6C5A1] shadow-[0_8px_28px_rgba(120,82,24,0.08)] relative z-10"
+              : "cert-vault-sequential-bg"
+            }`}
+        >
+          {/* Dark Mode Only Continuous Orbs */}
+          {!isLight && (
+            <>
+              <div className="vault-organic-orb-1" />
+              <div className="vault-organic-orb-2" />
+            </>
+          )}
 
           {/* Table Header */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/20 pb-4">
+          <div
+            className={`relative z-10 flex flex-wrap items-center justify-between gap-3 border-b pb-4 ${isLight ? "border-[#E8DFCB]" : "border-white/20"
+              }`}
+          >
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#0A0E19] border-2 border-[#FACC15] flex items-center justify-center shrink-0">
-                <FileBadge className="w-6 h-6 text-[#FDE047]" />
+              <div
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${isLight
+                    ? "bg-[#FEF3C7] border border-[#F59E0B] text-[#B45309]"
+                    : "bg-[#0A0E19] border-2 border-[#FACC15]"
+                  }`}
+              >
+                <FileBadge className={`w-6 h-6 ${isLight ? "text-[#B45309]" : "text-[#FDE047]"}`} />
               </div>
               <div>
-                <h2 className="text-xl font-black text-white tracking-tight">
+                <h2 className={`text-xl font-black tracking-tight ${isLight ? "text-[#1C1917]" : "text-white"}`}>
                   Issued &amp; Pending Credentials
                 </h2>
-                <p className="text-xs text-slate-200 font-bold">
+                <p className={`text-xs font-bold ${isLight ? "text-[#57534E]" : "text-slate-200"}`}>
                   Showing {filteredCertificates.length} of {certificates.length}{" "}
                   records
                 </p>
               </div>
             </div>
 
-            <span className="px-4 py-1.5 rounded-full bg-[#0A0E19] border-2 border-[#FACC15]/75 text-[11px] font-extrabold text-amber-200">
+            <span
+              className={`px-4 py-1.5 rounded-full text-[11px] font-extrabold ${isLight
+                  ? "bg-[#FAF6EB] border border-[#E5D4A3] text-[#78350F]"
+                  : "bg-[#0A0E19] border-2 border-[#FACC15]/75 text-amber-200"
+                }`}
+            >
               Verified learner certificates and issuance registry
             </span>
           </div>
 
-          {/* Horizontal Scrollable Aligned Columns + Opaque User Tabs */}
+          {/* Horizontal Scrollable Aligned Columns */}
           <div className="relative z-10 overflow-x-auto">
-            <div className="min-w-[960px] space-y-4">
+            <div className="min-w-[960px] space-y-3.5">
               {/* Crisp Column Header Bar */}
-              <div className="grid grid-cols-12 items-center gap-3 px-5 py-3.5 rounded-2xl bg-[#070A13]/75 backdrop-blur-sm border border-white/25 text-[11px] font-black uppercase tracking-[0.15em] text-amber-200">
-                <div className="col-span-2">LEARNER NAME</div>
-                <div className="col-span-2">PROGRAM</div>
+              <div
+                className={`grid grid-cols-12 items-center gap-3 px-5 py-3.5 rounded-2xl text-[11px] font-black uppercase tracking-[0.14em] ${isLight
+                    ? "bg-[#F8FAFC] border border-[#E2E8F0] text-[#334155]"
+                    : "bg-[#070A13]/75 backdrop-blur-sm border border-white/25 text-amber-200"
+                  }`}
+              >
+                <div className="col-span-2 text-left">LEARNER NAME</div>
+                <div className="col-span-2 text-center">PROGRAM</div>
                 <div className="col-span-1 text-center">STATUS</div>
-                <div className="col-span-3">CERTIFICATE NUMBER</div>
+                <div className="col-span-3 text-center">CERTIFICATE NUMBER</div>
                 <div className="col-span-1 text-center">COMPLETED</div>
                 <div className="col-span-1 text-center">ISSUED</div>
-                <div className="col-span-2 text-right">ACTIONS</div>
+                <div className="col-span-2 text-center">ACTIONS</div>
               </div>
 
               {loading ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-3 rounded-2xl bg-[#0A0E19] border-2 border-slate-600">
-                  <Loader2 className="w-7 h-7 text-amber-300 animate-spin" />
-                  <span className="text-xs font-bold text-slate-200">
+                <div
+                  className={`py-12 flex flex-col items-center justify-center gap-3 rounded-2xl border ${isLight
+                      ? "bg-[#FAF8F3] border-[#E5DEC9]"
+                      : "bg-[#0A0E19] border-2 border-slate-600"
+                    }`}
+                >
+                  <Loader2 className={`w-7 h-7 animate-spin ${isLight ? "text-[#B45309]" : "text-amber-300"}`} />
+                  <span className={`text-xs font-bold ${isLight ? "text-[#57534E]" : "text-slate-200"}`}>
                     Loading certificate registry...
                   </span>
                 </div>
               ) : filteredCertificates.length === 0 ? (
-                <div className="py-12 text-center rounded-2xl bg-[#0A0E19] border-2 border-slate-600 space-y-2">
-                  <p className="text-sm font-black text-white">
+                <div
+                  className={`py-12 text-center rounded-2xl border space-y-2 ${isLight
+                      ? "bg-[#FAF8F3] border-[#E5DEC9]"
+                      : "bg-[#0A0E19] border-2 border-slate-600"
+                    }`}
+                >
+                  <p className={`text-sm font-black ${isLight ? "text-[#1C1917]" : "text-white"}`}>
                     No matching certificates found
                   </p>
-                  <p className="text-xs text-slate-400 font-semibold">
+                  <p className={`text-xs font-semibold ${isLight ? "text-[#78716C]" : "text-slate-400"}`}>
                     Adjust your search query, status filter, or program selection.
                   </p>
                 </div>
@@ -1682,49 +1927,68 @@ export default function CertificateManagement() {
                     copiedId === cert.certificate_number;
                   const borderCls =
                     userTabBorderVariants[idx % userTabBorderVariants.length];
+                  const lightRowCls =
+                    lightRowAccents[idx % lightRowAccents.length];
 
                   return (
-                    /* USER TAB: Clean opaque tab with NO click modal handler! */
                     <div
                       key={cert.id}
-                      className={`group rounded-2xl px-5 py-4 grid grid-cols-12 items-center gap-3 select-none cert-user-row-opaque ${borderCls}`}
+                      className={`group rounded-2xl px-5 py-4 grid grid-cols-12 items-center gap-3 select-none transition ${isLight
+                          ? `cert-light-cream-tab ${lightRowCls}`
+                          : `cert-user-row-opaque ${borderCls}`
+                        }`}
                     >
-                      {/* COL 1 (col-span-2): BOLD CRISP LEARNER NAME */}
-                      <div className="col-span-2 min-w-0 flex items-center gap-2.5">
+                      {/* COL 1 */}
+                      <div className="col-span-2 min-w-0 flex items-center">
                         <span
-                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                            isIssued ? "bg-emerald-400" : "bg-amber-400"
-                          }`}
-                        />
-                        <span className="text-[15px] font-black tracking-wide text-white group-hover:text-amber-200 transition truncate">
-                          {cert.learner_name}
+                          className={`text-[14px] font-black tracking-wide transition truncate ${isLight
+                              ? "text-[#1C1917] group-hover:text-[#B45309]"
+                              : "text-white group-hover:text-amber-200 text-[15px]"
+                            }`}
+                        >
+                          {formatLearnerName(cert.learner_name)}
                         </span>
                       </div>
 
-                      {/* COL 2 (col-span-2): BOLD PROGRAM PILL */}
-                      <div className="col-span-2 min-w-0">
-                        <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-[#191433] text-purple-100 border border-purple-400/75 truncate max-w-full">
+                      {/* COL 2 */}
+                      <div className="col-span-2 min-w-0 flex justify-center">
+                        <span
+                          className={`inline-block px-3 py-1 rounded-full text-xs font-bold border truncate max-w-full ${isLight
+                              ? "bg-[#F3F0FF] text-[#4338CA] border-[#DDD6FE]"
+                              : "font-extrabold bg-[#191433] text-purple-100 border-purple-400/75"
+                            }`}
+                        >
                           {cert.program_name}
                         </span>
                       </div>
 
-                      {/* COL 3 (col-span-1): CRISP HIGH-CONTRAST STATUS PILL */}
+                      {/* COL 3 */}
                       <div className="col-span-1 flex justify-center">
                         {isIssued ? (
-                          <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#34D399] text-slate-950 inline-flex items-center gap-1">
+                          <span
+                            className={`px-3 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${isLight
+                                ? "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]"
+                                : "bg-[#34D399] text-slate-950"
+                              }`}
+                          >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>Issued</span>
                           </span>
                         ) : (
-                          <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#FACC15] text-slate-950 inline-flex items-center gap-1">
+                          <span
+                            className={`px-3 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${isLight
+                                ? "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]"
+                                : "bg-[#FACC15] text-slate-950"
+                              }`}
+                          >
                             <Clock className="w-3.5 h-3.5" />
                             <span>Pending</span>
                           </span>
                         )}
                       </div>
 
-                      {/* COL 4 (col-span-3): CRISP CERTIFICATE NUMBER + COPY */}
-                      <div className="col-span-3 min-w-0">
+                      {/* COL 4 */}
+                      <div className="col-span-3 min-w-0 flex justify-center">
                         {cert.certificate_number ? (
                           <button
                             type="button"
@@ -1732,52 +1996,64 @@ export default function CertificateManagement() {
                               handleCopyCertNumber(cert.certificate_number)
                             }
                             title="Click to copy Certificate Number"
-                            className="max-w-full px-3 py-1.5 rounded-xl bg-[#111626] border border-amber-300/60 hover:border-amber-200 text-xs font-mono font-bold text-amber-100 inline-flex items-center gap-2 cursor-pointer transition"
+                            className={`max-w-full px-3.5 py-1.5 rounded-xl border-[1.5px] text-[12.5px] font-mono font-extrabold tracking-normal antialiased inline-flex items-center gap-2 cursor-pointer transition ${isLight
+                                ? "bg-white border-[#9E7834] hover:border-[#78350F] text-[#111827] shadow-xs"
+                                : "bg-[#0B0F1C] border-amber-300/80 hover:border-amber-200 text-[#FEF3C7]"
+                              }`}
                           >
                             <span className="truncate">
                               {cert.certificate_number}
                             </span>
                             {isCopied ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                             ) : (
-                              <Copy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                              <Copy className={`w-3.5 h-3.5 shrink-0 ${isLight ? "text-[#92400E]" : "text-amber-300"}`} />
                             )}
                           </button>
                         ) : (
-                          <span className="text-xs font-bold text-slate-400 italic">
+                          <span className="text-xs font-bold text-[#78716C] italic">
                             Not generated yet
                           </span>
                         )}
                       </div>
 
-                      {/* COL 5 (col-span-1): BOLD COMPLETION DATE */}
-                      <div className="col-span-1 text-center">
-                        <span className="text-xs font-extrabold text-white whitespace-nowrap inline-flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-amber-300" />
+                      {/* COL 5 */}
+                      <div className="col-span-1 flex items-center justify-center">
+                        <span
+                          className={`text-xs font-extrabold whitespace-nowrap inline-flex items-center gap-1 ${isLight ? "text-[#334155]" : "text-white"
+                            }`}
+                        >
+                          <Calendar className={`w-3.5 h-3.5 ${isLight ? "text-[#B45309]" : "text-amber-300"}`} />
                           <span>{formatCertDate(cert.completion_date)}</span>
                         </span>
                       </div>
 
-                      {/* COL 6 (col-span-1): BOLD ISSUED DATE */}
-                      <div className="col-span-1 text-center">
+                      {/* COL 6 */}
+                      <div className="col-span-1 flex items-center justify-center">
                         <span
-                          className={`text-xs font-extrabold whitespace-nowrap ${
-                            isIssued ? "text-emerald-300" : "text-slate-500"
-                          }`}
+                          className={`text-xs font-extrabold whitespace-nowrap ${isIssued
+                              ? isLight
+                                ? "text-[#047857]"
+                                : "text-emerald-300"
+                              : "text-slate-400"
+                            }`}
                         >
                           {formatCertDate(cert.issued_date)}
                         </span>
                       </div>
 
-                      {/* COL 7 (col-span-2): VIEW & DOWNLOAD ORIGINAL CERTIFICATE ACTIONS */}
-                      <div className="col-span-2 flex items-center justify-end gap-2">
+                      {/* COL 7 */}
+                      <div className="col-span-2 flex items-center justify-center gap-2">
                         {isIssued ? (
                           <>
                             <button
                               type="button"
                               disabled={viewingId === cert.id}
                               onClick={() => handleViewCertificate(cert)}
-                              className="btn-crisp-royal px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${isLight
+                                  ? "bg-[#1E1B4B] hover:bg-[#312E81] text-white"
+                                  : "btn-crisp-royal"
+                                }`}
                               title="View original certificate PDF"
                             >
                               {viewingId === cert.id ? (
@@ -1791,7 +2067,10 @@ export default function CertificateManagement() {
                               type="button"
                               disabled={downloadingId === cert.id}
                               onClick={() => handleDownloadCertificate(cert)}
-                              className="btn-crisp-gold px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${isLight
+                                  ? "bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#F59E0B] text-[#78350F]"
+                                  : "btn-crisp-gold"
+                                }`}
                               title="Download original certificate PDF"
                             >
                               {downloadingId === cert.id ? (
@@ -1807,7 +2086,10 @@ export default function CertificateManagement() {
                             type="button"
                             disabled={issuingId === cert.id}
                             onClick={() => handleIssueCertificate(cert)}
-                            className="btn-crisp-gold px-4 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                            className={`px-4 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${isLight
+                                ? "bg-[#B45309] hover:bg-[#92400E] text-white"
+                                : "btn-crisp-gold"
+                              }`}
                           >
                             {issuingId === cert.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />

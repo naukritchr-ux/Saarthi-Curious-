@@ -1,7 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException
-from auth import get_current_user
+from fastapi import APIRouter, HTTPException
 from database import SessionLocal
-from models import NotificationScript, NotificationScriptRecipient, User
+from models import NotificationScript, NotificationScriptRecipient
 from schemas import (
     NotificationScriptCreate,
     NotificationScriptResponse
@@ -13,20 +12,9 @@ router = APIRouter(
 )
 
 
-def _require_admin_scripts(current_user_id: int = Depends(get_current_user)) -> int:
-    db = SessionLocal()
-    try:
-        user = db.query(User).filter(User.user_id == current_user_id).first()
-        if not user or user.role_id not in (1, 2):
-            raise HTTPException(status_code=403, detail="Admin privileges required.")
-        return current_user_id
-    finally:
-        db.close()
-
-
 # Get all scripts
 @router.get("", response_model=list[NotificationScriptResponse])
-def get_notification_scripts(_admin_id: int = Depends(_require_admin_scripts)):
+def get_notification_scripts():
     db = SessionLocal()
 
     try:
@@ -67,10 +55,7 @@ def get_notification_scripts(_admin_id: int = Depends(_require_admin_scripts)):
 
 # Create script
 @router.post("")
-def create_notification_script(
-    script: NotificationScriptCreate,
-    _admin_id: int = Depends(_require_admin_scripts),
-):
+def create_notification_script(script: NotificationScriptCreate):
     db = SessionLocal()
 
     try:
@@ -127,10 +112,7 @@ def create_notification_script(
 
 # Delete script
 @router.delete("/{script_id}")
-def delete_notification_script(
-    script_id: int,
-    _admin_id: int = Depends(_require_admin_scripts),
-):
+def delete_notification_script(script_id: int):
     db = SessionLocal()
     try:
         script = db.query(NotificationScript).filter(NotificationScript.id == script_id).first()
@@ -148,10 +130,7 @@ def delete_notification_script(
 
 # Toggle active/inactive
 @router.put("/{script_id}/status")
-def toggle_notification_script_status(
-    script_id: int,
-    _admin_id: int = Depends(_require_admin_scripts),
-):
+def toggle_notification_script_status(script_id: int):
     db = SessionLocal()
     try:
         script = db.query(NotificationScript).filter(NotificationScript.id == script_id).first()
@@ -175,8 +154,7 @@ def toggle_notification_script_status(
 @router.put("/{script_id}")
 def update_notification_script(
     script_id: int,
-    script: NotificationScriptCreate,
-    _admin_id: int = Depends(_require_admin_scripts),
+    script: NotificationScriptCreate
 ):
     db = SessionLocal()
 

@@ -4,7 +4,18 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import MainLayout from "../../layout/mainLayout";
 import api from "../../utils/axios";
 import ModuleAiGeneratorBar from "../../components/ModuleAiGeneratorBar";
+import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
+import { usePageTheme } from "../../utils/usePageTheme";
 import darkStudyBgAsset from "../../assets/Dark Academic Study Background.png";
+
+const PROGRAM_STUDY_ASSETS = import.meta.glob(
+  "../../assets/*.{png,jpg,jpeg,webp}",
+  { eager: true, import: "default" }
+);
+const sunlitStudyBgAsset =
+  Object.entries(PROGRAM_STUDY_ASSETS).find(([p]) =>
+    /sunlit.*academic|morning/i.test(p)
+  )?.[1] || "";
 import {
   ArrowLeft,
   Play,
@@ -540,6 +551,7 @@ function InteractiveQuizPlayer({
   onClose,
   canEdit = false,
   onEditQuiz,
+  isLight = false,
 }) {
   const questions = quiz?.questions || [];
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -626,11 +638,28 @@ function InteractiveQuizPlayer({
   if (questions.length === 0) {
     return (
       <div className="digi-panel-static rounded-3xl p-8 text-center space-y-4">
-        <HelpCircle className="w-10 h-10 text-cyan-400 mx-auto" />
-        <h3 className="text-lg font-black text-white">No Questions Configured Yet</h3>
-        <p className="text-xs text-slate-400 max-w-md mx-auto">
-          Click <strong className="text-cyan-300">Edit Module</strong> at the top
-          right to build assessment questions for this module.
+        <HelpCircle
+          className={`w-10 h-10 mx-auto ${
+            isLight ? "text-sky-700" : "text-cyan-400"
+          }`}
+        />
+        <h3
+          className={`text-lg font-black ${
+            isLight ? "text-stone-900" : "text-white"
+          }`}
+        >
+          No Questions Configured Yet
+        </h3>
+        <p
+          className={`text-xs max-w-md mx-auto ${
+            isLight ? "text-stone-600" : "text-slate-400"
+          }`}
+        >
+          Click{" "}
+          <strong className={isLight ? "text-sky-700" : "text-cyan-300"}>
+            Edit Module
+          </strong>{" "}
+          at the top right to build assessment questions for this module.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           {canEdit && onEditQuiz && (
@@ -658,18 +687,36 @@ function InteractiveQuizPlayer({
   return (
     <div className="digi-live-border-indigo rounded-3xl p-6 sm:p-7 space-y-6">
       {/* Quiz Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-500/20 pb-4">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 pb-4 ${
+          isLight ? "border-b border-indigo-200/80" : "border-b border-cyan-500/20"
+        }`}
+      >
         <div>
-          <span className="text-[10px] font-black uppercase tracking-[0.24em] text-indigo-300 block">
+          <span
+            className={`text-[10px] font-black uppercase tracking-[0.24em] block ${
+              isLight ? "text-indigo-700" : "text-indigo-300"
+            }`}
+          >
             INTERACTIVE ASSESSMENT • {moduleTitle}
           </span>
-          <h3 className="text-xl font-black text-white mt-0.5">
+          <h3
+            className={`text-xl font-black mt-0.5 ${
+              isLight ? "text-stone-900" : "text-white"
+            }`}
+          >
             {quiz.title || "Module Quiz"}
           </h3>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="px-3 py-1 rounded-xl bg-[#070E22] border border-indigo-400/45 text-xs font-bold text-indigo-200 font-mono">
+          <span
+            className={
+              isLight
+                ? "px-3 py-1 rounded-xl bg-indigo-100 border border-indigo-300 text-xs font-bold text-indigo-900 font-mono"
+                : "px-3 py-1 rounded-xl bg-[#070E22] border border-indigo-400/45 text-xs font-bold text-indigo-200 font-mono"
+            }
+          >
             Pass ≥ {quiz.passingScore || 50}%
           </span>
           {canEdit && onEditQuiz && (
@@ -698,16 +745,30 @@ function InteractiveQuizPlayer({
           {/* Progress Track */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span className="text-cyan-300 font-mono">
+              <span
+                className={`font-mono ${
+                  isLight ? "text-sky-800" : "text-cyan-300"
+                }`}
+              >
                 QUESTION {currentIdx + 1} / {questions.length}
               </span>
-              <span className="text-slate-400">
+              <span className={isLight ? "text-stone-600" : "text-slate-400"}>
                 {Object.keys(answers).length} of {questions.length} answered
               </span>
             </div>
-            <div className="w-full h-2 rounded-full bg-[#050A18] border border-white/10 overflow-hidden">
+            <div
+              className={`w-full h-2 rounded-full overflow-hidden border ${
+                isLight
+                  ? "bg-stone-200 border-stone-300"
+                  : "bg-[#050A18] border-white/10"
+              }`}
+            >
               <div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-400 transition-all duration-300"
+                className={`h-full rounded-full transition-all duration-300 ${
+                  isLight
+                    ? "bg-gradient-to-r from-sky-600 via-indigo-600 to-emerald-600"
+                    : "bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-400"
+                }`}
                 style={{
                   width: `${Math.round(
                     ((currentIdx + 1) / questions.length) * 100
@@ -718,8 +779,18 @@ function InteractiveQuizPlayer({
           </div>
 
           {/* Question Stem */}
-          <div className="p-5 rounded-2xl bg-[#060C1E] border border-cyan-500/25 space-y-4">
-            <p className="text-base sm:text-lg font-bold text-white leading-relaxed">
+          <div
+            className={`p-5 rounded-2xl border space-y-4 ${
+              isLight
+                ? "bg-[#FBF9F4] border-stone-200"
+                : "bg-[#060C1E] border-cyan-500/25"
+            }`}
+          >
+            <p
+              className={`text-base sm:text-lg font-bold leading-relaxed ${
+                isLight ? "text-stone-900" : "text-white"
+              }`}
+            >
               {currentQ.question}
             </p>
 
@@ -732,14 +803,22 @@ function InteractiveQuizPlayer({
                     type="button"
                     onClick={() => handleSelect(idx)}
                     className={`w-full text-left px-4 py-3.5 rounded-xl border-2 flex items-center gap-3.5 transition cursor-pointer ${
-                      selected
+                      isLight
+                        ? selected
+                          ? "bg-sky-50 border-sky-600 text-stone-950 shadow-xs"
+                          : "bg-white border-stone-200 hover:border-sky-400 text-stone-800"
+                        : selected
                         ? "bg-cyan-500/18 border-cyan-400 text-white shadow-[0_0_20px_rgba(34,211,238,0.28)]"
                         : "bg-[#091128] border-white/10 hover:border-cyan-400/50 text-slate-200"
                     }`}
                   >
                     <span
                       className={`w-7 h-7 rounded-lg font-mono text-xs font-black flex items-center justify-center shrink-0 ${
-                        selected
+                        isLight
+                          ? selected
+                            ? "bg-sky-700 text-white"
+                            : "bg-stone-100 text-stone-700 border border-stone-300"
+                          : selected
                           ? "bg-cyan-400 text-slate-950"
                           : "bg-[#111B38] text-slate-300 border border-white/15"
                       }`}
@@ -795,24 +874,44 @@ function InteractiveQuizPlayer({
         <div className="space-y-5">
           <div
             className={`p-5 rounded-2xl border-2 flex flex-wrap items-center justify-between gap-4 ${
-              results.passed
+              isLight
+                ? results.passed
+                  ? "bg-emerald-50 border-emerald-400"
+                  : "bg-rose-50 border-rose-400"
+                : results.passed
                 ? "bg-emerald-500/12 border-emerald-400/70"
                 : "bg-rose-500/12 border-rose-400/70"
             }`}
           >
             <div className="flex items-center gap-3.5">
               {results.passed ? (
-                <Award className="w-10 h-10 text-emerald-300 shrink-0" />
+                <Award
+                  className={`w-10 h-10 shrink-0 ${
+                    isLight ? "text-emerald-700" : "text-emerald-300"
+                  }`}
+                />
               ) : (
-                <AlertCircle className="w-10 h-10 text-rose-300 shrink-0" />
+                <AlertCircle
+                  className={`w-10 h-10 shrink-0 ${
+                    isLight ? "text-rose-700" : "text-rose-300"
+                  }`}
+                />
               )}
               <div>
-                <h4 className="text-xl font-black text-white">
+                <h4
+                  className={`text-xl font-black ${
+                    isLight ? "text-stone-900" : "text-white"
+                  }`}
+                >
                   {results.passed
                     ? "Assessment Passed!"
                     : "Keep Practicing — Try Again"}
                 </h4>
-                <p className="text-xs text-slate-200 font-semibold mt-0.5">
+                <p
+                  className={`text-xs font-semibold mt-0.5 ${
+                    isLight ? "text-stone-700" : "text-slate-200"
+                  }`}
+                >
                   You scored {results.correct} out of {results.total} correct (
                   {results.pct}%). Required threshold: {quiz.passingScore || 50}%.
                 </p>
@@ -820,7 +919,11 @@ function InteractiveQuizPlayer({
             </div>
 
             <div className="flex items-center gap-2.5">
-              <span className="text-3xl font-black font-mono text-white">
+              <span
+                className={`text-3xl font-black font-mono ${
+                  isLight ? "text-stone-900" : "text-white"
+                }`}
+              >
                 {results.pct}%
               </span>
               <button
@@ -845,34 +948,74 @@ function InteractiveQuizPlayer({
                 <div
                   key={q.id || idx}
                   className={`p-4 rounded-2xl border ${
-                    isRight
+                    isLight
+                      ? isRight
+                        ? "bg-emerald-50/75 border-emerald-300"
+                        : "bg-rose-50/75 border-rose-300"
+                      : isRight
                       ? "bg-[#06181A] border-emerald-400/40"
                       : "bg-[#1A0B14] border-rose-400/40"
                   } space-y-1.5`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-bold text-white">
+                    <p
+                      className={`text-sm font-bold ${
+                        isLight ? "text-stone-900" : "text-white"
+                      }`}
+                    >
                       {q.question}
                     </p>
                     {isRight ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                      <CheckCircle2
+                        className={`w-4 h-4 shrink-0 mt-0.5 ${
+                          isLight ? "text-emerald-700" : "text-emerald-400"
+                        }`}
+                      />
                     ) : (
-                      <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                      <XCircle
+                        className={`w-4 h-4 shrink-0 mt-0.5 ${
+                          isLight ? "text-rose-700" : "text-rose-400"
+                        }`}
+                      />
                     )}
                   </div>
-                  <p className="text-xs text-slate-300">
+                  <p
+                    className={`text-xs ${
+                      isLight ? "text-stone-700" : "text-slate-300"
+                    }`}
+                  >
                     Your Answer:{" "}
-                    <strong className={isRight ? "text-emerald-300" : "text-rose-300"}>
+                    <strong
+                      className={
+                        isLight
+                          ? isRight
+                            ? "text-emerald-800"
+                            : "text-rose-800"
+                          : isRight
+                          ? "text-emerald-300"
+                          : "text-rose-300"
+                      }
+                    >
                       {q.options[userAns] ?? "Skipped"}
                     </strong>
                   </p>
                   {!isRight && (
-                    <p className="text-xs text-emerald-300">
+                    <p
+                      className={`text-xs ${
+                        isLight ? "text-emerald-800" : "text-emerald-300"
+                      }`}
+                    >
                       Correct Answer: <strong>{q.options[correctIdx]}</strong>
                     </p>
                   )}
                   {expl && (
-                    <p className="text-[11px] text-slate-400 pt-1 border-t border-white/10 leading-relaxed">
+                    <p
+                      className={`text-[11px] pt-1 leading-relaxed border-t ${
+                        isLight
+                          ? "text-stone-600 border-stone-200"
+                          : "text-slate-400 border-white/10"
+                      }`}
+                    >
                       {expl}
                     </p>
                   )}
@@ -902,6 +1045,7 @@ function ModuleEditorStudio({
   onShowToast,
   onCancel,
   focusSection = null,
+  isLight = false,
 }) {
   const [draft, setDraft] = useState(() =>
     JSON.parse(JSON.stringify(moduleData))
@@ -1292,14 +1436,28 @@ function ModuleEditorStudio({
       {/* Studio Action Bar */}
       <div className="digi-panel-static rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-300/60 flex items-center justify-center text-sky-200">
+          <div
+            className={
+              isLight
+                ? "w-9 h-9 rounded-xl bg-sky-100 border border-sky-300 flex items-center justify-center text-sky-700"
+                : "w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-300/60 flex items-center justify-center text-sky-200"
+            }
+          >
             <Pencil className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200/90 block">
+            <span
+              className={`text-[10px] font-bold uppercase tracking-[0.18em] block ${
+                isLight ? "text-amber-800" : "text-amber-200/90"
+              }`}
+            >
               Module Content &amp; Quiz Studio • Module {draft.number}
             </span>
-            <h2 className="text-base sm:text-lg font-bold text-white">
+            <h2
+              className={`text-base sm:text-lg font-bold ${
+                isLight ? "text-stone-900" : "text-white"
+              }`}
+            >
               Edit Module, Media &amp; Multi-Quiz Assessments
             </h2>
           </div>
@@ -1329,6 +1487,7 @@ function ModuleEditorStudio({
           GENERATIVE MODULE STUDIO (AI + DETERMINISTIC BACKUP)
       ===================================================================== */}
       <ModuleAiGeneratorBar
+        isLight={isLight}
         moduleTitle={draft.title}
         youtubeUrl={draft.video?.url}
         onApplyKit={(kit) => {
@@ -1371,23 +1530,45 @@ function ModuleEditorStudio({
           STACK PANEL 1: MODULE IDENTITY (NAME, DESCRIPTION, METADATA)
       ===================================================================== */}
       <section className="digi-live-border-cyan rounded-3xl p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <div
+          className={`flex items-center justify-between pb-3 ${
+            isLight ? "border-b border-stone-200" : "border-b border-white/10"
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-[10px] font-black font-mono text-cyan-200">
+            <span
+              className={
+                isLight
+                  ? "px-2.5 py-1 rounded-lg bg-sky-100 border border-sky-300 text-[10px] font-black font-mono text-sky-900"
+                  : "px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-[10px] font-black font-mono text-cyan-200"
+              }
+            >
               01
             </span>
-            <h3 className="text-base font-black text-white">
+            <h3
+              className={`text-base font-black ${
+                isLight ? "text-stone-900" : "text-white"
+              }`}
+            >
               Module Details &amp; Description
             </h3>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400">
+          <span
+            className={`text-[11px] font-semibold ${
+              isLight ? "text-stone-500" : "text-slate-400"
+            }`}
+          >
             Core identity visible to students
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
           <div className="md:col-span-6 space-y-1.5">
-            <label className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-200 block">
+            <label
+              className={`text-[11px] font-extrabold uppercase tracking-wider block ${
+                isLight ? "text-sky-800" : "text-cyan-200"
+              }`}
+            >
               Module Title
             </label>
             <input
@@ -1400,7 +1581,11 @@ function ModuleEditorStudio({
           </div>
 
           <div className="md:col-span-3 space-y-1.5">
-            <label className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-200 block">
+            <label
+              className={`text-[11px] font-extrabold uppercase tracking-wider block ${
+                isLight ? "text-sky-800" : "text-cyan-200"
+              }`}
+            >
               Estimated Duration
             </label>
             <input
@@ -1413,7 +1598,11 @@ function ModuleEditorStudio({
           </div>
 
           <div className="md:col-span-3 space-y-1.5">
-            <label className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-200 block">
+            <label
+              className={`text-[11px] font-extrabold uppercase tracking-wider block ${
+                isLight ? "text-sky-800" : "text-cyan-200"
+              }`}
+            >
               Status
             </label>
             <select
@@ -1421,17 +1610,27 @@ function ModuleEditorStudio({
               onChange={(e) => setDraft({ ...draft, status: e.target.value })}
               className="digi-input w-full rounded-xl px-4 py-3 text-sm font-bold cursor-pointer"
             >
-              <option value="Published" className="bg-[#070D1F]">
+              <option
+                value="Published"
+                className={isLight ? "bg-white text-stone-900" : "bg-[#070D1F]"}
+              >
                 Published
               </option>
-              <option value="Draft" className="bg-[#070D1F]">
+              <option
+                value="Draft"
+                className={isLight ? "bg-white text-stone-900" : "bg-[#070D1F]"}
+              >
                 Draft
               </option>
             </select>
           </div>
 
           <div className="md:col-span-12 space-y-1.5">
-            <label className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-200 block">
+            <label
+              className={`text-[11px] font-extrabold uppercase tracking-wider block ${
+                isLight ? "text-sky-800" : "text-cyan-200"
+              }`}
+            >
               Module Description &amp; Study Brief
             </label>
             <textarea
@@ -1451,33 +1650,71 @@ function ModuleEditorStudio({
           STACK PANEL 2: VIDEO STUDIO (YOUTUBE / PERSONAL UPLOAD / GOOGLE DRIVE)
       ===================================================================== */}
       <section className="digi-live-border-indigo rounded-3xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 pb-3 ${
+            isLight ? "border-b border-stone-200" : "border-b border-white/10"
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-400/50 text-[10px] font-black font-mono text-indigo-200">
+            <span
+              className={
+                isLight
+                  ? "px-2.5 py-1 rounded-lg bg-indigo-100 border border-indigo-300 text-[10px] font-black font-mono text-indigo-900"
+                  : "px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-400/50 text-[10px] font-black font-mono text-indigo-200"
+              }
+            >
               02
             </span>
-            <h3 className="text-base font-black text-white">
+            <h3
+              className={`text-base font-black ${
+                isLight ? "text-stone-900" : "text-white"
+              }`}
+            >
               Primary Video Lesson Source
             </h3>
           </div>
 
           {/* Video Source Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-[#09152E] border-2 border-indigo-400/50 shadow-[0_0_20px_rgba(99,102,241,0.2)]">
+          <div
+            className={
+              isLight
+                ? "flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-stone-100 border border-indigo-200"
+                : "flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-[#09152E] border-2 border-indigo-400/50 shadow-[0_0_20px_rgba(99,102,241,0.2)]"
+            }
+          >
             {[
               {
                 id: "youtube",
                 label: "YouTube Link",
-                icon: <YoutubeIcon className="w-3.5 h-3.5 text-rose-400" />,
+                icon: (
+                  <YoutubeIcon
+                    className={`w-3.5 h-3.5 ${
+                      isLight ? "text-rose-600" : "text-rose-400"
+                    }`}
+                  />
+                ),
               },
               {
                 id: "local",
                 label: "Upload Personal Video",
-                icon: <Upload className="w-3.5 h-3.5 text-cyan-300" />,
+                icon: (
+                  <Upload
+                    className={`w-3.5 h-3.5 ${
+                      isLight ? "text-sky-700" : "text-cyan-300"
+                    }`}
+                  />
+                ),
               },
               {
                 id: "drive",
                 label: "Google Drive Video",
-                icon: <HardDrive className="w-3.5 h-3.5 text-emerald-300" />,
+                icon: (
+                  <HardDrive
+                    className={`w-3.5 h-3.5 ${
+                      isLight ? "text-emerald-700" : "text-emerald-300"
+                    }`}
+                  />
+                ),
               },
             ].map((src) => (
               <button
@@ -1492,7 +1729,11 @@ function ModuleEditorStudio({
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
                   videoTab === src.id
-                    ? "bg-gradient-to-r from-indigo-500/45 to-cyan-500/30 text-white border-2 border-indigo-300 shadow-[0_0_16px_rgba(129,140,248,0.45)]"
+                    ? isLight
+                      ? "bg-indigo-700 text-white border border-indigo-800 shadow-xs"
+                      : "bg-gradient-to-r from-indigo-500/45 to-cyan-500/30 text-white border-2 border-indigo-300 shadow-[0_0_16px_rgba(129,140,248,0.45)]"
+                    : isLight
+                    ? "bg-white text-stone-700 border border-stone-200 hover:border-indigo-400 hover:text-stone-950"
                     : "bg-[#0D1C3A]/85 text-slate-300 border border-white/15 hover:border-indigo-300/70 hover:text-white"
                 }`}
               >
@@ -1508,7 +1749,11 @@ function ModuleEditorStudio({
           <div className="lg:col-span-7 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2 space-y-1.5">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-200 block">
+                <label
+                  className={`text-[11px] font-extrabold uppercase tracking-wider block ${
+                    isLight ? "text-indigo-800" : "text-indigo-200"
+                  }`}
+                >
                   Video Lesson Title
                 </label>
                 <input
@@ -1526,7 +1771,11 @@ function ModuleEditorStudio({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-200 block">
+                <label
+                  className={`text-[11px] font-extrabold uppercase tracking-wider block ${
+                    isLight ? "text-indigo-800" : "text-indigo-200"
+                  }`}
+                >
                   Video Length
                 </label>
                 <input
@@ -1546,11 +1795,19 @@ function ModuleEditorStudio({
 
             {videoTab === "youtube" && (
               <div className="space-y-1.5">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-rose-300 block">
+                <label
+                  className={`text-[11px] font-extrabold uppercase tracking-wider block ${
+                    isLight ? "text-rose-700" : "text-rose-300"
+                  }`}
+                >
                   YouTube Video URL (Watch, Share, or Shorts Link)
                 </label>
                 <div className="relative">
-                  <YoutubeIcon className="w-4 h-4 text-rose-400 absolute left-3.5 top-3.5" />
+                  <YoutubeIcon
+                    className={`w-4 h-4 absolute left-3.5 top-3.5 ${
+                      isLight ? "text-rose-600" : "text-rose-400"
+                    }`}
+                  />
                   <input
                     type="url"
                     value={draft.video?.url || ""}
@@ -1568,7 +1825,11 @@ function ModuleEditorStudio({
                     className="digi-input w-full rounded-xl pl-10 pr-4 py-2.5 text-xs font-mono font-bold"
                   />
                 </div>
-                <p className="text-[11px] text-slate-400">
+                <p
+                  className={`text-[11px] ${
+                    isLight ? "text-stone-600" : "text-slate-400"
+                  }`}
+                >
                   Automatically converts any YouTube URL into an embedded player &amp; HD thumbnail.
                 </p>
               </div>
@@ -1585,13 +1846,29 @@ function ModuleEditorStudio({
                 />
                 <div
                   onClick={() => videoFileInputRef.current?.click()}
-                  className="cursor-pointer rounded-2xl border-2 border-dashed border-cyan-400/50 hover:border-cyan-300 bg-[#050A18] p-6 text-center space-y-2 transition"
+                  className={
+                    isLight
+                      ? "cursor-pointer rounded-2xl border-2 border-dashed border-sky-400 hover:border-sky-600 bg-sky-50/70 p-6 text-center space-y-2 transition"
+                      : "cursor-pointer rounded-2xl border-2 border-dashed border-cyan-400/50 hover:border-cyan-300 bg-[#050A18] p-6 text-center space-y-2 transition"
+                  }
                 >
-                  <Upload className="w-7 h-7 text-cyan-300 mx-auto" />
-                  <p className="text-sm font-black text-white">
+                  <Upload
+                    className={`w-7 h-7 mx-auto ${
+                      isLight ? "text-sky-700" : "text-cyan-300"
+                    }`}
+                  />
+                  <p
+                    className={`text-sm font-black ${
+                      isLight ? "text-stone-900" : "text-white"
+                    }`}
+                  >
                     Click to Upload Personal Video (MP4, WebM, MOV)
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p
+                    className={`text-xs ${
+                      isLight ? "text-stone-600" : "text-slate-400"
+                    }`}
+                  >
                     {draft.video?.fileName
                       ? `Loaded: ${draft.video.fileName}`
                       : "Select a recorded lecture directly from your computer"}
@@ -1602,11 +1879,19 @@ function ModuleEditorStudio({
 
             {videoTab === "drive" && (
               <div className="space-y-1.5">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 block">
+                <label
+                  className={`text-[11px] font-extrabold uppercase tracking-wider block ${
+                    isLight ? "text-emerald-800" : "text-emerald-300"
+                  }`}
+                >
                   Google Drive Video Share Link
                 </label>
                 <div className="relative">
-                  <HardDrive className="w-4 h-4 text-emerald-300 absolute left-3.5 top-3.5" />
+                  <HardDrive
+                    className={`w-4 h-4 absolute left-3.5 top-3.5 ${
+                      isLight ? "text-emerald-700" : "text-emerald-300"
+                    }`}
+                  />
                   <input
                     type="url"
                     value={draft.video?.url || ""}
@@ -1624,7 +1909,11 @@ function ModuleEditorStudio({
                     className="digi-input w-full rounded-xl pl-10 pr-4 py-2.5 text-xs font-mono font-bold"
                   />
                 </div>
-                <p className="text-[11px] text-slate-400">
+                <p
+                  className={`text-[11px] ${
+                    isLight ? "text-stone-600" : "text-slate-400"
+                  }`}
+                >
                   Ensure Drive sharing is set to &ldquo;Anyone with the link can view&rdquo; for instant playback.
                 </p>
               </div>
@@ -1632,7 +1921,11 @@ function ModuleEditorStudio({
 
             {/* Video Lesson Key Objectives / Summary Notes */}
             <div className="space-y-1.5 pt-1">
-              <label className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-200 block">
+              <label
+                className={`text-[11px] font-extrabold uppercase tracking-wider block ${
+                  isLight ? "text-indigo-800" : "text-indigo-200"
+                }`}
+              >
                 Video Lesson Guide &amp; Key Concepts
               </label>
               <textarea
@@ -1652,10 +1945,20 @@ function ModuleEditorStudio({
 
           {/* Right Live Video Preview Box */}
           <div className="lg:col-span-5">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">
+            <span
+              className={`text-[10px] font-black uppercase tracking-wider block mb-2 ${
+                isLight ? "text-stone-600" : "text-slate-400"
+              }`}
+            >
               Live Player Preview
             </span>
-            <div className="aspect-video w-full rounded-2xl overflow-hidden bg-[#040814] border border-cyan-400/35 flex items-center justify-center">
+            <div
+              className={`aspect-video w-full rounded-2xl overflow-hidden flex items-center justify-center border ${
+                isLight
+                  ? "bg-stone-100 border-stone-300"
+                  : "bg-[#040814] border-cyan-400/35"
+              }`}
+            >
               {videoTab === "youtube" && previewYouTubeEmbed ? (
                 <iframe
                   src={previewYouTubeEmbed}
@@ -1679,8 +1982,16 @@ function ModuleEditorStudio({
                 />
               ) : (
                 <div className="text-center p-4 space-y-1.5">
-                  <Video className="w-8 h-8 text-slate-600 mx-auto" />
-                  <span className="text-xs font-bold text-slate-500 block">
+                  <Video
+                    className={`w-8 h-8 mx-auto ${
+                      isLight ? "text-stone-400" : "text-slate-600"
+                    }`}
+                  />
+                  <span
+                    className={`text-xs font-bold block ${
+                      isLight ? "text-stone-500" : "text-slate-500"
+                    }`}
+                  >
                     Paste a link or upload a video to preview
                   </span>
                 </div>
@@ -1694,16 +2005,34 @@ function ModuleEditorStudio({
           STACK PANEL 3: STUDY CONTENT & ATTACHMENTS (IMAGES, PDFs, DRIVE)
       ===================================================================== */}
       <section className="digi-live-border-emerald rounded-3xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 pb-3 ${
+            isLight ? "border-b border-stone-200" : "border-b border-white/10"
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-black font-mono text-emerald-200">
+            <span
+              className={
+                isLight
+                  ? "px-2.5 py-1 rounded-lg bg-emerald-100 border border-emerald-300 text-[10px] font-black font-mono text-emerald-900"
+                  : "px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-black font-mono text-emerald-200"
+              }
+            >
               03
             </span>
-            <h3 className="text-base font-black text-white">
+            <h3
+              className={`text-base font-black ${
+                isLight ? "text-stone-900" : "text-white"
+              }`}
+            >
               Study Content, Images, PDFs &amp; Cloud Files
             </h3>
           </div>
-          <span className="text-xs font-bold text-emerald-300 font-mono">
+          <span
+            className={`text-xs font-bold font-mono ${
+              isLight ? "text-emerald-800" : "text-emerald-300"
+            }`}
+          >
             {(draft.resources || []).length} Attached Asset(s)
           </span>
         </div>
@@ -1730,16 +2059,34 @@ function ModuleEditorStudio({
             <button
               type="button"
               onClick={() => imgFileInputRef.current?.click()}
-              className="rounded-2xl p-4 bg-gradient-to-br from-[#0F284E] to-[#091834] border-2 border-cyan-400/65 hover:border-cyan-300 hover:shadow-[0_0_24px_rgba(34,211,238,0.3)] text-left space-y-2 transition cursor-pointer"
+              className={
+                isLight
+                  ? "rounded-2xl p-4 bg-gradient-to-br from-[#EEF6FB] to-[#E5EFF9] border border-sky-300 hover:border-sky-500 shadow-xs text-left space-y-2 transition cursor-pointer"
+                  : "rounded-2xl p-4 bg-gradient-to-br from-[#0F284E] to-[#091834] border-2 border-cyan-400/65 hover:border-cyan-300 hover:shadow-[0_0_24px_rgba(34,211,238,0.3)] text-left space-y-2 transition cursor-pointer"
+              }
             >
-              <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-cyan-300">
+              <div
+                className={
+                  isLight
+                    ? "w-9 h-9 rounded-xl bg-sky-100 border border-sky-300 flex items-center justify-center text-sky-700"
+                    : "w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-cyan-300"
+                }
+              >
                 <ImageIcon className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-black text-white block">
+                <span
+                  className={`text-xs font-black block ${
+                    isLight ? "text-stone-900" : "text-white"
+                  }`}
+                >
                   Upload Image
                 </span>
-                <span className="text-[10.5px] text-slate-400 block">
+                <span
+                  className={`text-[10.5px] block ${
+                    isLight ? "text-stone-600" : "text-slate-400"
+                  }`}
+                >
                   PNG, JPG, Diagrams
                 </span>
               </div>
@@ -1748,16 +2095,34 @@ function ModuleEditorStudio({
             <button
               type="button"
               onClick={() => pdfFileInputRef.current?.click()}
-              className="rounded-2xl p-4 bg-gradient-to-br from-[#0A2F30] to-[#061D22] border-2 border-emerald-400/65 hover:border-emerald-300 hover:shadow-[0_0_24px_rgba(52,211,153,0.3)] text-left space-y-2 transition cursor-pointer"
+              className={
+                isLight
+                  ? "rounded-2xl p-4 bg-gradient-to-br from-[#ECF8F2] to-[#E2F3EB] border border-emerald-300 hover:border-emerald-500 shadow-xs text-left space-y-2 transition cursor-pointer"
+                  : "rounded-2xl p-4 bg-gradient-to-br from-[#0A2F30] to-[#061D22] border-2 border-emerald-400/65 hover:border-emerald-300 hover:shadow-[0_0_24px_rgba(52,211,153,0.3)] text-left space-y-2 transition cursor-pointer"
+              }
             >
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300">
+              <div
+                className={
+                  isLight
+                    ? "w-9 h-9 rounded-xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-700"
+                    : "w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300"
+                }
+              >
                 <FileText className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-black text-white block">
+                <span
+                  className={`text-xs font-black block ${
+                    isLight ? "text-stone-900" : "text-white"
+                  }`}
+                >
                   Upload PDF / Notes
                 </span>
-                <span className="text-[10.5px] text-slate-400 block">
+                <span
+                  className={`text-[10.5px] block ${
+                    isLight ? "text-stone-600" : "text-slate-400"
+                  }`}
+                >
                   PDF, Slides, Cheat Sheets
                 </span>
               </div>
@@ -1765,8 +2130,18 @@ function ModuleEditorStudio({
           </div>
 
           {/* Import from Google Drive / Cloud URL */}
-          <div className="lg:col-span-7 rounded-2xl p-4 bg-gradient-to-br from-[#0C253D] to-[#08172B] border-2 border-teal-400/55 shadow-[0_10px_28px_rgba(16,185,129,0.12)] space-y-3">
-            <div className="flex items-center gap-2 text-xs font-black text-emerald-300">
+          <div
+            className={
+              isLight
+                ? "lg:col-span-7 rounded-2xl p-4 bg-gradient-to-br from-[#F2F7F6] to-[#E7F1EF] border border-teal-300 shadow-xs space-y-3"
+                : "lg:col-span-7 rounded-2xl p-4 bg-gradient-to-br from-[#0C253D] to-[#08172B] border-2 border-teal-400/55 shadow-[0_10px_28px_rgba(16,185,129,0.12)] space-y-3"
+            }
+          >
+            <div
+              className={`flex items-center gap-2 text-xs font-black ${
+                isLight ? "text-teal-800" : "text-emerald-300"
+              }`}
+            >
               <HardDrive className="w-4 h-4" />
               <span>Import from Google Drive or Direct Cloud URL</span>
             </div>
@@ -1791,13 +2166,22 @@ function ModuleEditorStudio({
                 onChange={(e) => setDriveAssetType(e.target.value)}
                 className="sm:col-span-3 digi-input rounded-xl px-2.5 py-2 text-xs font-bold cursor-pointer"
               >
-                <option value="pdf" className="bg-[#070D1F]">
+                <option
+                  value="pdf"
+                  className={isLight ? "bg-white text-stone-900" : "bg-[#070D1F]"}
+                >
                   PDF / Doc
                 </option>
-                <option value="image" className="bg-[#070D1F]">
+                <option
+                  value="image"
+                  className={isLight ? "bg-white text-stone-900" : "bg-[#070D1F]"}
+                >
                   Image
                 </option>
-                <option value="video" className="bg-[#070D1F]">
+                <option
+                  value="video"
+                  className={isLight ? "bg-white text-stone-900" : "bg-[#070D1F]"}
+                >
                   Drive Video
                 </option>
               </select>
@@ -1822,31 +2206,63 @@ function ModuleEditorStudio({
             {draft.resources.map((res) => (
               <div
                 key={res.id}
-                className="p-3.5 rounded-2xl bg-[#050B18] border border-white/15 flex items-center gap-3"
+                className={`p-3.5 rounded-2xl border flex items-center gap-3 ${
+                  isLight
+                    ? "bg-[#FBF9F4] border-stone-200"
+                    : "bg-[#050B18] border-white/15"
+                }`}
               >
                 {res.type === "image" && res.url ? (
                   <img
                     src={res.url}
                     alt={res.title}
-                    className="w-12 h-12 rounded-xl object-cover border border-cyan-400/40 shrink-0"
+                    className={`w-12 h-12 rounded-xl object-cover border shrink-0 ${
+                      isLight ? "border-sky-300" : "border-cyan-400/40"
+                    }`}
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-xl bg-[#0D1730] border border-emerald-400/40 flex items-center justify-center shrink-0">
+                  <div
+                    className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 ${
+                      isLight
+                        ? "bg-emerald-50 border-emerald-300"
+                        : "bg-[#0D1730] border-emerald-400/40"
+                    }`}
+                  >
                     {res.type === "pdf" ? (
-                      <FileText className="w-5 h-5 text-emerald-300" />
+                      <FileText
+                        className={`w-5 h-5 ${
+                          isLight ? "text-emerald-700" : "text-emerald-300"
+                        }`}
+                      />
                     ) : res.type === "video" ? (
-                      <Video className="w-5 h-5 text-indigo-300" />
+                      <Video
+                        className={`w-5 h-5 ${
+                          isLight ? "text-indigo-700" : "text-indigo-300"
+                        }`}
+                      />
                     ) : (
-                      <ImageIcon className="w-5 h-5 text-cyan-300" />
+                      <ImageIcon
+                        className={`w-5 h-5 ${
+                          isLight ? "text-sky-700" : "text-cyan-300"
+                        }`}
+                      />
                     )}
                   </div>
                 )}
 
                 <div className="min-w-0 flex-1">
-                  <span className="text-xs font-extrabold text-white block truncate">
+                  <span
+                    className={`text-xs font-extrabold block truncate ${
+                      isLight ? "text-stone-900" : "text-white"
+                    }`}
+                  >
                     {res.title}
                   </span>
-                  <span className="text-[10.5px] font-bold text-slate-400 uppercase">
+                  <span
+                    className={`text-[10.5px] font-bold uppercase ${
+                      isLight ? "text-stone-500" : "text-slate-400"
+                    }`}
+                  >
                     {res.type} • {res.size || res.source}
                   </span>
                 </div>
@@ -1854,7 +2270,11 @@ function ModuleEditorStudio({
                 <button
                   type="button"
                   onClick={() => handleRemoveResource(res.id)}
-                  className="w-7 h-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 flex items-center justify-center cursor-pointer shrink-0"
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer shrink-0 ${
+                    isLight
+                      ? "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
+                      : "bg-rose-500/15 hover:bg-rose-500/30 text-rose-300"
+                  }`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -1874,16 +2294,34 @@ function ModuleEditorStudio({
           quizKind === "hybrid" ? "digi-live-border-amber" : "digi-live-border-cyan"
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3.5">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 pb-3.5 ${
+            isLight ? "border-b border-stone-200" : "border-b border-white/15"
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="px-2.5 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/60 text-[11px] font-bold font-mono text-amber-200">
+            <span
+              className={
+                isLight
+                  ? "px-2.5 py-0.5 rounded-lg bg-amber-100 border border-amber-300 text-[11px] font-bold font-mono text-amber-900"
+                  : "px-2.5 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/60 text-[11px] font-bold font-mono text-amber-200"
+              }
+            >
               04
             </span>
             <div>
-              <h3 className="text-base font-bold text-white">
+              <h3
+                className={`text-base font-bold ${
+                  isLight ? "text-stone-900" : "text-white"
+                }`}
+              >
                 Multi-Quiz &amp; Hybrid Candidate Studio
               </h3>
-              <p className="text-[11px] text-slate-300">
+              <p
+                className={`text-[11px] ${
+                  isLight ? "text-stone-600" : "text-slate-300"
+                }`}
+              >
                 Edit existing assessments, add new quizzes without overwriting prior ones, or target specific candidates.
               </p>
             </div>
@@ -1909,6 +2347,8 @@ function ModuleEditorStudio({
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
                 isCreatingNewQuiz && quizKind === "hybrid"
                   ? "digi-btn-amber"
+                  : isLight
+                  ? "digi-btn-outline border-amber-400 text-amber-900"
                   : "digi-btn-outline border-amber-400/50 text-amber-200"
               }`}
             >
@@ -1930,7 +2370,11 @@ function ModuleEditorStudio({
         {/* Existing Quizzes Switcher Pills (keeps previous quizzes always accessible!) */}
         {existingQuizzes.length > 0 && (
           <div className="space-y-1.5">
-            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-300 block">
+            <span
+              className={`text-[10.5px] font-bold uppercase tracking-wider block ${
+                isLight ? "text-stone-600" : "text-slate-300"
+              }`}
+            >
               Existing Quizzes in This Module ({existingQuizzes.length}) — Click to Edit:
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -1944,7 +2388,13 @@ function ModuleEditorStudio({
                     type="button"
                     onClick={() => handleSelectExistingQuiz(qz)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition border ${
-                      isSelected
+                      isLight
+                        ? isSelected
+                          ? isHyb
+                            ? "bg-amber-100 border-amber-500 text-amber-950 shadow-xs"
+                            : "bg-indigo-100 border-indigo-500 text-indigo-950 shadow-xs"
+                          : "bg-white border-stone-200 text-stone-700 hover:border-stone-400 hover:text-stone-950"
+                        : isSelected
                         ? isHyb
                           ? "bg-amber-500/25 border-amber-300 text-white shadow-sm"
                           : "bg-indigo-500/30 border-sky-300 text-white shadow-sm"
@@ -1953,15 +2403,25 @@ function ModuleEditorStudio({
                   >
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        isHyb ? "bg-amber-400" : "bg-sky-400"
+                        isHyb ? "bg-amber-500" : "bg-sky-500"
                       }`}
                     />
                     <span>{qz.title || `Quiz ${idx + 1}`}</span>
-                    <span className="text-[10px] font-mono text-slate-300/90">
+                    <span
+                      className={`text-[10px] font-mono ${
+                        isLight ? "text-stone-500" : "text-slate-300/90"
+                      }`}
+                    >
                       ({qz.questions?.length || 0} Qs)
                     </span>
                     {isHyb && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-[9.5px] font-bold text-amber-200">
+                      <span
+                        className={
+                          isLight
+                            ? "px-1.5 py-0.5 rounded bg-amber-200/80 text-[9.5px] font-bold text-amber-950"
+                            : "px-1.5 py-0.5 rounded bg-amber-400/20 text-[9.5px] font-bold text-amber-200"
+                        }
+                      >
                         Hybrid • {qz.targetUsers?.length || 1}
                       </span>
                     )}
@@ -1975,7 +2435,13 @@ function ModuleEditorStudio({
         {/* Active Mode Notice Banner */}
         <div
           className={`px-3.5 py-2.5 rounded-xl border text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${
-            isCreatingNewQuiz && quizKind === "hybrid"
+            isLight
+              ? isCreatingNewQuiz && quizKind === "hybrid"
+                ? "bg-amber-50 border-amber-300 text-amber-950"
+                : isCreatingNewQuiz
+                ? "bg-indigo-50 border-indigo-300 text-indigo-950"
+                : "bg-sky-50 border-sky-300 text-sky-950"
+              : isCreatingNewQuiz && quizKind === "hybrid"
               ? "bg-amber-500/15 border-amber-300/60 text-amber-100"
               : isCreatingNewQuiz
               ? "bg-indigo-500/15 border-indigo-300/60 text-indigo-100"
@@ -2012,17 +2478,35 @@ function ModuleEditorStudio({
 
         {/* Specific Candidates Multi-Selector (when Hybrid Mode is active) */}
         {quizKind === "hybrid" && (
-          <div className="p-4 rounded-2xl bg-slate-900/70 border border-amber-300/55 space-y-3">
+          <div
+            className={`p-4 rounded-2xl border space-y-3 ${
+              isLight
+                ? "bg-[#FDF7EB] border-amber-300"
+                : "bg-slate-900/70 border-amber-300/55"
+            }`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-amber-300" />
-                <span className="text-xs font-bold text-amber-100">
+                <UserCheck
+                  className={`w-4 h-4 ${
+                    isLight ? "text-amber-700" : "text-amber-300"
+                  }`}
+                />
+                <span
+                  className={`text-xs font-bold ${
+                    isLight ? "text-amber-950" : "text-amber-100"
+                  }`}
+                >
                   Target Specific Candidates ({selectedCandidateIds.length} selected)
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                  <Search
+                    className={`w-3.5 h-3.5 absolute left-2.5 top-2 ${
+                      isLight ? "text-stone-400" : "text-slate-400"
+                    }`}
+                  />
                   <input
                     type="text"
                     value={candidateSearch}
@@ -2038,15 +2522,36 @@ function ModuleEditorStudio({
                   }
                   className="digi-input rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer"
                 >
-                  <option value="easy" className="bg-[#0F172A]">Difficulty: Easy</option>
-                  <option value="medium" className="bg-[#0F172A]">Difficulty: Medium</option>
-                  <option value="hard" className="bg-[#0F172A]">Difficulty: Hard</option>
+                  <option
+                    value="easy"
+                    className={isLight ? "bg-white text-stone-900" : "bg-[#0F172A]"}
+                  >
+                    Difficulty: Easy
+                  </option>
+                  <option
+                    value="medium"
+                    className={isLight ? "bg-white text-stone-900" : "bg-[#0F172A]"}
+                  >
+                    Difficulty: Medium
+                  </option>
+                  <option
+                    value="hard"
+                    className={isLight ? "bg-white text-stone-900" : "bg-[#0F172A]"}
+                  >
+                    Difficulty: Hard
+                  </option>
                 </select>
               </div>
             </div>
 
             {loadingCandidates ? (
-              <p className="text-xs text-slate-300">Loading active candidates...</p>
+              <p
+                className={`text-xs ${
+                  isLight ? "text-stone-600" : "text-slate-300"
+                }`}
+              >
+                Loading active candidates...
+              </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto pr-1">
                 {candidates
@@ -2067,14 +2572,22 @@ function ModuleEditorStudio({
                         type="button"
                         onClick={() => handleToggleCandidate(cand.user_id)}
                         className={`p-2 rounded-xl border text-left flex items-center gap-2 cursor-pointer transition ${
-                          checked
+                          isLight
+                            ? checked
+                              ? "bg-amber-100 border-amber-500 text-stone-950"
+                              : "bg-white border-stone-200 text-stone-700 hover:border-amber-400"
+                            : checked
                             ? "bg-amber-500/20 border-amber-300 text-white"
                             : "bg-slate-800/70 border-white/15 text-slate-300 hover:border-amber-300/50"
                         }`}
                       >
                         <div
                           className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
-                            checked
+                            isLight
+                              ? checked
+                                ? "bg-amber-600 border-amber-700 text-white"
+                                : "border-stone-300 bg-white"
+                              : checked
                               ? "bg-amber-400 border-amber-200 text-slate-950"
                               : "border-white/30 bg-transparent"
                           }`}
@@ -2085,7 +2598,11 @@ function ModuleEditorStudio({
                           <span className="text-xs font-semibold block truncate">
                             {cand.full_name}
                           </span>
-                          <span className="text-[10px] text-slate-400 block truncate">
+                          <span
+                            className={`text-[10px] block truncate ${
+                              isLight ? "text-stone-500" : "text-slate-400"
+                            }`}
+                          >
                             {cand.role_name} • {cand.email}
                           </span>
                         </div>
@@ -2100,7 +2617,11 @@ function ModuleEditorStudio({
         {/* Quiz Metadata */}
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
           <div className="sm:col-span-6 space-y-1">
-            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 block">
+            <label
+              className={`text-[11px] font-semibold uppercase tracking-wider block ${
+                isLight ? "text-stone-600" : "text-slate-300"
+              }`}
+            >
               Quiz Title
             </label>
             <input
@@ -2114,7 +2635,11 @@ function ModuleEditorStudio({
           </div>
 
           <div className="sm:col-span-3 space-y-1">
-            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 block">
+            <label
+              className={`text-[11px] font-semibold uppercase tracking-wider block ${
+                isLight ? "text-stone-600" : "text-slate-300"
+              }`}
+            >
               Passing Score (%)
             </label>
             <input
@@ -2133,7 +2658,11 @@ function ModuleEditorStudio({
           </div>
 
           <div className="sm:col-span-3 space-y-1">
-            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 block">
+            <label
+              className={`text-[11px] font-semibold uppercase tracking-wider block ${
+                isLight ? "text-stone-600" : "text-slate-300"
+              }`}
+            >
               Time Limit (Mins)
             </label>
             <input
@@ -2157,11 +2686,19 @@ function ModuleEditorStudio({
           {(quizDraft.questions || []).map((q, qIdx) => (
             <div
               key={q.id || qIdx}
-              className="p-4 rounded-2xl bg-slate-900/75 border border-sky-300/45 hover:border-sky-300/80 shadow-md space-y-3 transition"
+              className={`p-4 rounded-2xl border shadow-xs space-y-3 transition ${
+                isLight
+                  ? "bg-[#FBF9F4] border-sky-200 hover:border-sky-400"
+                  : "bg-slate-900/75 border-sky-300/45 hover:border-sky-300/80 shadow-md"
+              }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 space-y-1">
-                  <label className="text-[10.5px] font-bold uppercase tracking-wider text-sky-300 block">
+                  <label
+                    className={`text-[10.5px] font-bold uppercase tracking-wider block ${
+                      isLight ? "text-sky-800" : "text-sky-300"
+                    }`}
+                  >
                     Question #{qIdx + 1}
                   </label>
                   <input
@@ -2176,7 +2713,11 @@ function ModuleEditorStudio({
                 <button
                   type="button"
                   onClick={() => handleDeleteQuestion(qIdx)}
-                  className="mt-5 w-7 h-7 rounded-lg bg-rose-500/20 border border-rose-400/45 hover:bg-rose-500/35 text-rose-200 flex items-center justify-center cursor-pointer shrink-0 transition"
+                  className={`mt-5 w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer shrink-0 transition ${
+                    isLight
+                      ? "bg-rose-50 border-rose-200 hover:bg-rose-100 text-rose-700"
+                      : "bg-rose-500/20 border-rose-400/45 hover:bg-rose-500/35 text-rose-200"
+                  }`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -2189,7 +2730,11 @@ function ModuleEditorStudio({
                     <div
                       key={optIdx}
                       className={`flex items-center gap-2 p-2 rounded-xl border transition ${
-                        isCorrect
+                        isLight
+                          ? isCorrect
+                            ? "bg-emerald-50 border-emerald-400"
+                            : "bg-white border-stone-200 hover:border-sky-400"
+                          : isCorrect
                           ? "bg-emerald-500/20 border-emerald-300/85"
                           : "bg-slate-800/75 border-white/20 hover:border-sky-300/60"
                       }`}
@@ -2201,7 +2746,11 @@ function ModuleEditorStudio({
                           handleUpdateQuestion(qIdx, { correctIndex: optIdx })
                         }
                         className={`w-6 h-6 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 cursor-pointer ${
-                          isCorrect
+                          isLight
+                            ? isCorrect
+                              ? "bg-emerald-700 text-white"
+                              : "bg-stone-100 text-stone-700 hover:bg-stone-200"
+                            : isCorrect
                             ? "bg-emerald-400 text-slate-950"
                             : "bg-white/10 text-slate-300 hover:bg-white/20"
                         }`}
@@ -2218,7 +2767,9 @@ function ModuleEditorStudio({
                         onChange={(e) =>
                           handleUpdateOption(qIdx, optIdx, e.target.value)
                         }
-                        className="flex-1 bg-transparent text-xs font-medium text-white outline-none"
+                        className={`flex-1 bg-transparent text-xs font-medium outline-none ${
+                          isLight ? "text-stone-900" : "text-white"
+                        }`}
                       />
                     </div>
                   );
@@ -2233,7 +2784,7 @@ function ModuleEditorStudio({
                     handleUpdateQuestion(qIdx, { explanation: e.target.value })
                   }
                   placeholder="Answer explanation shown after submission..."
-                  className="digi-input w-full rounded-xl px-3.5 py-2 text-[11px] font-medium text-slate-200"
+                  className="digi-input w-full rounded-xl px-3.5 py-2 text-[11px] font-medium"
                 />
               </div>
             </div>
@@ -2271,6 +2822,7 @@ export default function ProgramDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { isLight, toggleTheme } = usePageTheme();
   const storageKey = `saarthi_digital_program_modules_${id || 66}`;
 
   const [program, setProgram] = useState(() => {
@@ -2504,20 +3056,33 @@ export default function ProgramDetail() {
   };
 
   return (
-    <MainLayout>
-      <div className="-m-4 sm:-m-6 p-4 sm:p-6 min-h-[calc(100vh-4rem)] text-[#F7F2E7] font-sans space-y-5 overflow-x-hidden relative selection:bg-amber-300 selection:text-slate-950">
+    <MainLayout
+      dark={!isLight}
+      mainClassName={isLight ? "!bg-[#F7F3EB]" : ""}
+    >
+      <div
+        style={{ colorScheme: isLight ? "light" : "dark" }}
+        className={`-m-4 sm:-m-6 p-4 sm:p-6 min-h-[calc(100vh-4rem)] font-sans space-y-5 overflow-x-hidden relative ${
+          isLight
+            ? "pd-light bg-[#F7F3EB] text-[#1C1917] selection:bg-amber-200 selection:text-stone-950"
+            : "text-[#F7F2E7] selection:bg-amber-300 selection:text-slate-950"
+        }`}
+      >
         {/* ===================================================================
-            ILLUMINATED ACADEMIC-GLASS STUDY STAGE
-            - Matches the outer Programs sanctuary with default overhead light
-            - Brighter frosted navy-slate glass cards + crisp separated borders
-            - Balanced, ergonomic normal-proportioned buttons
+            ILLUMINATED ACADEMIC-GLASS STUDY STAGE / SUNLIT OXFORD LIBRARY
         =================================================================== */}
         <div
           className="acad-study-bg-img"
-          style={{ backgroundImage: `url(${darkStudyBgAsset})` }}
+          style={{
+            backgroundImage: isLight
+              ? sunlitStudyBgAsset
+                ? `url(${sunlitStudyBgAsset})`
+                : "none"
+              : `url(${darkStudyBgAsset})`,
+          }}
         />
         <div className="acad-study-scrim" />
-        <div className="acad-study-lamp-aura" />
+        {!isLight && <div className="acad-study-lamp-aura" />}
 
         <style>{`
           .acad-study-bg-img {
@@ -2529,6 +3094,12 @@ export default function ProgramDetail() {
             background-repeat: no-repeat;
             background-color: #11182C;
             filter: brightness(1.30) contrast(1.06) saturate(1.08);
+          }
+
+          .pd-light .acad-study-bg-img {
+            background-color: #F7F3EB;
+            filter: none;
+            opacity: 0.2;
           }
 
           .acad-study-scrim {
@@ -2545,6 +3116,12 @@ export default function ProgramDetail() {
                 rgba(18, 26, 48, 0.34) 48%,
                 rgba(14, 20, 36, 0.18) 100%
               );
+          }
+
+          .pd-light .acad-study-scrim {
+            background:
+              radial-gradient(ellipse 70% 42% at 50% 0%, rgba(254, 243, 199, 0.55) 0%, transparent 72%),
+              linear-gradient(180deg, rgba(247, 243, 235, 0.88) 0%, rgba(247, 243, 235, 0.96) 100%);
           }
 
           .acad-study-lamp-aura {
@@ -2595,6 +3172,15 @@ export default function ProgramDetail() {
               0 16px 36px rgba(4, 8, 22, 0.56),
               0 0 22px -6px rgba(56, 189, 248, 0.38);
           }
+          .pd-light .digi-live-border-cyan {
+            background: linear-gradient(145deg, #FFFFFF 0%, #EFF6FB 100%);
+            border: 1.5px solid #BAE6FD;
+            box-shadow: 0 8px 24px -10px rgba(14, 116, 144, 0.14);
+          }
+          .pd-light .digi-live-border-cyan:hover {
+            border-color: #38BDF8;
+            box-shadow: 0 12px 28px -10px rgba(2, 132, 199, 0.2);
+          }
 
           /* Indigo Assessment Card */
           .digi-live-border-indigo {
@@ -2611,6 +3197,15 @@ export default function ProgramDetail() {
               0 16px 36px rgba(4, 8, 22, 0.56),
               0 0 22px -6px rgba(129, 140, 248, 0.42);
           }
+          .pd-light .digi-live-border-indigo {
+            background: linear-gradient(145deg, #FFFFFF 0%, #F3F2FC 100%);
+            border: 1.5px solid #C7D2FE;
+            box-shadow: 0 8px 24px -10px rgba(67, 56, 202, 0.14);
+          }
+          .pd-light .digi-live-border-indigo:hover {
+            border-color: #818CF8;
+            box-shadow: 0 12px 28px -10px rgba(79, 70, 229, 0.2);
+          }
 
           /* Amber Gold Hybrid Candidate Card */
           .digi-live-border-amber {
@@ -2626,6 +3221,14 @@ export default function ProgramDetail() {
               inset 0 1px 0 rgba(254, 249, 195, 0.36),
               0 16px 36px rgba(4, 8, 22, 0.56);
           }
+          .pd-light .digi-live-border-amber {
+            background: linear-gradient(145deg, #FFFFFF 0%, #FEF7EA 100%);
+            border: 1.5px solid #FDE68A;
+            box-shadow: 0 8px 24px -10px rgba(180, 83, 9, 0.14);
+          }
+          .pd-light .digi-live-border-amber:hover {
+            border-color: #F59E0B;
+          }
 
           /* Emerald Mastery Card */
           .digi-live-border-emerald {
@@ -2638,6 +3241,14 @@ export default function ProgramDetail() {
           .digi-live-border-emerald:hover {
             border-color: rgba(110, 231, 183, 0.92);
           }
+          .pd-light .digi-live-border-emerald {
+            background: linear-gradient(145deg, #FFFFFF 0%, #EDF8F3 100%);
+            border: 1.5px solid #A7F3D0;
+            box-shadow: 0 8px 24px -10px rgba(4, 120, 87, 0.13);
+          }
+          .pd-light .digi-live-border-emerald:hover {
+            border-color: #34D399;
+          }
 
           /* Static Header & Navigation Dock */
           .digi-panel-static {
@@ -2646,6 +3257,11 @@ export default function ProgramDetail() {
             box-shadow:
               inset 0 1px 0 rgba(254, 243, 199, 0.28),
               0 12px 30px rgba(4, 8, 22, 0.48);
+          }
+          .pd-light .digi-panel-static {
+            background: #FFFFFF;
+            border: 1.5px solid #E2D9C8;
+            box-shadow: 0 10px 28px -12px rgba(28, 25, 23, 0.1);
           }
 
           /* ERGONOMIC, NORMAL-PROPORTIONED BUTTONS */
@@ -2660,6 +3276,12 @@ export default function ProgramDetail() {
             filter: brightness(1.07);
             transform: translateY(-1px);
           }
+          .pd-light .digi-btn-cyan {
+            background: #0369A1;
+            border: 1px solid #075985;
+            color: #FFFFFF;
+            box-shadow: 0 2px 6px rgba(3, 105, 161, 0.2);
+          }
 
           .digi-btn-emerald {
             background: linear-gradient(180deg, #34D399 0%, #059669 100%);
@@ -2671,6 +3293,12 @@ export default function ProgramDetail() {
           .digi-btn-emerald:hover:not(:disabled) {
             filter: brightness(1.07);
             transform: translateY(-1px);
+          }
+          .pd-light .digi-btn-emerald {
+            background: #047857;
+            border: 1px solid #065F46;
+            color: #FFFFFF;
+            box-shadow: 0 2px 6px rgba(4, 120, 87, 0.2);
           }
 
           .digi-btn-indigo {
@@ -2684,6 +3312,12 @@ export default function ProgramDetail() {
             filter: brightness(1.08);
             transform: translateY(-1px);
           }
+          .pd-light .digi-btn-indigo {
+            background: #4338CA;
+            border: 1px solid #3730A3;
+            color: #FFFFFF;
+            box-shadow: 0 2px 6px rgba(67, 56, 202, 0.22);
+          }
 
           .digi-btn-amber {
             background: linear-gradient(180deg, #FBBF24 0%, #D97706 100%);
@@ -2696,6 +3330,12 @@ export default function ProgramDetail() {
             filter: brightness(1.07);
             transform: translateY(-1px);
           }
+          .pd-light .digi-btn-amber {
+            background: #B45309;
+            border: 1px solid #92400E;
+            color: #FFFFFF;
+            box-shadow: 0 2px 6px rgba(180, 83, 9, 0.22);
+          }
 
           .digi-btn-outline {
             background: rgba(15, 23, 42, 0.72);
@@ -2707,6 +3347,16 @@ export default function ProgramDetail() {
             border-color: rgba(226, 186, 98, 0.85);
             background: rgba(30, 41, 68, 0.9);
             color: #FFFFFF;
+          }
+          .pd-light .digi-btn-outline {
+            background: #FFFFFF;
+            border: 1px solid #D6CEC0;
+            color: #1C1917;
+          }
+          .pd-light .digi-btn-outline:hover:not(:disabled) {
+            border-color: #B45309;
+            background: #FBF9F4;
+            color: #1C1917;
           }
 
           .digi-input {
@@ -2724,13 +3374,35 @@ export default function ProgramDetail() {
             background: rgba(15, 26, 52, 0.95);
             box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
           }
+          .pd-light .digi-input {
+            background: #FFFFFF;
+            border: 1.5px solid #D6D3CD;
+            color: #1C1917;
+          }
+          .pd-light .digi-input::placeholder {
+            color: #9CA3AF;
+          }
+          .pd-light .digi-input:hover:not(:focus) {
+            border-color: #A8A29E;
+          }
+          .pd-light .digi-input:focus {
+            border-color: #0369A1;
+            background: #FFFFFF;
+            box-shadow: 0 0 0 3px rgba(3, 105, 161, 0.14);
+          }
         `}</style>
 
         <div className="acad-stage-content space-y-5">
         {/* Toast Notification */}
         {toast && (
-          <div className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 border border-amber-300/75 shadow-xl text-white text-xs font-semibold flex items-center gap-2 backdrop-blur-md">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+          <div
+            className={
+              isLight
+                ? "fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-white border border-amber-300 shadow-lg text-stone-900 text-xs font-semibold flex items-center gap-2"
+                : "fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 border border-amber-300/75 shadow-xl text-white text-xs font-semibold flex items-center gap-2 backdrop-blur-md"
+            }
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
             <span>{toast}</span>
           </div>
         )}
@@ -2748,15 +3420,31 @@ export default function ProgramDetail() {
                   onClick={() => navigate("/programs")}
                   className="digi-btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5 text-amber-300" />
+                  <ArrowLeft
+                    className={`w-3.5 h-3.5 ${
+                      isLight ? "text-amber-700" : "text-amber-300"
+                    }`}
+                  />
                   <span>Back to Programs</span>
                 </button>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/50 text-[10.5px] font-semibold text-amber-100 inline-flex items-center gap-1.5">
-                    <Radio className="w-3 h-3 text-emerald-400 animate-pulse" />
+                  <span
+                    className={
+                      isLight
+                        ? "px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-[10.5px] font-semibold text-amber-900 inline-flex items-center gap-1.5"
+                        : "px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/50 text-[10.5px] font-semibold text-amber-100 inline-flex items-center gap-1.5"
+                    }
+                  >
+                    <Radio
+                      className={`w-3 h-3 animate-pulse ${
+                        isLight ? "text-emerald-700" : "text-emerald-400"
+                      }`}
+                    />
                     <span>Curriculum Focus Workspace</span>
                   </span>
+
+                  <ThemeToggleButton isLight={isLight} onToggle={toggleTheme} />
 
                   {isAdmin && (
                     <button
@@ -2774,44 +3462,106 @@ export default function ProgramDetail() {
               <div className="flex flex-wrap items-end justify-between gap-5">
                 <div className="space-y-1.5 max-w-2xl">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-400 text-slate-950">
+                    <span
+                      className={
+                        isLight
+                          ? "px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-700 text-white"
+                          : "px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-400 text-slate-950"
+                      }
+                    >
                       {program.status || "Published"}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-indigo-500/30 text-indigo-100 border border-indigo-300/50">
+                    <span
+                      className={
+                        isLight
+                          ? "px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-indigo-100 text-indigo-900 border border-indigo-200"
+                          : "px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-indigo-500/30 text-indigo-100 border border-indigo-300/50"
+                      }
+                    >
                       {program.type || "Core Curriculum"}
                     </span>
-                    <span className="text-xs font-semibold text-slate-200 inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-amber-300" />
+                    <span
+                      className={`text-xs font-semibold inline-flex items-center gap-1 ${
+                        isLight ? "text-stone-700" : "text-slate-200"
+                      }`}
+                    >
+                      <Clock
+                        className={`w-3.5 h-3.5 ${
+                          isLight ? "text-amber-700" : "text-amber-300"
+                        }`}
+                      />
                       <span>{program.duration || "32 Mins"}</span>
                     </span>
                   </div>
 
-                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                  <h1
+                    className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${
+                      isLight ? "text-stone-900" : "text-white"
+                    }`}
+                  >
                     {program.title}
                   </h1>
 
-                  <p className="text-xs sm:text-sm text-slate-200 font-normal leading-relaxed">
+                  <p
+                    className={`text-xs sm:text-sm font-normal leading-relaxed ${
+                      isLight ? "text-stone-600" : "text-slate-200"
+                    }`}
+                  >
                     {program.description}
                   </p>
                 </div>
 
                 {/* Course Mastery Readout */}
-                <div className="w-full sm:w-64 p-3.5 rounded-xl bg-slate-900/75 border border-amber-300/45 space-y-2">
+                <div
+                  className={
+                    isLight
+                      ? "w-full sm:w-64 p-3.5 rounded-xl bg-[#FBF8F1] border border-amber-200 space-y-2"
+                      : "w-full sm:w-64 p-3.5 rounded-xl bg-slate-900/75 border border-amber-300/45 space-y-2"
+                  }
+                >
                   <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="text-slate-200">Course Mastery</span>
-                    <span className="text-amber-300 font-mono">{masteryPct}%</span>
+                    <span className={isLight ? "text-stone-700" : "text-slate-200"}>
+                      Course Mastery
+                    </span>
+                    <span
+                      className={`font-mono ${
+                        isLight ? "text-amber-800" : "text-amber-300"
+                      }`}
+                    >
+                      {masteryPct}%
+                    </span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-slate-950/80 border border-white/10 overflow-hidden">
+                  <div
+                    className={`w-full h-2 rounded-full overflow-hidden border ${
+                      isLight
+                        ? "bg-stone-200 border-stone-300"
+                        : "bg-slate-950/80 border-white/10"
+                    }`}
+                  >
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-amber-400 via-sky-400 to-emerald-400 transition-all duration-500"
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        isLight
+                          ? "bg-gradient-to-r from-amber-600 via-sky-600 to-emerald-600"
+                          : "bg-gradient-to-r from-amber-400 via-sky-400 to-emerald-400"
+                      }`}
                       style={{ width: `${Math.max(5, masteryPct)}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] font-medium text-slate-300">
+                  <div
+                    className={`flex items-center justify-between text-[11px] font-medium ${
+                      isLight ? "text-stone-600" : "text-slate-300"
+                    }`}
+                  >
                     <span>
                       {completedCount} / {totalModules} Modules Passed
                     </span>
-                    <span className="text-emerald-300 font-semibold">{totalModules} Units</span>
+                    <span
+                      className={`font-semibold ${
+                        isLight ? "text-emerald-800" : "text-emerald-300"
+                      }`}
+                    >
+                      {totalModules} Units
+                    </span>
                   </div>
                 </div>
               </div>
@@ -2821,12 +3571,24 @@ export default function ProgramDetail() {
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <div className="flex items-center gap-2">
-                  <Cpu className="w-4 h-4 text-amber-300" />
-                  <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-amber-200">
+                  <Cpu
+                    className={`w-4 h-4 ${
+                      isLight ? "text-amber-700" : "text-amber-300"
+                    }`}
+                  />
+                  <h2
+                    className={`text-xs font-bold uppercase tracking-[0.18em] ${
+                      isLight ? "text-amber-900" : "text-amber-200"
+                    }`}
+                  >
                     Course Modules ({totalModules})
                   </h2>
                 </div>
-                <span className="text-xs font-medium text-slate-200/90">
+                <span
+                  className={`text-xs font-medium ${
+                    isLight ? "text-stone-600" : "text-slate-200/90"
+                  }`}
+                >
                   Select a module to watch lessons, take multiple quizzes &amp; download guides
                 </span>
               </div>
@@ -2865,68 +3627,158 @@ export default function ProgramDetail() {
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="px-2.5 py-0.5 rounded-lg bg-slate-900/75 border border-sky-300/50 text-[11px] font-bold font-mono text-sky-200">
+                            <span
+                              className={
+                                isLight
+                                  ? "px-2.5 py-0.5 rounded-lg bg-sky-100 border border-sky-300 text-[11px] font-bold font-mono text-sky-900"
+                                  : "px-2.5 py-0.5 rounded-lg bg-slate-900/75 border border-sky-300/50 text-[11px] font-bold font-mono text-sky-200"
+                              }
+                            >
                               MODULE {mod.number || String(idx + 1).padStart(2, "0")}
                             </span>
                             {mod.isPersonal && (
-                              <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/60 text-[10px] font-bold text-amber-200">
+                              <span
+                                className={
+                                  isLight
+                                    ? "px-2 py-0.5 rounded-lg bg-amber-100 border border-amber-300 text-[10px] font-bold text-amber-900"
+                                    : "px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/60 text-[10px] font-bold text-amber-200"
+                                }
+                              >
                                 Personal • {mod.difficulty || "Hard"}
                               </span>
                             )}
                           </div>
 
                           {isDone ? (
-                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/60 text-[10.5px] font-bold text-emerald-200 inline-flex items-center gap-1">
+                            <span
+                              className={
+                                isLight
+                                  ? "px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-[10.5px] font-bold text-emerald-900 inline-flex items-center gap-1"
+                                  : "px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/60 text-[10.5px] font-bold text-emerald-200 inline-flex items-center gap-1"
+                              }
+                            >
                               <CheckCircle2 className="w-3 h-3" />
                               <span>Passed</span>
                             </span>
                           ) : (
-                            <span className="px-2.5 py-0.5 rounded-full bg-slate-900/60 border border-white/20 text-[10.5px] font-semibold text-slate-200 inline-flex items-center gap-1">
-                              <Clock className="w-3 h-3 text-amber-300" />
+                            <span
+                              className={
+                                isLight
+                                  ? "px-2.5 py-0.5 rounded-full bg-white border border-stone-200 text-[10.5px] font-semibold text-stone-700 inline-flex items-center gap-1"
+                                  : "px-2.5 py-0.5 rounded-full bg-slate-900/60 border border-white/20 text-[10.5px] font-semibold text-slate-200 inline-flex items-center gap-1"
+                              }
+                            >
+                              <Clock
+                                className={`w-3 h-3 ${
+                                  isLight ? "text-amber-700" : "text-amber-300"
+                                }`}
+                              />
                               <span>{mod.duration}</span>
                             </span>
                           )}
                         </div>
 
                         <div>
-                          <h3 className="text-lg font-bold text-white group-hover:text-amber-200 transition leading-snug line-clamp-2">
+                          <h3
+                            className={`text-lg font-bold transition leading-snug line-clamp-2 ${
+                              isLight
+                                ? "text-stone-900 group-hover:text-sky-800"
+                                : "text-white group-hover:text-amber-200"
+                            }`}
+                          >
                             {mod.title}
                           </h3>
-                          <p className="text-xs text-slate-200/90 font-normal mt-1.5 leading-relaxed line-clamp-3">
+                          <p
+                            className={`text-xs font-normal mt-1.5 leading-relaxed line-clamp-3 ${
+                              isLight ? "text-stone-600" : "text-slate-200/90"
+                            }`}
+                          >
                             {mod.description}
                           </p>
                         </div>
                       </div>
 
                       {/* Bottom Chips + Compact Action Controls */}
-                      <div className="space-y-3 pt-3 border-t border-white/15">
+                      <div
+                        className={`space-y-3 pt-3 ${
+                          isLight
+                            ? "border-t border-stone-200/90"
+                            : "border-t border-white/15"
+                        }`}
+                      >
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                          <span className="px-2 py-0.5 rounded-md bg-slate-900/75 border border-sky-300/40 text-sky-200 inline-flex items-center gap-1">
-                            <PlayCircle className="w-3 h-3 text-sky-300" />
+                          <span
+                            className={
+                              isLight
+                                ? "px-2 py-0.5 rounded-md bg-white border border-sky-200 text-sky-900 inline-flex items-center gap-1"
+                                : "px-2 py-0.5 rounded-md bg-slate-900/75 border border-sky-300/40 text-sky-200 inline-flex items-center gap-1"
+                            }
+                          >
+                            <PlayCircle
+                              className={`w-3 h-3 ${
+                                isLight ? "text-sky-700" : "text-sky-300"
+                              }`}
+                            />
                             <span>1 Video</span>
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-slate-900/75 border border-indigo-300/45 text-indigo-200 inline-flex items-center gap-1">
-                            <HelpCircle className="w-3 h-3 text-indigo-300" />
+                          <span
+                            className={
+                              isLight
+                                ? "px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-indigo-900 inline-flex items-center gap-1"
+                                : "px-2 py-0.5 rounded-md bg-slate-900/75 border border-indigo-300/45 text-indigo-200 inline-flex items-center gap-1"
+                            }
+                          >
+                            <HelpCircle
+                              className={`w-3 h-3 ${
+                                isLight ? "text-indigo-700" : "text-indigo-300"
+                              }`}
+                            />
                             <span>
                               {totalQuizCount} {totalQuizCount === 1 ? "Quiz" : "Quizzes"} ({totalQQuestions} Qs)
                             </span>
                           </span>
                           {hybridCount > 0 && (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-300/60 text-amber-200 inline-flex items-center gap-1">
-                              <Users className="w-3 h-3 text-amber-300" />
+                            <span
+                              className={
+                                isLight
+                                  ? "px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 inline-flex items-center gap-1"
+                                  : "px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-300/60 text-amber-200 inline-flex items-center gap-1"
+                              }
+                            >
+                              <Users
+                                className={`w-3 h-3 ${
+                                  isLight ? "text-amber-700" : "text-amber-300"
+                                }`}
+                              />
                               <span>{hybridCount} Hybrid</span>
                             </span>
                           )}
                           {resCount > 0 && (
-                            <span className="px-2 py-0.5 rounded-md bg-slate-900/75 border border-emerald-300/40 text-emerald-200 inline-flex items-center gap-1">
-                              <FileText className="w-3 h-3 text-emerald-300" />
+                            <span
+                              className={
+                                isLight
+                                  ? "px-2 py-0.5 rounded-md bg-white border border-emerald-200 text-emerald-900 inline-flex items-center gap-1"
+                                  : "px-2 py-0.5 rounded-md bg-slate-900/75 border border-emerald-300/40 text-emerald-200 inline-flex items-center gap-1"
+                              }
+                            >
+                              <FileText
+                                className={`w-3 h-3 ${
+                                  isLight ? "text-emerald-700" : "text-emerald-300"
+                                }`}
+                              />
                               <span>{resCount} Guide</span>
                             </span>
                           )}
                         </div>
 
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-amber-200 group-hover:text-white inline-flex items-center gap-1 transition">
+                          <span
+                            className={`text-xs font-bold inline-flex items-center gap-1 transition ${
+                              isLight
+                                ? "text-amber-800 group-hover:text-sky-800"
+                                : "text-amber-200 group-hover:text-white"
+                            }`}
+                          >
                             <span>Open Module</span>
                             <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                           </span>
@@ -2940,7 +3792,11 @@ export default function ProgramDetail() {
                                   openQuizStudio(mod.id, "edit", modQuizzes[0]);
                                 }}
                                 title="Open Quiz Studio"
-                                className="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/45 border border-indigo-300/55 text-indigo-100 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                                className={
+                                  isLight
+                                    ? "px-2.5 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 border border-indigo-300 text-indigo-900 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                                    : "px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/45 border border-indigo-300/55 text-indigo-100 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                                }
                               >
                                 <HelpCircle className="w-3 h-3" />
                                 <span>Quizzes</span>
@@ -2955,7 +3811,11 @@ export default function ProgramDetail() {
                                   setIsEditingModule(true);
                                 }}
                                 title="Edit module details & media"
-                                className="px-2 py-1 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-white/25 hover:border-amber-300/70 text-slate-200 hover:text-white inline-flex items-center justify-center cursor-pointer transition"
+                                className={
+                                  isLight
+                                    ? "px-2 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 hover:text-stone-950 inline-flex items-center justify-center cursor-pointer transition"
+                                    : "px-2 py-1 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-white/25 hover:border-amber-300/70 text-slate-200 hover:text-white inline-flex items-center justify-center cursor-pointer transition"
+                                }
                               >
                                 <Pencil className="w-3 h-3" />
                               </button>
@@ -2973,14 +3833,10 @@ export default function ProgramDetail() {
 
         {/* ===================================================================
             STAGE 2: INSIDE SELECTED MODULE
-            - Top Left: Back to Modules | Top Right: Edit Module Button
-            - Two Prominent Horizontal Stacked Tabs:
-              1. Video Lesson & Title (with YouTube thumbnail & Cinema Player)
-              2. Interactive Assessment Quiz (with Question Runner)
         =================================================================== */}
         {activeModule && !isEditingModule && (
           <div className="space-y-5">
-            {/* Top Bar: Back + Module Title + Compact Admin Actions */}
+            {/* Top Bar: Back + Module Title + Theme Toggle + Compact Admin Actions */}
             <div className="digi-panel-static rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -2992,63 +3848,93 @@ export default function ProgramDetail() {
                   }}
                   className="digi-btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5 text-amber-300" />
+                  <ArrowLeft
+                    className={`w-3.5 h-3.5 ${
+                      isLight ? "text-amber-700" : "text-amber-300"
+                    }`}
+                  />
                   <span>All Modules</span>
                 </button>
 
                 <div className="min-w-0">
-                  <span className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-amber-200/90 block">
+                  <span
+                    className={`text-[10.5px] font-bold uppercase tracking-[0.18em] block ${
+                      isLight ? "text-amber-800" : "text-amber-200/90"
+                    }`}
+                  >
                     {program.title} • Module {activeModule.number}
                   </span>
-                  <h1 className="text-lg sm:text-xl font-bold text-white truncate">
+                  <h1
+                    className={`text-lg sm:text-xl font-bold truncate ${
+                      isLight ? "text-stone-900" : "text-white"
+                    }`}
+                  >
                     {activeModule.title}
                   </h1>
                 </div>
               </div>
 
-              {/* Compact Admin Actions */}
-              {isAdmin && (
-                <div className="flex flex-wrap items-center gap-2 ml-auto">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openQuizStudio(
-                        activeModule.id,
-                        "edit",
-                        (activeModule.quizzes || [])[0] || activeModule.quiz
-                      )
-                    }
-                    className="digi-btn-indigo px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>Quiz Studio</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditFocusSection(null);
-                      setEditQuizAction(null);
-                      setIsEditingModule(true);
-                      setActiveActivity(null);
-                    }}
-                    className="digi-btn-cyan px-3.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    <span>Edit Module</span>
-                  </button>
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
+                <ThemeToggleButton isLight={isLight} onToggle={toggleTheme} />
+                {isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openQuizStudio(
+                          activeModule.id,
+                          "edit",
+                          (activeModule.quizzes || [])[0] || activeModule.quiz
+                        )
+                      }
+                      className="digi-btn-indigo px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" />
+                      <span>Quiz Studio</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditFocusSection(null);
+                        setEditQuizAction(null);
+                        setIsEditingModule(true);
+                        setActiveActivity(null);
+                      }}
+                      className="digi-btn-cyan px-3.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit Module</span>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
             {/* Module Overview Description */}
             <div className="digi-live-border-cyan rounded-2xl p-5 space-y-2">
-              <div className="flex items-center gap-2 border-b border-white/15 pb-2">
-                <span className="inline-block w-2 h-2 rounded-full bg-sky-300" />
-                <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-200">
+              <div
+                className={`flex items-center gap-2 pb-2 ${
+                  isLight ? "border-b border-stone-200" : "border-b border-white/15"
+                }`}
+              >
+                <span
+                  className={`inline-block w-2 h-2 rounded-full ${
+                    isLight ? "bg-sky-600" : "bg-sky-300"
+                  }`}
+                />
+                <span
+                  className={`text-[11px] font-bold uppercase tracking-[0.16em] ${
+                    isLight ? "text-sky-800" : "text-sky-200"
+                  }`}
+                >
                   Module Syllabus &amp; Overview
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-slate-100/90 font-normal leading-relaxed whitespace-pre-line">
+              <p
+                className={`text-xs sm:text-sm font-normal leading-relaxed whitespace-pre-line ${
+                  isLight ? "text-stone-700" : "text-slate-100/90"
+                }`}
+              >
                 {activeModule.description}
               </p>
             </div>
@@ -3067,7 +3953,11 @@ export default function ProgramDetail() {
                     className="digi-live-border-cyan group cursor-pointer rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-5 select-none"
                   >
                     {/* Thumbnail with Compact Play Overlay */}
-                    <div className="relative w-full sm:w-52 h-28 rounded-xl overflow-hidden bg-slate-950 border border-sky-300/50 shrink-0 flex items-center justify-center">
+                    <div
+                      className={`relative w-full sm:w-52 h-28 rounded-xl overflow-hidden bg-slate-950 border shrink-0 flex items-center justify-center ${
+                        isLight ? "border-sky-300" : "border-sky-300/50"
+                      }`}
+                    >
                       {activeModule.video?.sourceType === "youtube" &&
                       getYouTubeThumb(activeModule.video?.url) ? (
                         <img
@@ -3095,23 +3985,49 @@ export default function ProgramDetail() {
                     {/* Video Metadata & Compact CTA */}
                     <div className="flex-1 min-w-0 space-y-1.5 w-full">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-rose-500/20 text-rose-100 border border-rose-300/50 inline-flex items-center gap-1.5">
-                          <YoutubeIcon className="w-3 h-3 text-rose-300" />
+                        <span
+                          className={
+                            isLight
+                              ? "px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-rose-100 text-rose-900 border border-rose-200 inline-flex items-center gap-1.5"
+                              : "px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-rose-500/20 text-rose-100 border border-rose-300/50 inline-flex items-center gap-1.5"
+                          }
+                        >
+                          <YoutubeIcon
+                            className={`w-3 h-3 ${
+                              isLight ? "text-rose-700" : "text-rose-300"
+                            }`}
+                          />
                           <span>Core Video Lesson</span>
                         </span>
 
                         {(activeModule.resources?.length || 0) > 0 && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/20 text-emerald-100 border border-emerald-300/45">
+                          <span
+                            className={
+                              isLight
+                                ? "px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-100 text-emerald-900 border border-emerald-200"
+                                : "px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/20 text-emerald-100 border border-emerald-300/45"
+                            }
+                          >
                             +{activeModule.resources.length} Study Guide
                           </span>
                         )}
                       </div>
 
-                      <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-sky-200 transition">
+                      <h2
+                        className={`text-base sm:text-lg font-bold transition ${
+                          isLight
+                            ? "text-stone-900 group-hover:text-sky-800"
+                            : "text-white group-hover:text-sky-200"
+                        }`}
+                      >
                         {activeModule.video?.title || activeModule.title}
                       </h2>
 
-                      <p className="text-xs text-slate-200/85 font-normal">
+                      <p
+                        className={`text-xs font-normal ${
+                          isLight ? "text-stone-600" : "text-slate-200/85"
+                        }`}
+                      >
                         Launch the lesson video player with structured objectives and downloadable guides.
                       </p>
                     </div>
@@ -3127,16 +4043,34 @@ export default function ProgramDetail() {
 
                 {/* TAB 2: ASSESSMENTS & MULTI-QUIZ HUB (PREVIOUS QUIZZES ALWAYS VISIBLE!) */}
                 <section className="digi-live-border-indigo rounded-2xl p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3.5">
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-3 pb-3.5 ${
+                      isLight ? "border-b border-stone-200" : "border-b border-white/15"
+                    }`}
+                  >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-500/25 border border-indigo-300/60 flex items-center justify-center text-indigo-100 shrink-0">
+                      <div
+                        className={
+                          isLight
+                            ? "w-9 h-9 rounded-xl bg-indigo-100 border border-indigo-300 flex items-center justify-center text-indigo-700 shrink-0"
+                            : "w-9 h-9 rounded-xl bg-indigo-500/25 border border-indigo-300/60 flex items-center justify-center text-indigo-100 shrink-0"
+                        }
+                      >
                         <HelpCircle className="w-4 h-4" />
                       </div>
                       <div>
-                        <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-indigo-200 block">
+                        <span
+                          className={`text-[10.5px] font-bold uppercase tracking-[0.16em] block ${
+                            isLight ? "text-indigo-700" : "text-indigo-200"
+                          }`}
+                        >
                           Knowledge Checks &amp; Targeted Assessments
                         </span>
-                        <h2 className="text-base font-bold text-white">
+                        <h2
+                          className={`text-base font-bold ${
+                            isLight ? "text-stone-900" : "text-white"
+                          }`}
+                        >
                           Module Quizzes ({(activeModule.quizzes?.length || (activeModule.quiz ? 1 : 0))})
                         </h2>
                       </div>
@@ -3151,7 +4085,11 @@ export default function ProgramDetail() {
                           }
                           className="digi-btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5 text-sky-300" />
+                          <Plus
+                            className={`w-3.5 h-3.5 ${
+                              isLight ? "text-sky-700" : "text-sky-300"
+                            }`}
+                          />
                           <span>New Quiz</span>
                         </button>
                         <button
@@ -3187,7 +4125,11 @@ export default function ProgramDetail() {
                         <div
                           key={qItem.id || qIdx}
                           className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition ${
-                            isHyb
+                            isLight
+                              ? isHyb
+                                ? "bg-amber-50/75 border-amber-300 hover:border-amber-500"
+                                : "bg-white border-indigo-200 hover:border-indigo-400"
+                              : isHyb
                               ? "bg-amber-950/35 border-amber-300/60 hover:border-amber-200/85"
                               : "bg-slate-900/65 border-indigo-300/45 hover:border-sky-300/75"
                           }`}
@@ -3196,7 +4138,13 @@ export default function ProgramDetail() {
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                  isHyb
+                                  isLight
+                                    ? isHyb
+                                      ? "bg-amber-100 border-amber-300 text-amber-900"
+                                      : qIdx === 0
+                                      ? "bg-indigo-100 border-indigo-300 text-indigo-900"
+                                      : "bg-sky-100 border-sky-300 text-sky-900"
+                                    : isHyb
                                     ? "bg-amber-400/20 border-amber-300/60 text-amber-100"
                                     : qIdx === 0
                                     ? "bg-indigo-500/25 border-indigo-300/60 text-indigo-100"
@@ -3211,39 +4159,67 @@ export default function ProgramDetail() {
                               </span>
 
                               {isHyb && !isAdmin && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 border border-emerald-300/55 text-emerald-100">
+                                <span
+                                  className={
+                                    isLight
+                                      ? "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 border border-emerald-300 text-emerald-900"
+                                      : "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 border border-emerald-300/55 text-emerald-100"
+                                  }
+                                >
                                   Assigned to You
                                 </span>
                               )}
 
                               {donePct != null && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/25 border border-emerald-300/60 text-emerald-200">
+                                <span
+                                  className={
+                                    isLight
+                                      ? "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 border border-emerald-300 text-emerald-900"
+                                      : "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/25 border border-emerald-300/60 text-emerald-200"
+                                  }
+                                >
                                   ✓ Best Score: {donePct}%
                                 </span>
                               )}
                             </div>
 
-                            <h3 className="text-sm sm:text-base font-bold text-white">
+                            <h3
+                              className={`text-sm sm:text-base font-bold ${
+                                isLight ? "text-stone-900" : "text-white"
+                              }`}
+                            >
                               {qItem.title || `Module Assessment ${qIdx + 1}`}
                             </h3>
 
-                            <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-slate-300 font-mono">
+                            <div
+                              className={`flex flex-wrap items-center gap-2.5 text-[11px] font-medium font-mono ${
+                                isLight ? "text-stone-600" : "text-slate-300"
+                              }`}
+                            >
                               <span>{qItem.questions?.length || 0} Questions</span>
-                              <span className="text-slate-500">•</span>
+                              <span className={isLight ? "text-stone-400" : "text-slate-500"}>•</span>
                               <span>Pass: {qItem.passingScore || 50}%</span>
-                              <span className="text-slate-500">•</span>
+                              <span className={isLight ? "text-stone-400" : "text-slate-500"}>•</span>
                               <span>~{qItem.timeLimitMins || 5} Mins</span>
                             </div>
 
                             {isAdmin && isHyb && (qItem.targetUsers?.length || 0) > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                <span className="text-[10.5px] font-semibold text-amber-200">
+                                <span
+                                  className={`text-[10.5px] font-semibold ${
+                                    isLight ? "text-amber-800" : "text-amber-200"
+                                  }`}
+                                >
                                   Assigned Candidates:
                                 </span>
                                 {qItem.targetUsers.map((u) => (
                                   <span
                                     key={u.user_id}
-                                    className="px-2 py-0.5 rounded-md bg-slate-900/75 border border-amber-300/45 text-[10px] font-semibold text-amber-100"
+                                    className={
+                                      isLight
+                                        ? "px-2 py-0.5 rounded-md bg-white border border-amber-300 text-[10px] font-semibold text-amber-900"
+                                        : "px-2 py-0.5 rounded-md bg-slate-900/75 border border-amber-300/45 text-[10px] font-semibold text-amber-100"
+                                    }
                                   >
                                     {u.full_name}
                                   </span>
@@ -3262,7 +4238,11 @@ export default function ProgramDetail() {
                                   }
                                   className="digi-btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                                 >
-                                  <Pencil className="w-3 h-3 text-sky-300" />
+                                  <Pencil
+                                    className={`w-3 h-3 ${
+                                      isLight ? "text-sky-700" : "text-sky-300"
+                                    }`}
+                                  />
                                   <span>Edit Quiz</span>
                                 </button>
                                 {(isHyb || (activeModule.quizzes?.length || 0) > 1) && (
@@ -3270,7 +4250,11 @@ export default function ProgramDetail() {
                                     type="button"
                                     onClick={() => handleDeleteQuiz(activeModule, qItem)}
                                     title="Delete quiz"
-                                    className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-300/45 text-rose-200 text-xs inline-flex items-center justify-center cursor-pointer transition"
+                                    className={
+                                      isLight
+                                        ? "px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs inline-flex items-center justify-center cursor-pointer transition"
+                                        : "px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-300/45 text-rose-200 text-xs inline-flex items-center justify-center cursor-pointer transition"
+                                    }
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -3300,9 +4284,21 @@ export default function ProgramDetail() {
                 {/* Attached Study Content Strip */}
                 {(activeModule.resources?.length || 0) > 0 && (
                   <div className="digi-panel-static rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center justify-between border-b border-white/15 pb-2">
-                      <span className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-200 flex items-center gap-2">
-                        <BookOpen className="w-4 h-4 text-emerald-300" />
+                    <div
+                      className={`flex items-center justify-between pb-2 ${
+                        isLight ? "border-b border-stone-200" : "border-b border-white/15"
+                      }`}
+                    >
+                      <span
+                        className={`text-xs font-bold uppercase tracking-[0.16em] flex items-center gap-2 ${
+                          isLight ? "text-emerald-800" : "text-emerald-200"
+                        }`}
+                      >
+                        <BookOpen
+                          className={`w-4 h-4 ${
+                            isLight ? "text-emerald-700" : "text-emerald-300"
+                          }`}
+                        />
                         <span>Attached Study Materials ({activeModule.resources.length})</span>
                       </span>
                     </div>
@@ -3312,28 +4308,56 @@ export default function ProgramDetail() {
                         <div
                           key={res.id}
                           onClick={() => setPreviewResource(res)}
-                          className="cursor-pointer p-3 rounded-xl bg-slate-900/70 border border-emerald-300/50 hover:border-emerald-200 flex items-center gap-3 transition"
+                          className={
+                            isLight
+                              ? "cursor-pointer p-3 rounded-xl bg-[#FBF9F4] border border-emerald-200 hover:border-emerald-500 flex items-center gap-3 transition"
+                              : "cursor-pointer p-3 rounded-xl bg-slate-900/70 border border-emerald-300/50 hover:border-emerald-200 flex items-center gap-3 transition"
+                          }
                         >
                           {res.type === "image" && res.url ? (
                             <img
                               src={res.url}
                               alt={res.title}
-                              className="w-10 h-10 rounded-lg object-cover border border-sky-300/40 shrink-0"
+                              className={`w-10 h-10 rounded-lg object-cover border shrink-0 ${
+                                isLight ? "border-sky-300" : "border-sky-300/40"
+                              }`}
                             />
                           ) : (
-                            <div className="w-10 h-10 rounded-lg bg-emerald-500/20 border border-emerald-300/50 flex items-center justify-center shrink-0">
-                              <FileText className="w-4 h-4 text-emerald-200" />
+                            <div
+                              className={
+                                isLight
+                                  ? "w-10 h-10 rounded-lg bg-emerald-100 border border-emerald-300 flex items-center justify-center shrink-0"
+                                  : "w-10 h-10 rounded-lg bg-emerald-500/20 border border-emerald-300/50 flex items-center justify-center shrink-0"
+                              }
+                            >
+                              <FileText
+                                className={`w-4 h-4 ${
+                                  isLight ? "text-emerald-700" : "text-emerald-200"
+                                }`}
+                              />
                             </div>
                           )}
                           <div className="min-w-0 flex-1">
-                            <span className="text-xs font-bold text-white block truncate">
+                            <span
+                              className={`text-xs font-bold block truncate ${
+                                isLight ? "text-stone-900" : "text-white"
+                              }`}
+                            >
                               {res.title}
                             </span>
-                            <span className="text-[10.5px] font-medium text-slate-300 uppercase">
+                            <span
+                              className={`text-[10.5px] font-medium uppercase ${
+                                isLight ? "text-stone-500" : "text-slate-300"
+                              }`}
+                            >
                               {res.type} • {res.size || res.source}
                             </span>
                           </div>
-                          <Eye className="w-4 h-4 text-sky-300 shrink-0" />
+                          <Eye
+                            className={`w-4 h-4 shrink-0 ${
+                              isLight ? "text-sky-700" : "text-sky-300"
+                            }`}
+                          />
                         </div>
                       ))}
                     </div>
@@ -3347,12 +4371,24 @@ export default function ProgramDetail() {
             --------------------------------------------------------------- */}
             {activeActivity === "video" && (
               <div className="digi-live-border-cyan rounded-3xl p-5 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-3 pb-4 ${
+                    isLight ? "border-b border-stone-200" : "border-b border-white/10"
+                  }`}
+                >
                   <div>
-                    <span className="text-[10px] font-black uppercase tracking-[0.24em] text-cyan-300 block">
+                    <span
+                      className={`text-[10px] font-black uppercase tracking-[0.24em] block ${
+                        isLight ? "text-sky-800" : "text-cyan-300"
+                      }`}
+                    >
                       CINEMA PLAYER • MODULE {activeModule.number}
                     </span>
-                    <h2 className="text-xl font-black text-white mt-0.5">
+                    <h2
+                      className={`text-xl font-black mt-0.5 ${
+                        isLight ? "text-stone-900" : "text-white"
+                      }`}
+                    >
                       {activeModule.video?.title || activeModule.title}
                     </h2>
                   </div>
@@ -3377,8 +4413,14 @@ export default function ProgramDetail() {
                   </div>
                 </div>
 
-                {/* Player Frame */}
-                <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black border-2 border-cyan-400/45 shadow-[0_18px_50px_rgba(0,0,0,0.92)] flex items-center justify-center">
+                {/* Player Frame (kept high-contrast cinema theater frame in both themes) */}
+                <div
+                  className={`aspect-video w-full rounded-2xl overflow-hidden bg-black flex items-center justify-center border-2 ${
+                    isLight
+                      ? "border-stone-300 shadow-lg"
+                      : "border-cyan-400/45 shadow-[0_18px_50px_rgba(0,0,0,0.92)]"
+                  }`}
+                >
                   {activeModule.video?.sourceType === "youtube" &&
                   getYouTubeEmbedUrl(activeModule.video?.url) ? (
                     <iframe
@@ -3426,23 +4468,45 @@ export default function ProgramDetail() {
 
                 {/* Video Lesson Key Objectives / Guide Notes */}
                 {activeModule.video?.explanation && (
-                  <div className="p-5 rounded-2xl bg-[#060D20] border border-cyan-500/25 space-y-2">
+                  <div
+                    className={
+                      isLight
+                        ? "p-5 rounded-2xl bg-[#FBF9F4] border border-sky-200 space-y-2"
+                        : "p-5 rounded-2xl bg-[#060D20] border border-cyan-500/25 space-y-2"
+                    }
+                  >
                     <div className="flex items-center justify-between">
-                      <span className="text-[10.5px] font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
-                        <FileCheck className="w-3.5 h-3.5 text-cyan-400" />
+                      <span
+                        className={`text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
+                          isLight ? "text-sky-800" : "text-cyan-300"
+                        }`}
+                      >
+                        <FileCheck
+                          className={`w-3.5 h-3.5 ${
+                            isLight ? "text-sky-700" : "text-cyan-400"
+                          }`}
+                        />
                         <span>Lesson Objectives &amp; Guide Notes</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowVideoNotes((v) => !v)}
-                        className="text-[11px] font-bold text-cyan-400 hover:underline"
+                        className={`text-[11px] font-bold hover:underline cursor-pointer ${
+                          isLight ? "text-sky-700" : "text-cyan-400"
+                        }`}
                       >
                         {showVideoNotes ? "Hide Notes" : "Show Notes"}
                       </button>
                     </div>
 
                     {showVideoNotes && (
-                      <p className="text-xs text-slate-300 font-medium leading-relaxed whitespace-pre-line pt-1 border-t border-white/10">
+                      <p
+                        className={`text-xs font-medium leading-relaxed whitespace-pre-line pt-1 border-t ${
+                          isLight
+                            ? "text-stone-700 border-stone-200"
+                            : "text-slate-300 border-white/10"
+                        }`}
+                      >
                         {activeModule.video.explanation}
                       </p>
                     )}
@@ -3452,7 +4516,11 @@ export default function ProgramDetail() {
                 {/* Companion Course Files */}
                 {(activeModule.resources?.length || 0) > 0 && (
                   <div className="pt-2 space-y-2.5">
-                    <span className="text-[10.5px] font-black uppercase tracking-wider text-emerald-300 block">
+                    <span
+                      className={`text-[10.5px] font-black uppercase tracking-wider block ${
+                        isLight ? "text-emerald-800" : "text-emerald-300"
+                      }`}
+                    >
                       Companion Course Notes &amp; PDF Downloads
                     </span>
                     <div className="flex flex-wrap gap-2.5">
@@ -3463,7 +4531,11 @@ export default function ProgramDetail() {
                           onClick={() => setPreviewResource(res)}
                           className="digi-btn-outline px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
                         >
-                          <FileText className="w-3.5 h-3.5 text-emerald-300" />
+                          <FileText
+                            className={`w-3.5 h-3.5 ${
+                              isLight ? "text-emerald-700" : "text-emerald-300"
+                            }`}
+                          />
                           <span>{res.title}</span>
                         </button>
                       ))}
@@ -3478,6 +4550,7 @@ export default function ProgramDetail() {
             --------------------------------------------------------------- */}
             {activeActivity === "quiz" && (
               <InteractiveQuizPlayer
+                isLight={isLight}
                 quiz={activeQuiz || activeModule.quiz}
                 moduleTitle={activeModule.title}
                 canEdit={isAdmin}
@@ -3517,6 +4590,7 @@ export default function ProgramDetail() {
         =================================================================== */}
         {activeModule && isEditingModule && (
           <ModuleEditorStudio
+            isLight={isLight}
             programId={program.id || id || 66}
             moduleData={activeModule}
             initialQuizAction={editQuizAction}
@@ -3538,18 +4612,36 @@ export default function ProgramDetail() {
         {previewResource && (
           <div
             onClick={() => setPreviewResource(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+            className={`fixed inset-0 z-50 flex items-center justify-center backdrop-blur-md p-4 ${
+              isLight ? "bg-stone-900/55" : "bg-black/85"
+            }`}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-4xl rounded-3xl p-5 bg-[#070E22] border-2 border-cyan-400/70 shadow-[0_24px_65px_rgba(0,0,0,0.95)] space-y-4"
+              className={
+                isLight
+                  ? "w-full max-w-4xl rounded-3xl p-5 bg-white border border-stone-200 shadow-2xl space-y-4"
+                  : "w-full max-w-4xl rounded-3xl p-5 bg-[#070E22] border-2 border-cyan-400/70 shadow-[0_24px_65px_rgba(0,0,0,0.95)] space-y-4"
+              }
             >
-              <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <div
+                className={`flex items-center justify-between gap-3 pb-3 ${
+                  isLight ? "border-b border-stone-200" : "border-b border-white/10"
+                }`}
+              >
                 <div className="min-w-0">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300 block">
+                  <span
+                    className={`text-[10px] font-black uppercase tracking-wider block ${
+                      isLight ? "text-sky-800" : "text-cyan-300"
+                    }`}
+                  >
                     COURSE RESOURCE • {previewResource.type}
                   </span>
-                  <h3 className="text-base font-black text-white truncate">
+                  <h3
+                    className={`text-base font-black truncate ${
+                      isLight ? "text-stone-900" : "text-white"
+                    }`}
+                  >
                     {previewResource.title}
                   </h3>
                 </div>
@@ -3575,7 +4667,13 @@ export default function ProgramDetail() {
                 </div>
               </div>
 
-              <div className="rounded-2xl overflow-hidden bg-[#040814] border border-white/15 min-h-[400px] max-h-[70vh] flex items-center justify-center">
+              <div
+                className={`rounded-2xl overflow-hidden border min-h-[400px] max-h-[70vh] flex items-center justify-center ${
+                  isLight
+                    ? "bg-[#FBF9F4] border-stone-200"
+                    : "bg-[#040814] border-white/15"
+                }`}
+              >
                 {previewResource.type === "image" && previewResource.url ? (
                   <img
                     src={previewResource.url}
@@ -3598,8 +4696,16 @@ export default function ProgramDetail() {
                   />
                 ) : (
                   <div className="p-8 text-center space-y-3">
-                    <FileText className="w-12 h-12 text-emerald-400 mx-auto" />
-                    <p className="text-base font-bold text-white">
+                    <FileText
+                      className={`w-12 h-12 mx-auto ${
+                        isLight ? "text-emerald-700" : "text-emerald-400"
+                      }`}
+                    />
+                    <p
+                      className={`text-base font-bold ${
+                        isLight ? "text-stone-900" : "text-white"
+                      }`}
+                    >
                       {previewResource.title}
                     </p>
                     {previewResource.url && (

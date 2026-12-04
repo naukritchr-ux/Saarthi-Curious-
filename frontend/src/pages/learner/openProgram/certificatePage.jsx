@@ -28,7 +28,8 @@ const CertificatePage = () => {
             setError("");
 
             const response = await api.get(
-                `/certificates/${certificateIdToOpen}/download`
+                `/certificates/${certificateIdToOpen}/download`,
+                { params: { _t: Date.now() } }
             );
             const downloadUrl = response.data?.download_url;
 
@@ -41,7 +42,10 @@ const CertificatePage = () => {
                 return;
             }
 
-            const pdfRes = await api.get(downloadUrl, { responseType: "blob" });
+            const pdfRes = await api.get(downloadUrl, {
+                responseType: "blob",
+                params: { _t: Date.now() },
+            });
             const blobUrl = window.URL.createObjectURL(new Blob([pdfRes.data], { type: "application/pdf" }));
             window.location.assign(blobUrl);
         } catch (error) {
@@ -96,7 +100,9 @@ const CertificatePage = () => {
 
     const handleDownload = async (certificateId, certificateNumber) => {
         try {
-            const response = await api.get(`/certificates/${certificateId}/download`);
+            const response = await api.get(`/certificates/${certificateId}/download`, {
+                params: { _t: Date.now() },
+            });
             const downloadUrl = response.data?.download_url;
 
             if (downloadUrl) {
@@ -108,7 +114,10 @@ const CertificatePage = () => {
                     }
                     pdfBlob = await pdfResponse.blob();
                 } else {
-                    const pdfResponse = await api.get(downloadUrl, { responseType: "blob" });
+                    const pdfResponse = await api.get(downloadUrl, {
+                        responseType: "blob",
+                        params: { _t: Date.now() },
+                    });
                     pdfBlob = new Blob([pdfResponse.data], { type: "application/pdf" });
                 }
 

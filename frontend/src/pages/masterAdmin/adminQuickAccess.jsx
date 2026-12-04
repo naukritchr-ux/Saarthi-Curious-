@@ -10,18 +10,55 @@ import {
 } from "lucide-react";
 
 const QUICK = [
-  { label: "User Management", path: "/admin/users", icon: UserPlus, c: "#8b5cf6" },
-  { label: "Role Management", path: "/admin/roles", icon: ShieldCheck, c: "#0ea5e9" },
-  { label: "Add Notification Scripts", path: "/communication/notification-scripts", icon: BellRing, c: "#f97316" },
-  { label: "Add Users", path: "/admin/users", icon: UserPlus, c: "#a855f7" },
-  { label: "Analytics", path: "/reports", icon: ChartColumn, c: "#14b8a6" },
-  { label: "Add Programs", path: "/programs/create", icon: BookOpen, c: "#db2777" },
-  { label: "Streak Management", path: "/admin/streak-management", icon: Flame, c: "#ef4444" },
-  { label: "Saarthi Calendar", path: "/admin/reschedule", icon: CalendarDays, c: "#22c55e" },
+  { label: "User Management", path: "/admin/users", icon: UserPlus, c: "#6d28d9", bg: "#EDE9FE", brd: "#A78BFA" },
+  { label: "Role Management", path: "/admin/roles", icon: ShieldCheck, c: "#0369a1", bg: "#E0F2FE", brd: "#38BDF8" },
+  { label: "Add Notification Scripts", path: "/communication/notification-scripts", icon: BellRing, c: "#c2410c", bg: "#FFEDD5", brd: "#FB923C" },
+  { label: "Add Users", path: "/admin/users", icon: UserPlus, c: "#7e22ce", bg: "#F3E8FF", brd: "#C084FC" },
+  { label: "Analytics", path: "/reports", icon: ChartColumn, c: "#0f766e", bg: "#CCFBF1", brd: "#2DD4BF" },
+  { label: "Add Programs", path: "/programs/create", icon: BookOpen, c: "#be185d", bg: "#FCE7F3", brd: "#F472B6" },
+  { label: "Streak Management", path: "/admin/streak-management", icon: Flame, c: "#b91c1c", bg: "#FEE2E2", brd: "#F87171" },
+  { label: "Saarthi Calendar", path: "/admin/reschedule", icon: CalendarDays, c: "#15803d", bg: "#DCFCE7", brd: "#4ADE80" },
 ];
 
-const AdminQuickAccess = () => {
+const AdminQuickAccess = ({ isLight = false }) => {
   const navigate = useNavigate();
+
+  if (isLight) {
+    return (
+      <div className="flex flex-col flex-1 w-full">
+        <div className="grid grid-cols-2 gap-3 flex-1">
+          {QUICK.map((q) => (
+            <button
+              key={q.label}
+              type="button"
+              onClick={() => navigate(q.path)}
+              className="group rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 cursor-pointer transition-all hover:-translate-y-0.5 shadow-[0_4px_12px_-6px_rgba(15,23,42,0.12)] hover:shadow-md"
+              style={{
+                minHeight: 88,
+                background: q.bg,
+                border: `1.5px solid ${q.brd}`,
+                borderBottomWidth: 3.5,
+                borderBottomColor: q.c,
+              }}
+            >
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:-translate-y-0.5 shadow-2xs"
+                style={{
+                  backgroundColor: q.c,
+                  color: "#FFFFFF",
+                }}
+              >
+                <q.icon size={19} />
+              </div>
+              <span className="text-center text-xs font-extrabold text-[#0F172A] leading-snug">
+                {q.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, width: "100%" }}>

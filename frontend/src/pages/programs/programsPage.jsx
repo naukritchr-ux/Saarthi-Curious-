@@ -3,6 +3,8 @@ import React, { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import MainLayout from "../../layout/mainLayout";
 import api from "../../utils/axios";
+import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
+import { usePageTheme } from "../../utils/usePageTheme";
 import darkStudyBgAsset from "../../assets/Dark Academic Study Background.png";
 import {
   Plus,
@@ -43,6 +45,15 @@ function resolveDarkStudyBackground() {
 }
 
 const DEFAULT_DARK_STUDY_BG = resolveDarkStudyBackground();
+
+function resolveSunlitStudyBackground() {
+  const sunlitMatch = Object.entries(STUDY_BG_ASSETS).find(([path]) =>
+    /sunlit.*study|sunlit.*academic|morning.*study/i.test(path)
+  );
+  return sunlitMatch ? sunlitMatch[1] : null;
+}
+
+const DEFAULT_SUNLIT_STUDY_BG = resolveSunlitStudyBackground();
 
 // Fallback record matching current platform state if API is offline
 const FALLBACK_PROGRAMS = [
@@ -103,6 +114,7 @@ function normalizeProgram(p, idx) {
 export default function ProgramsManagement({
   backgroundSrc = DEFAULT_DARK_STUDY_BG,
 }) {
+  const { isLight, toggleTheme } = usePageTheme();
   const navigate = useNavigate();
   const isAdmin = [1, 2].includes(Number(localStorage.getItem("role_id")));
 
@@ -221,8 +233,15 @@ export default function ProgramsManagement({
   };
 
   return (
-    <MainLayout>
-      <div className="-m-4 sm:-m-6 min-h-[calc(100vh-4rem)] relative overflow-hidden text-[#F7F2E7] font-sans selection:bg-[#D4AF37] selection:text-[#0A0D16]">
+    <MainLayout dark={!isLight} mainClassName={isLight ? "!bg-[#F7F3EB]" : ""}>
+      <div
+        style={{ colorScheme: isLight ? "light" : "dark" }}
+        className={`-m-4 sm:-m-6 min-h-[calc(100vh-4rem)] relative overflow-hidden font-sans ${
+          isLight
+            ? "bg-[#F7F3EB] text-slate-900 selection:bg-amber-200 selection:text-slate-950"
+            : "text-[#F7F2E7] selection:bg-[#D4AF37] selection:text-[#0A0D16]"
+        }`}
+      >
         {/* ===================================================================
             ILLUMINATED DARK ACADEMIA × MODERN GLASS HYBRID CSS
             - Anchors the dark study room cleanly inside MainLayout (no clipped
@@ -568,68 +587,125 @@ export default function ProgramsManagement({
         `}</style>
 
         {/* ===================================================================
-            BACKGROUND LAYERS (AUTO-FALLBACK TO ELEGANT ACADEMIC STUDY PNG)
+            BACKGROUND LAYERS
         =================================================================== */}
-        <div
-          className="dark-study-bg-img"
-          style={{
-            backgroundImage: `url("${backgroundSrc}"), url("/Dark Academic Study Background.png"), url("/Elegant Academic Study Background.png")`,
-          }}
-        />
-        <div className="dark-study-scrim" />
-        <div className="dark-lamp-aura" />
+        {!isLight ? (
+          <>
+            <div
+              className="dark-study-bg-img"
+              style={{
+                backgroundImage: `url("${backgroundSrc}"), url("/Dark Academic Study Background.png"), url("/Elegant Academic Study Background.png")`,
+              }}
+            />
+            <div className="dark-study-scrim" />
+            <div className="dark-lamp-aura" />
+          </>
+        ) : DEFAULT_SUNLIT_STUDY_BG ? (
+          <>
+            <div
+              className="pointer-events-none absolute inset-0 z-0 bg-cover bg-right-bottom opacity-60"
+              style={{
+                backgroundImage: `url("${DEFAULT_SUNLIT_STUDY_BG}")`,
+                filter: "saturate(0.9)",
+              }}
+            />
+            <div
+              className="pointer-events-none absolute inset-0 z-[1]"
+              style={{
+                background:
+                  "linear-gradient(118deg, rgba(247,243,235,0.74) 0%, rgba(247,243,235,0.60) 52%, rgba(247,243,235,0.44) 100%)",
+              }}
+            />
+          </>
+        ) : null}
 
         {/* ===================================================================
-            FOREGROUND CONTENT (SAFE TOP SPACING — ZERO HEADER CLIPPING)
+            FOREGROUND CONTENT
         =================================================================== */}
         <div className="relative z-10 p-5 sm:p-7 space-y-6">
           {/* -----------------------------------------------------------------
-              1. DARK ACADEMIC SANCTUARY HEADER
+              1. SUNLIT OXFORD HEADER (LIGHT) / DARK SANCTUARY (DARK)
           ----------------------------------------------------------------- */}
-          <header className="dark-sanctuary-header rounded-3xl px-6 sm:px-7 py-5 flex flex-wrap items-center justify-between gap-4 relative overflow-hidden">
-            <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#F6DC93]/85 to-transparent" />
+          <header
+            className={`rounded-3xl px-6 sm:px-7 py-5 flex flex-wrap items-center justify-between gap-4 relative overflow-hidden ${
+              isLight
+                ? "bg-gradient-to-br from-[#FAF5EA] via-[#EFE5D1] to-[#E3D3B6] border-[3px] border-[#6B4E2B] shadow-[0_16px_32px_-8px_rgba(61,40,18,0.28)]"
+                : "dark-sanctuary-header"
+            }`}
+          >
+            {!isLight && (
+              <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#F6DC93]/85 to-transparent" />
+            )}
 
             <div className="flex items-center gap-4">
-              <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#2B2012] via-[#171B30] to-[#0D101D] border border-[#E2BA62]/80 shadow-[0_8px_22px_rgba(0,0,0,0.68)] flex items-center justify-center shrink-0">
+              <div
+                className={`w-13 h-13 rounded-2xl border flex items-center justify-center shrink-0 ${
+                  isLight
+                    ? "bg-[#1E293B] border-[#0F172A] text-[#F6DC93] shadow-sm"
+                    : "bg-gradient-to-br from-[#2B2012] via-[#171B30] to-[#0D101D] border-[#E2BA62]/80 shadow-[0_8px_22px_rgba(0,0,0,0.68)]"
+                }`}
+              >
                 <BookOpen className="w-6 h-6 text-[#F6DC93]" />
               </div>
 
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.26em] text-[#ECC978]">
-                    ACADEMIC STUDY SANCTUARY
+                  <span
+                    className={`text-[10.5px] font-extrabold uppercase tracking-[0.26em] ${
+                      isLight ? "text-[#8B5E1A]" : "text-[#ECC978]"
+                    }`}
+                  >
+                    {isLight ? "SUNLIT OXFORD LIBRARY ATELIER" : "ACADEMIC STUDY SANCTUARY"}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#133B2F]/85 text-[#86EFAC] border border-[#34D399]/45 inline-flex items-center gap-1.5">
-                    <Sparkles className="w-3 h-3 text-[#F6DC93]" />
-                    <span>Dark Study Mode</span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border inline-flex items-center gap-1.5 ${
+                      isLight
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        : "bg-[#133B2F]/85 text-[#86EFAC] border-[#34D399]/45"
+                    }`}
+                  >
+                    <Sparkles className={`w-3 h-3 ${isLight ? "text-amber-600" : "text-[#F6DC93]"}`} />
+                    <span>{isLight ? "Oxford Ivory Folio" : "Dark Study Mode"}</span>
                   </span>
                 </div>
 
-                <h1 className="font-classical text-2xl sm:text-[32px] font-bold tracking-tight text-[#FFFDF8] leading-tight mt-0.5">
+                <h1
+                  className={`font-classical text-2xl sm:text-[32px] font-bold tracking-tight leading-tight mt-0.5 ${
+                    isLight ? "text-slate-900" : "text-[#FFFDF8]"
+                  }`}
+                >
                   Programs Management
                 </h1>
 
-                <p className="text-xs sm:text-sm text-[#CFC8B9] font-medium mt-0.5">
+                <p className={`text-xs sm:text-sm font-medium mt-0.5 ${isLight ? "text-slate-600" : "text-[#CFC8B9]"}`}>
                   Explore courses, curate syllabus tracks, and craft
                   enterprise-grade learning journeys.
                 </p>
               </div>
             </div>
 
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => navigate("/programs/create")}
-                className="btn-sanctuary-gold px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-[0.12em] inline-flex items-center gap-2 cursor-pointer ml-auto"
-              >
-                <Plus className="w-4 h-4 stroke-[2.6]" />
-                <span>Create Program</span>
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/programs/create")}
+                  className={`px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-[0.12em] inline-flex items-center gap-2 cursor-pointer transition ${
+                    isLight
+                      ? "bg-[#78350F] hover:bg-[#5E280A] text-amber-100 shadow-xs"
+                      : "btn-sanctuary-gold"
+                  }`}
+                >
+                  <Plus className="w-4 h-4 stroke-[2.6]" />
+                  <span>Create Program</span>
+                </button>
+              )}
+
+              <ThemeToggleButton isLight={isLight} onToggle={toggleTheme} />
+            </div>
           </header>
 
           {/* -----------------------------------------------------------------
-              2. 4 NOCTURNAL CLASSICAL KPI CARDS
+              2. 4 KPI CARDS
           ----------------------------------------------------------------- */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
@@ -641,6 +717,11 @@ export default function ProgramsManagement({
                 cls: "hkpi-navy",
                 iconCls: "bg-[#D4AF37]/20 text-[#F6DC93] border-[#E2BA62]/55",
                 barCls: "from-[#D4AF37] via-[#F6DC93] to-[#92691C]",
+                lightBox: "bg-gradient-to-br from-[#EAD6BA] via-[#DFC39D] to-[#D2AE80] border-[3px] border-[#8C6239] hover:border-[#6E4926]",
+                lightIcon: "bg-[#6E4926] text-[#FBF0D9] border-[#52361B]",
+                lightLabel: "text-[#4A2E14]",
+                lightBar: "bg-[#6E4926]",
+                lightTrack: "bg-[#8C6239]/25",
                 icon: <LayoutGrid className="w-5 h-5" />,
                 filterable: true,
               },
@@ -652,6 +733,11 @@ export default function ProgramsManagement({
                 cls: "hkpi-emerald",
                 iconCls: "bg-[#34D399]/18 text-[#86EFAC] border-[#34D399]/55",
                 barCls: "from-[#10B981] via-[#6EE7B7] to-[#065F46]",
+                lightBox: "bg-gradient-to-br from-[#D5E8D6] via-[#B8D7BA] to-[#9BC49E] border-[3px] border-[#294D2D] hover:border-[#18301B]",
+                lightIcon: "bg-[#1E3B21] text-[#D7F5DA] border-[#112413]",
+                lightLabel: "text-[#152918]",
+                lightBar: "bg-[#1E3B21]",
+                lightTrack: "bg-[#294D2D]/25",
                 icon: <CheckCircle2 className="w-5 h-5" />,
                 filterable: true,
               },
@@ -666,6 +752,11 @@ export default function ProgramsManagement({
                 cls: "hkpi-amber",
                 iconCls: "bg-[#F59E0B]/20 text-[#FDE68A] border-[#FBBF24]/55",
                 barCls: "from-[#D97706] via-[#FDE68A] to-[#92400E]",
+                lightBox: "bg-gradient-to-br from-[#F6E1B5] via-[#EACC8E] to-[#DFB66A] border-[3px] border-[#784A12] hover:border-[#4A2D09]",
+                lightIcon: "bg-[#59350B] text-[#FEF0C7] border-[#382006]",
+                lightLabel: "text-[#422607]",
+                lightBar: "bg-[#59350B]",
+                lightTrack: "bg-[#784A12]/25",
                 icon: <FileEdit className="w-5 h-5" />,
                 filterable: true,
               },
@@ -677,12 +768,61 @@ export default function ProgramsManagement({
                 cls: "hkpi-burgundy",
                 iconCls: "bg-[#ECB48A]/20 text-[#FDE4CF] border-[#ECB48A]/55",
                 barCls: "from-[#C0748B] via-[#F6DC93] to-[#7D364B]",
+                lightBox: "bg-gradient-to-br from-[#ECD4DD] via-[#DCB7C5] to-[#CB99AC] border-[3px] border-[#6E2540] hover:border-[#471427]",
+                lightIcon: "bg-[#52182D] text-[#FCE7EF] border-[#330D1B]",
+                lightLabel: "text-[#3D1121]",
+                lightBar: "bg-[#52182D]",
+                lightTrack: "bg-[#6E2540]/25",
                 icon: <Layers className="w-5 h-5" />,
                 filterable: false,
               },
             ].map((card, idx) => {
               const isSelected =
                 card.filterable && selectedStatus === card.key;
+
+              if (isLight) {
+                return (
+                  <div
+                    key={card.key}
+                    onClick={() => {
+                      if (!card.filterable) return;
+                      setSelectedStatus(
+                        selectedStatus === card.key ? "ALL" : card.key
+                      );
+                    }}
+                    className={`rounded-2xl p-5 border-[3px] transition shadow-[0_14px_26px_-8px_rgba(61,40,18,0.26)] flex flex-col justify-between space-y-4 select-none ${
+                      card.lightBox
+                    } ${card.filterable ? "cursor-pointer" : ""}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className={`text-[10.5px] font-bold uppercase tracking-[0.16em] block ${card.lightLabel}`}>
+                          {card.label}
+                        </span>
+                        <span className="font-classical text-4xl font-bold text-[#1F160B] leading-none mt-2 block">
+                          {card.value}
+                        </span>
+                      </div>
+                      <div className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${card.lightIcon}`}>
+                        {card.icon}
+                      </div>
+                    </div>
+                    <div className="space-y-2.5">
+                      <div className={`w-full h-[3px] rounded-full overflow-hidden ${card.lightTrack}`}>
+                        <div className={`h-full w-full rounded-full ${card.lightBar}`} />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-[#3E2C18] font-semibold truncate">{card.sub}</span>
+                        {card.filterable && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFFDF8] border border-[#8B6D46] text-[#3D2812] shrink-0">
+                            {isSelected ? "• Active" : "Filter →"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
 
               return (
                 <div
@@ -699,7 +839,6 @@ export default function ProgramsManagement({
                     isSelected ? "ring-2 ring-[#F6DC93]" : ""
                   }`}
                 >
-                  {/* Smooth Internal Base-Colour Movement Layers */}
                   <div
                     className="kpi-base-flow-a"
                     style={{ animationDelay: `${idx * -2.6}s` }}
@@ -750,34 +889,48 @@ export default function ProgramsManagement({
           </section>
 
           {/* -----------------------------------------------------------------
-              3. SMOKED-GLASS SEARCH & FILTER DOCK
+              3. SEARCH & FILTER DOCK
           ----------------------------------------------------------------- */}
-          <section className="dark-filter-dock rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+          <section
+            className={`rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 ${
+              isLight
+                ? "bg-gradient-to-r from-[#E2E6ED] via-[#D6DCE6] to-[#CAD2DE] border-[3px] border-[#374151] shadow-[0_12px_26px_-8px_rgba(31,41,55,0.26)]"
+                : "dark-filter-dock"
+            }`}
+          >
             <div className="relative flex-1 min-w-[230px]">
-              <Search className="w-4 h-4 text-[#ECC978] absolute left-4 top-3" />
+              <Search className={`w-4 h-4 absolute left-4 top-3 ${isLight ? "text-[#374151]" : "text-[#ECC978]"}`} />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search programs by title, type, or syllabus tag..."
-                className="w-full rounded-xl bg-[#070A14]/88 border border-[#E2BA62]/35 focus:border-[#F6DC93] pl-11 pr-4 py-2.5 text-xs font-medium text-[#FFFDF8] placeholder-[#9499AA] outline-none transition"
+                className={`w-full rounded-xl border-2 pl-11 pr-4 py-2.5 text-xs font-medium outline-none transition ${
+                  isLight
+                    ? "bg-[#FFFDF9] border-[#4B5563] focus:border-[#111827] text-[#111827] placeholder:text-[#6B7280] shadow-2xs"
+                    : "bg-[#070A14]/88 border-[#E2BA62]/35 focus:border-[#F6DC93] text-[#FFFDF8] placeholder-[#9499AA]"
+                }`}
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               {/* Tags Select */}
               <div className="relative flex items-center">
-                <Tag className="w-3.5 h-3.5 text-[#ECC978] absolute left-3 pointer-events-none" />
+                <Tag className={`w-3.5 h-3.5 absolute left-3 pointer-events-none ${isLight ? "text-[#374151]" : "text-[#ECC978]"}`} />
                 <select
                   value={selectedTag}
                   onChange={(e) => setSelectedTag(e.target.value)}
-                  className="rounded-xl bg-[#070A14]/88 border border-white/15 hover:border-[#E2BA62]/65 focus:border-[#F6DC93] pl-8 pr-7 py-2.5 text-xs font-semibold text-[#F7F2E7] outline-none cursor-pointer transition"
+                  className={`rounded-xl border-2 pl-8 pr-7 py-2.5 text-xs font-bold outline-none cursor-pointer transition ${
+                    isLight
+                      ? "bg-[#FFFDF9] border-[#4B5563] hover:border-[#111827] text-[#111827] shadow-2xs"
+                      : "bg-[#070A14]/88 border-white/15 hover:border-[#E2BA62]/65 focus:border-[#F6DC93] text-[#F7F2E7]"
+                  }`}
                 >
-                  <option value="ALL" className="bg-[#0B0F1C]">
+                  <option value="ALL" className={isLight ? "bg-white text-slate-900" : "bg-[#0B0F1C]"}>
                     All Tags
                   </option>
                   {allTags.map((t) => (
-                    <option key={t} value={t} className="bg-[#0B0F1C]">
+                    <option key={t} value={t} className={isLight ? "bg-white text-slate-900" : "bg-[#0B0F1C]"}>
                       {t}
                     </option>
                   ))}
@@ -786,17 +939,21 @@ export default function ProgramsManagement({
 
               {/* Categories Select */}
               <div className="relative flex items-center">
-                <FolderOpen className="w-3.5 h-3.5 text-[#ECC978] absolute left-3 pointer-events-none" />
+                <FolderOpen className={`w-3.5 h-3.5 absolute left-3 pointer-events-none ${isLight ? "text-[#374151]" : "text-[#ECC978]"}`} />
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="rounded-xl bg-[#070A14]/88 border border-white/15 hover:border-[#E2BA62]/65 focus:border-[#F6DC93] pl-8 pr-7 py-2.5 text-xs font-semibold text-[#F7F2E7] outline-none cursor-pointer transition"
+                  className={`rounded-xl border-2 pl-8 pr-7 py-2.5 text-xs font-bold outline-none cursor-pointer transition ${
+                    isLight
+                      ? "bg-[#FFFDF9] border-[#4B5563] hover:border-[#111827] text-[#111827] shadow-2xs"
+                      : "bg-[#070A14]/88 border-white/15 hover:border-[#E2BA62]/65 focus:border-[#F6DC93] text-[#F7F2E7]"
+                  }`}
                 >
-                  <option value="ALL" className="bg-[#0B0F1C]">
+                  <option value="ALL" className={isLight ? "bg-white text-slate-900" : "bg-[#0B0F1C]"}>
                     All Categories
                   </option>
                   {allCategories.map((c) => (
-                    <option key={c} value={c} className="bg-[#0B0F1C]">
+                    <option key={c} value={c} className={isLight ? "bg-white text-slate-900" : "bg-[#0B0F1C]"}>
                       {c}
                     </option>
                   ))}
@@ -805,19 +962,23 @@ export default function ProgramsManagement({
 
               {/* Status Select */}
               <div className="relative flex items-center">
-                <Filter className="w-3.5 h-3.5 text-[#ECC978] absolute left-3 pointer-events-none" />
+                <Filter className={`w-3.5 h-3.5 absolute left-3 pointer-events-none ${isLight ? "text-[#374151]" : "text-[#ECC978]"}`} />
                 <select
                   value={selectedStatus}
                   onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="rounded-xl bg-[#070A14]/88 border border-white/15 hover:border-[#E2BA62]/65 focus:border-[#F6DC93] pl-8 pr-7 py-2.5 text-xs font-semibold text-[#F7F2E7] outline-none cursor-pointer transition"
+                  className={`rounded-xl border-2 pl-8 pr-7 py-2.5 text-xs font-bold outline-none cursor-pointer transition ${
+                    isLight
+                      ? "bg-[#FFFDF9] border-[#4B5563] hover:border-[#111827] text-[#111827] shadow-2xs"
+                      : "bg-[#070A14]/88 border-white/15 hover:border-[#E2BA62]/65 focus:border-[#F6DC93] text-[#F7F2E7]"
+                  }`}
                 >
-                  <option value="ALL" className="bg-[#0B0F1C]">
+                  <option value="ALL" className={isLight ? "bg-white text-slate-900" : "bg-[#0B0F1C]"}>
                     All Statuses
                   </option>
-                  <option value="Published" className="bg-[#0B0F1C]">
+                  <option value="Published" className={isLight ? "bg-white text-slate-900" : "bg-[#0B0F1C]"}>
                     Published
                   </option>
-                  <option value="Draft" className="bg-[#0B0F1C]">
+                  <option value="Draft" className={isLight ? "bg-white text-slate-900" : "bg-[#0B0F1C]"}>
                     Draft
                   </option>
                 </select>
@@ -826,22 +987,34 @@ export default function ProgramsManagement({
           </section>
 
           {/* -----------------------------------------------------------------
-              4. HIGH-PROMINENCE DARK PROGRAM FOLIO CARDS
+              4. PROGRAM FOLIO CARDS
           ----------------------------------------------------------------- */}
           {loading ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-3 rounded-3xl bg-[#0B0F1C]/88 backdrop-blur-xl border border-[#E2BA62]/40">
-              <Loader2 className="w-8 h-8 text-[#F6DC93] animate-spin" />
-              <span className="text-xs font-semibold text-[#DDD5C5] tracking-wide">
+            <div
+              className={`py-20 flex flex-col items-center justify-center gap-3 rounded-3xl border ${
+                isLight
+                  ? "bg-white border-[#E3DAC6]"
+                  : "bg-[#0B0F1C]/88 backdrop-blur-xl border-[#E2BA62]/40"
+              }`}
+            >
+              <Loader2 className={`w-8 h-8 animate-spin ${isLight ? "text-amber-700" : "text-[#F6DC93]"}`} />
+              <span className={`text-xs font-semibold tracking-wide ${isLight ? "text-slate-600" : "text-[#DDD5C5]"}`}>
                 Curating your academic program library...
               </span>
             </div>
           ) : filteredPrograms.length === 0 ? (
-            <div className="py-16 px-6 text-center rounded-3xl bg-[#0B0F1C]/90 backdrop-blur-xl border border-[#E2BA62]/45 space-y-3 max-w-xl">
-              <BookOpen className="w-9 h-9 text-[#ECC978] mx-auto opacity-85" />
-              <h3 className="font-classical text-xl font-bold text-[#FFFDF8]">
+            <div
+              className={`py-16 px-6 text-center rounded-3xl border space-y-3 max-w-xl mx-auto ${
+                isLight
+                  ? "bg-white border-[#E3DAC6] shadow-sm"
+                  : "bg-[#0B0F1C]/90 backdrop-blur-xl border-[#E2BA62]/45"
+              }`}
+            >
+              <BookOpen className={`w-9 h-9 mx-auto opacity-85 ${isLight ? "text-amber-800" : "text-[#ECC978]"}`} />
+              <h3 className={`font-classical text-xl font-bold ${isLight ? "text-slate-900" : "text-[#FFFDF8]"}`}>
                 No Programs Match Your Selection
               </h3>
-              <p className="text-xs text-[#C6BFAF]">
+              <p className={`text-xs ${isLight ? "text-slate-600" : "text-[#C6BFAF]"}`}>
                 Adjust your filters or create a new enterprise curriculum track.
               </p>
               <button
@@ -852,7 +1025,9 @@ export default function ProgramsManagement({
                   setSelectedCategory("ALL");
                   setSelectedStatus("ALL");
                 }}
-                className="btn-sanctuary-gold px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer mt-2"
+                className={`px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer mt-2 transition ${
+                  isLight ? "bg-[#78350F] hover:bg-[#5E280A] text-amber-100" : "btn-sanctuary-gold"
+                }`}
               >
                 Reset All Filters
               </button>
@@ -871,21 +1046,39 @@ export default function ProgramsManagement({
                         state: { program: prog },
                       })
                     }
-                    className="dark-program-card group rounded-3xl overflow-hidden flex flex-col justify-between cursor-pointer"
+                    className={`${
+                      isLight
+                        ? "relative bg-gradient-to-b from-[#FFFDF8] via-[#F2E9D8] to-[#E3D3B7] border-[3px] border-[#5C4120] hover:border-[#3D2812] shadow-[0_18px_36px_-10px_rgba(40,26,10,0.34)] hover:-translate-y-1 transition"
+                        : "dark-program-card"
+                    } group rounded-3xl overflow-hidden flex flex-col justify-between cursor-pointer`}
                   >
                     {/* Classical Gold Corner Bookplate Accents */}
-                    <span className="pointer-events-none absolute top-2.5 left-2.5 w-3.5 h-3.5 border-t-2 border-l-2 border-[#F6DC93]/75 rounded-tl-md z-20" />
-                    <span className="pointer-events-none absolute top-2.5 right-2.5 w-3.5 h-3.5 border-t-2 border-r-2 border-[#F6DC93]/75 rounded-tr-md z-20" />
+                    <span
+                      className={`pointer-events-none absolute top-2.5 left-2.5 w-3.5 h-3.5 border-t-2 border-l-2 rounded-tl-md z-20 ${
+                        isLight ? "border-amber-700/45" : "border-[#F6DC93]/75"
+                      }`}
+                    />
+                    <span
+                      className={`pointer-events-none absolute top-2.5 right-2.5 w-3.5 h-3.5 border-t-2 border-r-2 rounded-tr-md z-20 ${
+                        isLight ? "border-amber-700/45" : "border-[#F6DC93]/75"
+                      }`}
+                    />
 
                     {/* Cover Thumbnail */}
-                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0E1324] flex items-center justify-center">
+                    <div
+                      className={`relative aspect-[16/9] w-full overflow-hidden flex items-center justify-center ${
+                        isLight ? "bg-[#EFEADF]" : "bg-[#0E1324]"
+                      }`}
+                    >
                       {prog.thumbnail ? (
                         <>
                           <img
                             src={prog.thumbnail}
                             alt=""
                             aria-hidden="true"
-                            className="absolute inset-0 w-full h-full object-cover blur-xl opacity-45 scale-110 pointer-events-none"
+                            className={`absolute inset-0 w-full h-full object-cover blur-xl scale-110 pointer-events-none ${
+                              isLight ? "opacity-25" : "opacity-45"
+                            }`}
                           />
                           <img
                             src={prog.thumbnail}
@@ -894,21 +1087,35 @@ export default function ProgramsManagement({
                           />
                         </>
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1C223B] via-[#131729] to-[#261A10]">
-                          <BookOpen className="w-12 h-12 text-[#ECC978]/65" />
+                        <div
+                          className={`w-full h-full flex items-center justify-center ${
+                            isLight
+                              ? "bg-gradient-to-br from-[#F3ECE0] via-[#EAE0CE] to-[#F7F3EB]"
+                              : "bg-gradient-to-br from-[#1C223B] via-[#131729] to-[#261A10]"
+                          }`}
+                        >
+                          <BookOpen className={`w-12 h-12 ${isLight ? "text-amber-800/50" : "text-[#ECC978]/65"}`} />
                         </div>
                       )}
 
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 z-[2] bg-gradient-to-t from-[#0B0F1A] to-transparent" />
-                      <div className="pointer-events-none absolute inset-0 z-[2] shadow-[inset_0_0_20px_rgba(11,15,26,0.35)]" />
+                      {!isLight && (
+                        <>
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 z-[2] bg-gradient-to-t from-[#0B0F1A] to-transparent" />
+                          <div className="pointer-events-none absolute inset-0 z-[2] shadow-[inset_0_0_20px_rgba(11,15,26,0.35)]" />
+                        </>
+                      )}
 
                       {/* Status Seal Badge */}
                       <div className="absolute top-4 left-4 z-10">
                         <span
-                          className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.14em] inline-flex items-center gap-1.5 shadow-lg ${
-                            isPublished
-                              ? "bg-[#124D3C]/95 text-[#A7F3D0] border border-[#34D399]/70"
-                              : "bg-[#4A2E11]/95 text-[#FDE68A] border border-[#F59E0B]/70"
+                          className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.14em] inline-flex items-center gap-1.5 shadow-sm border ${
+                            isLight
+                              ? isPublished
+                                ? "bg-emerald-50/95 text-emerald-900 border-emerald-300"
+                                : "bg-amber-50/95 text-amber-900 border-amber-300"
+                              : isPublished
+                              ? "bg-[#124D3C]/95 text-[#A7F3D0] border-[#34D399]/70 shadow-lg"
+                              : "bg-[#4A2E11]/95 text-[#FDE68A] border-[#F59E0B]/70 shadow-lg"
                           }`}
                         >
                           <span
@@ -931,13 +1138,23 @@ export default function ProgramsManagement({
                             setOpenMenuId(isMenuOpen ? null : prog.id)
                           }
                           aria-label="Program options"
-                          className="w-8 h-8 rounded-full bg-[#090C15]/88 hover:bg-[#192036] border border-[#F6DC93]/55 text-[#FFFDF8] flex items-center justify-center cursor-pointer transition"
+                          className={`w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition ${
+                            isLight
+                              ? "bg-white/95 hover:bg-[#FAF6EE] border-[#DED4BE] text-slate-800 shadow-xs"
+                              : "bg-[#090C15]/88 hover:bg-[#192036] border-[#F6DC93]/55 text-[#FFFDF8]"
+                          }`}
                         >
                           <MoreVertical className="w-4 h-4" />
                         </button>
 
                         {isMenuOpen && (
-                          <div className="absolute right-0 top-10 w-40 rounded-2xl bg-[#0B0F1C] border border-[#E2BA62]/65 shadow-[0_16px_40px_rgba(0,0,0,0.92)] p-1.5 space-y-1 z-30">
+                          <div
+                            className={`absolute right-0 top-10 w-40 rounded-2xl border p-1.5 space-y-1 z-30 ${
+                              isLight
+                                ? "bg-white border-[#DED4BE] shadow-[0_14px_34px_rgba(15,23,42,0.14)]"
+                                : "bg-[#0B0F1C] border-[#E2BA62]/65 shadow-[0_16px_40px_rgba(0,0,0,0.92)]"
+                            }`}
+                          >
                             <button
                               type="button"
                               onClick={() => {
@@ -947,9 +1164,11 @@ export default function ProgramsManagement({
                                   { state: { program: prog } }
                                 );
                               }}
-                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#FFFDF8] hover:bg-white/10 flex items-center gap-2 cursor-pointer"
+                              className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2 cursor-pointer ${
+                                isLight ? "text-slate-800 hover:bg-amber-50" : "text-[#FFFDF8] hover:bg-white/10"
+                              }`}
                             >
-                              <Eye className="w-3.5 h-3.5 text-[#F6DC93]" />
+                              <Eye className={`w-3.5 h-3.5 ${isLight ? "text-amber-700" : "text-[#F6DC93]"}`} />
                               <span>View Program</span>
                             </button>
                             {isAdmin && (
@@ -960,9 +1179,11 @@ export default function ProgramsManagement({
                                     setOpenMenuId(null);
                                     navigate(`/programs/${prog.id}/edit`);
                                   }}
-                                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#FFFDF8] hover:bg-white/10 flex items-center gap-2 cursor-pointer"
+                                  className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2 cursor-pointer ${
+                                    isLight ? "text-slate-800 hover:bg-emerald-50" : "text-[#FFFDF8] hover:bg-white/10"
+                                  }`}
                                 >
-                                  <Pencil className="w-3.5 h-3.5 text-[#86EFAC]" />
+                                  <Pencil className={`w-3.5 h-3.5 ${isLight ? "text-emerald-700" : "text-[#86EFAC]"}`} />
                                   <span>Edit Syllabus</span>
                                 </button>
                                 <button
@@ -971,7 +1192,9 @@ export default function ProgramsManagement({
                                     setOpenMenuId(null);
                                     setDeleteTarget(prog);
                                   }}
-                                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-rose-300 hover:bg-rose-500/15 flex items-center gap-2 cursor-pointer"
+                                  className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2 cursor-pointer ${
+                                    isLight ? "text-rose-700 hover:bg-rose-50" : "text-rose-300 hover:bg-rose-500/15"
+                                  }`}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                   <span>Delete</span>
@@ -987,17 +1210,23 @@ export default function ProgramsManagement({
                     <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                       <div className="space-y-3">
                         <div>
-                          <h2 className="font-classical text-[21px] font-bold text-[#FFFDF8] group-hover:text-[#F6DC93] transition tracking-tight">
+                          <h2
+                            className={`font-classical text-[21px] font-bold transition tracking-tight ${
+                              isLight
+                                ? "text-slate-900 group-hover:text-[#78350F]"
+                                : "text-[#FFFDF8] group-hover:text-[#F6DC93]"
+                            }`}
+                          >
                             {prog.title}
                           </h2>
-                          <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs font-medium text-[#CCC5B4]">
+                          <div className={`flex flex-wrap items-center gap-3 mt-1.5 text-xs font-medium ${isLight ? "text-slate-600" : "text-[#CCC5B4]"}`}>
                             <span className="inline-flex items-center gap-1.5">
-                              <BookOpen className="w-3.5 h-3.5 text-[#E2BA62]" />
+                              <BookOpen className={`w-3.5 h-3.5 ${isLight ? "text-amber-700" : "text-[#E2BA62]"}`} />
                               <span>{prog.type}</span>
                             </span>
-                            <span className="text-[#E2BA62]/60">•</span>
+                            <span className={isLight ? "text-amber-700/60" : "text-[#E2BA62]/60"}>•</span>
                             <span className="inline-flex items-center gap-1.5">
-                              <Clock className="w-3.5 h-3.5 text-[#E2BA62]" />
+                              <Clock className={`w-3.5 h-3.5 ${isLight ? "text-amber-700" : "text-[#E2BA62]"}`} />
                               <span>{prog.duration}</span>
                             </span>
                           </div>
@@ -1009,7 +1238,11 @@ export default function ProgramsManagement({
                             {prog.tags.slice(0, 4).map((t) => (
                               <span
                                 key={t}
-                                className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-[#181E34] text-[#EAE3D2] border border-[#E2BA62]/35"
+                                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold border ${
+                                  isLight
+                                    ? "bg-[#E9DBBF] text-[#3D2812] border-[#8B6D46]"
+                                    : "bg-[#181E34] text-[#EAE3D2] border-[#E2BA62]/35"
+                                }`}
                               >
                                 {t}
                               </span>
@@ -1018,17 +1251,23 @@ export default function ProgramsManagement({
                         )}
                       </div>
 
-                      {/* Footer Strip: Module Counter + Classical Brass Button */}
-                      <div className="pt-3.5 border-t border-[#E2BA62]/25 flex items-center justify-between gap-3">
+                      {/* Footer Strip */}
+                      <div className={`pt-3.5 border-t flex items-center justify-between gap-3 ${isLight ? "border-[#8B6D46]/50" : "border-[#E2BA62]/25"}`}>
                         <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 rounded-xl bg-[#141A2E] border border-[#E2BA62]/45 flex items-center justify-center">
-                            <Layers className="w-4 h-4 text-[#F6DC93]" />
+                          <div
+                            className={`w-9 h-9 rounded-xl border-2 flex items-center justify-center ${
+                              isLight
+                                ? "bg-[#E9DBBF] border-[#8B6D46] text-[#3D2812]"
+                                : "bg-[#141A2E] border-[#E2BA62]/45"
+                            }`}
+                          >
+                            <Layers className={`w-4 h-4 ${isLight ? "text-amber-800" : "text-[#F6DC93]"}`} />
                           </div>
                           <div>
-                            <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#A8A090] block leading-none">
+                            <span className={`text-[9.5px] font-bold uppercase tracking-[0.16em] block leading-none ${isLight ? "text-slate-500" : "text-[#A8A090]"}`}>
                               Modules
                             </span>
-                            <span className="text-sm font-extrabold text-[#FFFDF8] mt-0.5 block">
+                            <span className={`text-sm font-extrabold mt-0.5 block ${isLight ? "text-slate-900" : "text-[#FFFDF8]"}`}>
                               {prog.modules_count}
                             </span>
                           </div>
@@ -1040,7 +1279,11 @@ export default function ProgramsManagement({
                             e.stopPropagation();
                             navigate(`/programs/${prog.id}`, { state: { program: prog } });
                           }}
-                          className="btn-sanctuary-gold px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                          className={`px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                            isLight
+                              ? "bg-[#78350F] hover:bg-[#5E280A] text-amber-100"
+                              : "btn-sanctuary-gold"
+                          }`}
                         >
                           <span>View Program</span>
                           <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -1055,36 +1298,46 @@ export default function ProgramsManagement({
         </div>
 
         {/* ===================================================================
-            DELETE CONFIRMATION MODAL (DARK ACADEMIC SANCTUARY THEME)
+            DELETE CONFIRMATION MODAL
         =================================================================== */}
         {deleteTarget && (
           <div
             onClick={() => !deleting && setDeleteTarget(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+            className={`fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm p-4 ${
+              isLight ? "bg-slate-900/45" : "bg-black/80"
+            }`}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl p-6 bg-[#0C101E] border border-[#E2BA62]/65 shadow-[0_24px_65px_rgba(0,0,0,0.92)] space-y-5"
+              className={`w-full max-w-md rounded-3xl p-6 border space-y-5 ${
+                isLight
+                  ? "bg-white border-[#E3DAC6] shadow-2xl text-slate-900"
+                  : "bg-[#0C101E] border-[#E2BA62]/65 shadow-[0_24px_65px_rgba(0,0,0,0.92)] text-white"
+              }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-rose-300 block">
+                  <span className={`text-[10px] font-bold uppercase tracking-[0.22em] block ${isLight ? "text-rose-700" : "text-rose-300"}`}>
                     Confirm Removal
                   </span>
-                  <h3 className="font-classical text-xl font-bold text-white mt-0.5">
+                  <h3 className={`font-classical text-xl font-bold mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                     Delete &ldquo;{deleteTarget.title}&rdquo;?
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(null)}
-                  className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center cursor-pointer"
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer ${
+                    isLight
+                      ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                      : "bg-white/5 hover:bg-white/10 text-slate-300"
+                  }`}
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <p className="text-xs text-[#CCC5B4] leading-relaxed">
+              <p className={`text-xs leading-relaxed ${isLight ? "text-slate-600" : "text-[#CCC5B4]"}`}>
                 This removes the program syllabus and its{" "}
                 {deleteTarget.modules_count} module(s) from the active catalog.
                 This action cannot be undone.
@@ -1095,7 +1348,11 @@ export default function ProgramsManagement({
                   type="button"
                   disabled={deleting}
                   onClick={() => setDeleteTarget(null)}
-                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-xs font-bold text-[#FFFDF8] hover:bg-white/10 cursor-pointer"
+                  className={`px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                    isLight
+                      ? "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800"
+                      : "bg-white/5 border-white/15 text-[#FFFDF8] hover:bg-white/10"
+                  }`}
                 >
                   Cancel
                 </button>

@@ -21,7 +21,7 @@ const fmt = (hhmm) => {
   return `${hr}:${String(m).padStart(2, "0")} ${s}`;
 };
 
-export default function TodayMeetingsWidget({ adminId = 57 }) {
+export default function TodayMeetingsWidget({ adminId = 57, isLight = false }) {
   const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -86,25 +86,51 @@ export default function TodayMeetingsWidget({ adminId = 57 }) {
 
   return (
     <div
-      className="rounded-[22px] p-5 h-full admin-panel-border"
-      style={{
-        background: "rgba(15,15,24,0.78)",
-      }}
+      className={
+        isLight
+          ? "rounded-[22px] p-5 h-full bg-gradient-to-br from-[#E6F7FA] via-[#EFF9FB] to-[#DCF0F5] border-2 border-[#67E8F9] border-t-[4px] border-t-[#0891B2] shadow-[0_8px_24px_-12px_rgba(8,145,178,0.22)]"
+          : "rounded-[22px] p-5 h-full admin-panel-border"
+      }
+      style={
+        isLight
+          ? undefined
+          : {
+              background: "rgba(15,15,24,0.78)",
+            }
+      }
     >
       <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <div
-            style={{
-              width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center",
-              background: "linear-gradient(140deg, #3ea1e6, #1f6fa8)",
-              boxShadow: "0 0 18px rgba(62,161,230,0.45), inset 0 0 12px rgba(255,255,255,0.15)",
-            }}
+            style={
+              isLight
+                ? {
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    display: "grid",
+                    placeItems: "center",
+                    background: "#E0F2FE",
+                    border: "1px solid #BAE6FD",
+                  }
+                : {
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    display: "grid",
+                    placeItems: "center",
+                    background: "linear-gradient(140deg, #3ea1e6, #1f6fa8)",
+                    boxShadow: "0 0 18px rgba(62,161,230,0.45), inset 0 0 12px rgba(255,255,255,0.15)",
+                  }
+            }
           >
-            <Calendar size={16} color="#0a1420" />
+            <Calendar size={16} color={isLight ? "#0369A1" : "#0a1420"} />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">Today's Meetings</h3>
-            <p className="text-[10px] text-purple-200/60 mt-0.5">
+            <h3 className={`text-sm font-bold ${isLight ? "text-[#0F172A]" : "text-white"}`}>
+              Today's Meetings
+            </h3>
+            <p className={`text-[10px] mt-0.5 ${isLight ? "text-[#64748B]" : "text-purple-200/60"}`}>
               {loading ? "Loading…" : `${meetings.length} scheduled`}
             </p>
           </div>
@@ -112,7 +138,7 @@ export default function TodayMeetingsWidget({ adminId = 57 }) {
       </div>
 
       {!loading && meetings.length === 0 && (
-        <p className="text-xs text-purple-200/60 py-4 text-center">
+        <p className={`text-xs py-4 text-center ${isLight ? "text-[#64748B]" : "text-purple-200/60"}`}>
           No calls scheduled for today.
         </p>
       )}
@@ -121,28 +147,50 @@ export default function TodayMeetingsWidget({ adminId = 57 }) {
         {meetings.map((m) => (
           <div
             key={m.slotId}
-            className="flex items-center gap-3 p-2.5 rounded-xl"
-            style={{
-              background: "rgba(255,255,255,0.03)",
-              border: "1px solid rgba(255,255,255,0.06)",
-            }}
+            className={`flex items-center gap-3 p-2.5 rounded-xl ${
+              isLight ? "bg-white/90 border border-[#A5F3FC] shadow-2xs" : ""
+            }`}
+            style={
+              isLight
+                ? undefined
+                : {
+                    background: "rgba(255,255,255,0.03)",
+                    border: "1px solid rgba(255,255,255,0.06)",
+                  }
+            }
           >
             <div className="flex flex-col items-center" style={{ minWidth: 44 }}>
-              <span className="text-xs font-bold text-white">{fmt(m.start)}</span>
-              <span className="text-[9px] text-purple-200/50 mt-0.5">to {fmt(m.end)}</span>
+              <span className={`text-xs font-bold ${isLight ? "text-[#0F172A]" : "text-white"}`}>
+                {fmt(m.start)}
+              </span>
+              <span className={`text-[9px] mt-0.5 ${isLight ? "text-[#64748B]" : "text-purple-200/50"}`}>
+                to {fmt(m.end)}
+              </span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-white truncate">{m.userName}</p>
-              <p className="text-[10px] text-purple-200/60 truncate">{m.userEmail}</p>
+              <p className={`text-xs font-semibold truncate ${isLight ? "text-[#0F172A]" : "text-white"}`}>
+                {m.userName}
+              </p>
+              <p className={`text-[10px] truncate ${isLight ? "text-[#64748B]" : "text-purple-200/60"}`}>
+                {m.userEmail}
+              </p>
             </div>
             {m.status === "pending" && (
               <span
                 className="text-[10px] px-2 py-1 rounded-full font-semibold"
-                style={{
-                  background: "rgba(56,152,219,0.15)",
-                  color: "#9bd2f7",
-                  border: "1px solid rgba(56,152,219,0.4)",
-                }}
+                style={
+                  isLight
+                    ? {
+                        background: "#EFF6FF",
+                        color: "#1D4ED8",
+                        border: "1px solid #BFDBFE",
+                      }
+                    : {
+                        background: "rgba(56,152,219,0.15)",
+                        color: "#9bd2f7",
+                        border: "1px solid rgba(56,152,219,0.4)",
+                      }
+                }
               >
                 Pending
               </span>
@@ -152,12 +200,20 @@ export default function TodayMeetingsWidget({ adminId = 57 }) {
                 href={m.meetingLink}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg"
-                style={{
-                  background: "rgba(62,161,230,0.15)",
-                  color: "#cfe8fb",
-                  border: "1px solid rgba(62,161,230,0.4)",
-                }}
+                className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg font-semibold"
+                style={
+                  isLight
+                    ? {
+                        background: "#E0F2FE",
+                        color: "#0369A1",
+                        border: "1px solid #BAE6FD",
+                      }
+                    : {
+                        background: "rgba(62,161,230,0.15)",
+                        color: "#cfe8fb",
+                        border: "1px solid rgba(62,161,230,0.4)",
+                      }
+                }
               >
                 <Video size={11} /> Meet
               </a>

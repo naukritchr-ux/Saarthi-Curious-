@@ -11,6 +11,9 @@ import TodayMeetingsWidget from "../../components/admin/TodayMeetingsWidget";
 import { fetchAdminDashboard, DEFAULT_ADMIN_SNAPSHOT } from "../../services/dashboardService";
 import { leaderboardService } from "../../services/leaderboardService";
 import AuditLogsModal from "./auditLogsModal";
+import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
+import usePageTheme from "../../utils/usePageTheme";
+import MasterAdminDashboardLight from "./MasterAdminDashboardLight";
 import {
   UsersEmblem,
   LearnerEmblem,
@@ -524,7 +527,7 @@ export function PulseGauge({ data }) {
   );
 }
 
-const MasterAdminDashboard = () => {
+const MasterAdminDashboardDark = ({ isLight, onToggleTheme }) => {
   // Instant Cache Hydration: 0ms load with zero blocking spinner
   const [dashboardData, setDashboardData] = useState(() => {
     try {
@@ -850,51 +853,67 @@ const MasterAdminDashboard = () => {
               ADMIN
             </span>
 
-            {/* Date + time card */}
             <div
               style={{
-                background: "rgba(11,11,20,0.7)",
-                backdropFilter: "blur(12px)",
-                border: "1px solid rgba(139,92,246,0.28)",
-                borderRadius: 16,
-                padding: "14px 20px",
-                textAlign: "right",
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 12,
+                flexWrap: "wrap",
               }}
             >
-              <p
+              <ThemeToggleButton
+                isLight={isLight}
+                onToggle={onToggleTheme}
+                lightLabel="Light Theme"
+                darkLabel="Dark Neon"
+              />
+
+              {/* Date + time card */}
+              <div
                 style={{
-                  fontSize: 10,
-                  color: "rgba(200,200,230,0.7)",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  justifyContent: "flex-end",
+                  background: "rgba(11,11,20,0.7)",
+                  backdropFilter: "blur(12px)",
+                  border: "1px solid rgba(139,92,246,0.28)",
+                  borderRadius: 16,
+                  padding: "14px 20px",
+                  textAlign: "right",
                 }}
               >
-                📅 TODAY
-              </p>
-              <p style={{ fontSize: 16, fontWeight: 700, color: "#fff", marginTop: 4 }}>
-                {currentTime.toLocaleDateString("en-IN", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </p>
-              <p
-                style={{
-                  fontSize: 12,
-                  color: "rgba(34,211,238,0.85)",
-                  marginTop: 2,
-                  fontFamily: "ui-monospace, monospace",
-                }}
-              >
-                🕐 {currentTime.toLocaleTimeString("en-IN", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  second: "2-digit",
-                })}
-              </p>
+                <p
+                  style={{
+                    fontSize: 10,
+                    color: "rgba(200,200,230,0.7)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    justifyContent: "flex-end",
+                  }}
+                >
+                  📅 TODAY
+                </p>
+                <p style={{ fontSize: 16, fontWeight: 700, color: "#fff", marginTop: 4 }}>
+                  {currentTime.toLocaleDateString("en-IN", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </p>
+                <p
+                  style={{
+                    fontSize: 12,
+                    color: "rgba(34,211,238,0.85)",
+                    marginTop: 2,
+                    fontFamily: "ui-monospace, monospace",
+                  }}
+                >
+                  🕐 {currentTime.toLocaleTimeString("en-IN", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                  })}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -1200,6 +1219,29 @@ const MasterAdminDashboard = () => {
       {/* Bottom spacer */}
       <div className="mb-8" />
     </MainLayout>
+  );
+};
+
+const MasterAdminDashboard = () => {
+  const { isLight, toggleTheme } = usePageTheme(
+    "saarthi_admin_dash_theme_v1",
+    "dark"
+  );
+
+  if (isLight) {
+    return (
+      <MasterAdminDashboardLight
+        isLight={isLight}
+        onToggleTheme={toggleTheme}
+      />
+    );
+  }
+
+  return (
+    <MasterAdminDashboardDark
+      isLight={isLight}
+      onToggleTheme={toggleTheme}
+    />
   );
 };
 

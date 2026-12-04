@@ -413,15 +413,19 @@ def download_certificate_file(
 
     filename = f"certificate-{cert.certificate_number}.pdf"
 
-    # 1. Try local storage file
+    # 1. Try local storage file (ignore stale tiny fallback PDFs < 50 KB so official template regenerates)
     if cert.certificate_path:
         local_path = certificate_storage._get_local_path(cert.certificate_path)
-        if local_path and os.path.exists(local_path):
+        if local_path and os.path.exists(local_path) and os.path.getsize(local_path) >= 50000:
             return FileResponse(
                 local_path,
                 media_type="application/pdf",
                 filename=filename,
-                headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+                headers={
+                    "Content-Disposition": f'attachment; filename="{filename}"',
+                    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                    "Pragma": "no-cache",
+                }
             )
 
     # 2. Dynamic generation on the fly
@@ -437,7 +441,9 @@ def download_certificate_file(
             content=pdf_bytes,
             media_type="application/pdf",
             headers={
-                "Content-Disposition": f'attachment; filename="{filename}"'
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
             }
         )
     except Exception as e:

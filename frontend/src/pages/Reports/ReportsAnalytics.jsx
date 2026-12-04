@@ -15,6 +15,7 @@ import {
   PolarGrid,
   PolarAngleAxis,
   PolarRadiusAxis,
+  ReferenceLine,
   XAxis,
   YAxis,
   Tooltip,
@@ -49,13 +50,18 @@ import {
   FileSpreadsheet,
   TrendingUp,
   BarChart3,
+  Printer,
+  Moon,
 } from "lucide-react";
 import reportsHeroImg from "../../assets/reports-hero.png";
+import reportsHeroDeskImg from "../../assets/Analytics Desk Still Life with Gold Accents.png";
 import saarthiRobotImg from "../../assets/saarthi-robot.png";
 import MainLayout from "../../layout/mainLayout";
 import { useAgentTabSync } from "../../hooks/useAgentTabSync";
 import AgentSyncStrip from "../../components/AgentSyncStrip";
 import MeetingSchedulerModal from "../../components/MeetingSchedulerModal";
+import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
+import { usePageTheme } from "../../utils/usePageTheme";
 
 const API_BASE_URL =
   import.meta.env?.VITE_API_URL ||
@@ -550,8 +556,34 @@ const FALLBACK_USERS = [
 // ============================================================================
 // 2. CUSTOM RECHARTS CLEAN HIGH-CONTRAST TOOLTIP
 // ============================================================================
-function ObsidianTooltip({ active, payload, label, suffix = "" }) {
+function ObsidianTooltip({ active, payload, label, suffix = "", isLight = false }) {
   if (!active || !payload || !payload.length) return null;
+  if (isLight) {
+    return (
+      <div className="bg-white/98 backdrop-blur-md border border-slate-200 px-3.5 py-2.5 rounded-xl shadow-[0_8px_24px_rgba(15,23,42,0.1)] text-xs z-50">
+        {label && (
+          <p className="font-black text-indigo-700 mb-1 border-b border-slate-100 pb-1">
+            {label}
+          </p>
+        )}
+        {payload.map((entry, idx) => (
+          <div key={idx} className="flex items-center justify-between gap-4 py-0.5">
+            <span className="flex items-center gap-1.5 text-slate-600 font-semibold">
+              <span
+                className="w-2.5 h-2.5 rounded-full"
+                style={{ backgroundColor: entry.color || entry.stroke || "#4F46E5" }}
+              />
+              {entry.name}:
+            </span>
+            <span className="font-black text-slate-900 font-mono">
+              {entry.value}
+              {suffix}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="bg-[#080915]/96 backdrop-blur-xl border-2 border-amber-400/75 px-3.5 py-2.5 rounded-xl shadow-[0_10px_28px_rgba(0,0,0,0.85),0_0_20px_rgba(245,158,11,0.28)] text-xs z-50">
       {label && (
@@ -584,7 +616,7 @@ function ObsidianTooltip({ active, payload, label, suffix = "" }) {
 // ============================================================================
 // 3. 3D SCROLL-ANIMATED CIRCULAR COMPLETION GAUGE (GRAPH 1)
 // ============================================================================
-function ScrollAnimated3DCompletionRing({ donut, onInspect }) {
+function ScrollAnimated3DCompletionRing({ donut, isLight = false, onInspect }) {
   const containerRef = useRef(null);
   const [inView, setInView] = useState(false);
 
@@ -604,6 +636,10 @@ function ScrollAnimated3DCompletionRing({ donut, onInspect }) {
   const completedPct = Number(donut?.percentages?.completed ?? 0);
   const inProgressPct = Number(donut?.percentages?.in_progress ?? 0);
   const notStartedPct = Number(donut?.percentages?.not_started ?? 0);
+  const completedCount = Number(donut?.counts?.completed ?? 0);
+  const inProgressCount = Number(donut?.counts?.in_progress ?? 0);
+  const notStartedCount = Number(donut?.counts?.not_started ?? 0);
+  const totalLearners = Number(donut?.counts?.total ?? 0);
 
   // Denser proportions: tighter radius + thicker 25px sculpted 3D ring
   const R = 52;
@@ -617,220 +653,260 @@ function ScrollAnimated3DCompletionRing({ donut, onInspect }) {
     <div
       ref={containerRef}
       onClick={onInspect}
-      className="cursor-pointer group reports-panel reports-border-purple p-6 flex flex-col justify-between space-y-5 h-full"
+      className={`cursor-pointer group p-6 flex flex-col justify-between space-y-5 h-full transition ${
+        isLight
+          ? "rounded-3xl bg-white border border-slate-200/90 hover:border-indigo-400 shadow-[0_6px_22px_rgba(15,23,42,0.05)]"
+          : "reports-panel !bg-gradient-to-br !from-[#120F24] !via-[#080712] !to-[#040409] border-2 border-purple-400/60 hover:border-purple-300 shadow-[0_18px_46px_rgba(0,0,0,0.86)]"
+      }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <span className="px-2.5 py-1 rounded-lg bg-purple-500/20 border border-purple-300/60 text-[10px] font-black uppercase tracking-[0.2em] text-purple-100 inline-block">
-            GRAPH 01 • 3D COMPLETION RING
+          <span
+            className={`px-2.5 py-1 rounded-lg border text-[10px] font-black uppercase tracking-[0.2em] inline-block ${
+              isLight
+                ? "bg-indigo-50 border-indigo-200 text-indigo-800"
+                : "bg-purple-500/20 border-purple-300/60 text-purple-100"
+            }`}
+          >
+            GRAPH 01 • COMPLETION RING
           </span>
-          <h2 className="text-lg font-black text-white mt-2 group-hover:text-amber-200 transition">
+          <h2
+            className={`text-lg font-black mt-2 transition ${
+              isLight
+                ? "text-slate-900 group-hover:text-indigo-800"
+                : "text-white group-hover:text-amber-200"
+            }`}
+          >
             Overall Cohort Completion
           </h2>
-          <p className="text-xs text-slate-200 font-medium">
+          <p className={`text-xs font-medium ${isLight ? "text-slate-600" : "text-slate-200"}`}>
             Dense 3D sculpted ring • Click for stage bar breakdown
           </p>
         </div>
 
-        <span className="px-3 py-1 rounded-xl bg-[#070812] border border-cyan-300/60 text-xs font-black font-mono text-cyan-200 shrink-0">
-          {donut?.counts?.total ?? 0} Total
+        <span
+          className={`px-3 py-1 rounded-xl border text-xs font-black font-mono shrink-0 ${
+            isLight
+              ? "bg-sky-50 border-sky-200 text-sky-900"
+              : "bg-[#070812] border-cyan-300/60 text-cyan-200"
+          }`}
+        >
+          {totalLearners} Total
         </span>
       </div>
 
       <div className="flex flex-col sm:flex-row items-center gap-6 my-auto py-1">
-        <div className="relative w-48 h-48 flex items-center justify-center shrink-0">
-          {/* Realistic Ambient Floor Reflection */}
-          <div className="pointer-events-none absolute -bottom-2 w-36 h-8 rounded-full bg-purple-600/35 blur-xl" />
-          <div className="pointer-events-none absolute inset-2 rounded-full bg-gradient-to-tr from-emerald-500/20 via-purple-500/25 to-amber-400/20 blur-xl" />
+        <div className="flex flex-col items-center shrink-0">
+          <div className="relative w-44 h-44 flex items-center justify-center">
+            {!isLight && (
+              <div className="pointer-events-none absolute -bottom-2 w-32 h-7 rounded-full blur-xl bg-purple-600/35" />
+            )}
 
-          <svg
-            viewBox="0 0 168 168"
-            className="w-48 h-48 overflow-visible transition-transform duration-1000 ease-out"
-            style={{
-              transform: inView ? "rotate(-90deg)" : "rotate(-145deg)",
-            }}
-          >
-            <defs>
-              {/* Glossy 3D Torus Gradients */}
-              <linearGradient id="dense3DComp" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#A7F3D0" />
-                <stop offset="35%" stopColor="#10B981" />
-                <stop offset="100%" stopColor="#0284C7" />
-              </linearGradient>
-              <linearGradient id="dense3DProg" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#F3E8FF" />
-                <stop offset="40%" stopColor="#9333EA" />
-                <stop offset="100%" stopColor="#D97706" />
-              </linearGradient>
-              <linearGradient id="dense3DIdle" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#FECDD3" />
-                <stop offset="45%" stopColor="#F43F5E" />
-                <stop offset="100%" stopColor="#881337" />
-              </linearGradient>
-              <radialGradient id="dense3DCenterWell" cx="34%" cy="28%" r="74%">
-                <stop offset="0%" stopColor="#262148" />
-                <stop offset="55%" stopColor="#100D22" />
-                <stop offset="100%" stopColor="#05040B" />
-              </radialGradient>
-              <filter id="dense3DDepth" x="-25%" y="-25%" width="150%" height="150%">
-                <feDropShadow dx="3" dy="6" stdDeviation="4.5" floodColor="#000000" floodOpacity="0.92" />
-              </filter>
-            </defs>
+            <svg
+              viewBox="0 0 168 168"
+              className="w-44 h-44 overflow-visible transition-transform duration-1000 ease-out"
+              style={{
+                transform: inView ? "rotate(-90deg)" : "rotate(-145deg)",
+              }}
+            >
+              <defs>
+                <filter id="dense3DDepth" x="-25%" y="-25%" width="150%" height="150%">
+                  <feDropShadow
+                    dx="2"
+                    dy="4"
+                    stdDeviation={isLight ? "2.5" : "4.5"}
+                    floodColor={isLight ? "#0F172A" : "#000000"}
+                    floodOpacity={isLight ? "0.18" : "0.92"}
+                  />
+                </filter>
+              </defs>
 
-            {/* 3D Extruded Cylinder Side Wall (Thickness Below Ring) */}
-            <circle
-              cx="89"
-              cy="84"
-              r={R}
-              fill="none"
-              stroke="#05040C"
-              strokeWidth="29"
-              opacity="0.95"
-            />
-            <circle
-              cx="86.5"
-              cy="84"
-              r={R}
-              fill="none"
-              stroke="#1C1636"
-              strokeWidth="27"
-            />
+              <circle
+                cx="89"
+                cy="84"
+                r={R}
+                fill="none"
+                stroke={isLight ? "#CBD5E1" : "#05040C"}
+                strokeWidth="29"
+                opacity={isLight ? "0.35" : "0.95"}
+              />
+              <circle
+                cx="86.5"
+                cy="84"
+                r={R}
+                fill="none"
+                stroke={isLight ? "#E2E8F0" : "#1C1636"}
+                strokeWidth="27"
+              />
+              <circle
+                cx="84"
+                cy="84"
+                r={R}
+                fill="none"
+                stroke={isLight ? "#F1F5F9" : "#120F24"}
+                strokeWidth="26"
+              />
 
-            {/* Main Dense Base Channel */}
-            <circle
-              cx="84"
-              cy="84"
-              r={R}
-              fill="none"
-              stroke="#120F24"
-              strokeWidth="26"
-            />
+              {/* Single Pure Solid Colour per Segment (No Mixed Gradients) */}
+              <circle
+                cx="84"
+                cy="84"
+                r={R}
+                fill="none"
+                stroke={isLight ? "#E11D48" : "#F43F5E"}
+                strokeWidth="25"
+                strokeDasharray={`${idleArc} ${C}`}
+                strokeDashoffset={-((completedPct + inProgressPct) / 100) * C}
+                filter="url(#dense3DDepth)"
+                style={{ transition: "stroke-dasharray 1.1s ease, stroke-dashoffset 1.1s ease" }}
+              />
 
-            {/* Segment 3: Not Started (Dense Rose) */}
-            <circle
-              cx="84"
-              cy="84"
-              r={R}
-              fill="none"
-              stroke="url(#dense3DIdle)"
-              strokeWidth="25"
-              strokeDasharray={`${idleArc} ${C}`}
-              strokeDashoffset={-((completedPct + inProgressPct) / 100) * C}
-              filter="url(#dense3DDepth)"
-              style={{ transition: "stroke-dasharray 1.1s ease, stroke-dashoffset 1.1s ease" }}
-            />
+              <circle
+                cx="84"
+                cy="84"
+                r={R}
+                fill="none"
+                stroke={isLight ? "#4F46E5" : "#9333EA"}
+                strokeWidth="25"
+                strokeDasharray={`${progArc} ${C}`}
+                strokeDashoffset={-(completedPct / 100) * C}
+                filter="url(#dense3DDepth)"
+                style={{ transition: "stroke-dasharray 1s ease, stroke-dashoffset 1s ease" }}
+              />
 
-            {/* Segment 2: In Progress (Dense Violet -> Amber) */}
-            <circle
-              cx="84"
-              cy="84"
-              r={R}
-              fill="none"
-              stroke="url(#dense3DProg)"
-              strokeWidth="25"
-              strokeDasharray={`${progArc} ${C}`}
-              strokeDashoffset={-(completedPct / 100) * C}
-              filter="url(#dense3DDepth)"
-              style={{ transition: "stroke-dasharray 1s ease, stroke-dashoffset 1s ease" }}
-            />
+              <circle
+                cx="84"
+                cy="84"
+                r={R}
+                fill="none"
+                stroke={isLight ? "#059669" : "#10B981"}
+                strokeWidth="26"
+                strokeDasharray={`${compArc} ${C}`}
+                filter="url(#dense3DDepth)"
+                style={{ transition: "stroke-dasharray 0.9s ease" }}
+              />
 
-            {/* Segment 1: Completed (Dense Emerald -> Cyan) */}
-            <circle
-              cx="84"
-              cy="84"
-              r={R}
-              fill="none"
-              stroke="url(#dense3DComp)"
-              strokeWidth="26"
-              strokeDasharray={`${compArc} ${C}`}
-              filter="url(#dense3DDepth)"
-              style={{ transition: "stroke-dasharray 0.9s ease" }}
-            />
+              <circle
+                cx="84"
+                cy="84"
+                r={R + 9.5}
+                fill="none"
+                stroke={isLight ? "rgba(255, 255, 255, 0.85)" : "rgba(255, 255, 255, 0.36)"}
+                strokeWidth="2"
+              />
+              <circle
+                cx="84"
+                cy="84"
+                r={R - 11}
+                fill="none"
+                stroke={isLight ? "rgba(15, 23, 42, 0.12)" : "rgba(0, 0, 0, 0.72)"}
+                strokeWidth="3.5"
+              />
 
-            {/* Realistic Specular Gloss Rim Highlight Along Top Outer Edge */}
-            <circle
-              cx="84"
-              cy="84"
-              r={R + 9.5}
-              fill="none"
-              stroke="rgba(255, 255, 255, 0.36)"
-              strokeWidth="2"
-            />
-            {/* Inner Shadow Bevel Separating Ring from Hub */}
-            <circle
-              cx="84"
-              cy="84"
-              r={R - 11}
-              fill="none"
-              stroke="rgba(0, 0, 0, 0.72)"
-              strokeWidth="3.5"
-            />
-
-            {/* Sculpted Dark Inner Core Disc */}
-            <circle
-              cx="84"
-              cy="84"
-              r="37"
-              fill="url(#dense3DCenterWell)"
-              stroke="rgba(254, 240, 138, 0.4)"
-              strokeWidth="1.4"
-            />
-          </svg>
-
-          <div className="absolute text-center flex flex-col items-center justify-center pointer-events-none select-none">
-            <svg className="w-5 h-5 text-amber-300 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)] mb-0.5" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="3" y="13" width="4" height="8" rx="1.5" />
-              <rect x="10" y="8" width="4" height="13" rx="1.5" />
-              <rect x="17" y="3" width="4" height="18" rx="1.5" />
+              <circle
+                cx="84"
+                cy="84"
+                r="37"
+                fill={isLight ? "#FFFFFF" : "#0B0818"}
+                stroke={isLight ? "#E2E8F0" : "rgba(254, 240, 138, 0.45)"}
+                strokeWidth="1.5"
+              />
             </svg>
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-300">
-              Total
-            </span>
-            <span className="text-xl sm:text-2xl font-black font-mono text-white tracking-tight leading-none mt-0.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
-              {(donut?.counts?.total ?? 23).toLocaleString()}
-            </span>
-            <span className="text-[9.5px] font-black uppercase tracking-wider text-emerald-400 mt-1">
-              {completedPct}% Done
-            </span>
+          </div>
+
+          <div
+            className={`mt-3 px-4 py-2 rounded-2xl border flex items-center gap-3 select-none ${
+              isLight
+                ? "bg-[#F8FAFC] border-slate-200 text-slate-900 shadow-2xs"
+                : "bg-[#0A0A14] border-white/15 text-white"
+            }`}
+          >
+            <div className="flex flex-col">
+              <span className={`text-[9.5px] font-black uppercase tracking-[0.18em] ${isLight ? "text-slate-500" : "text-slate-300"}`}>
+                Total Cohort
+              </span>
+              <span className="text-lg font-black font-mono leading-tight">
+                {totalLearners.toLocaleString()}
+              </span>
+            </div>
+            <span className={`h-6 w-px ${isLight ? "bg-slate-200" : "bg-white/15"}`} />
+            <div className="flex flex-col text-right">
+              <span className={`text-[9.5px] font-black uppercase tracking-[0.16em] ${isLight ? "text-slate-500" : "text-slate-300"}`}>
+                Completion
+              </span>
+              <span className={`text-sm font-black font-mono leading-tight ${isLight ? "text-emerald-700" : "text-emerald-400"}`}>
+                {completedPct}% Done
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="flex-1 w-full bg-[#0C0B18]/70 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-[0_12px_32px_rgba(0,0,0,0.6)] space-y-3 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-2.5 font-bold text-white">
-              <span className="w-3.5 h-3.5 rounded-md bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)] shrink-0" />
-              <span>Completed</span>
-            </span>
-            <span className="font-black font-mono text-emerald-300 text-[13px]">
-              {completedPct}%
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-2.5 font-bold text-white">
-              <span className="w-3.5 h-3.5 rounded-md bg-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.7)] shrink-0" />
-              <span>In Progress</span>
-            </span>
-            <span className="font-black font-mono text-purple-300 text-[13px]">
-              {inProgressPct}%
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-2.5 font-bold text-white">
-              <span className="w-3.5 h-3.5 rounded-md bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.7)] shrink-0" />
-              <span>Not Started</span>
-            </span>
-            <span className="font-black font-mono text-rose-300 text-[13px]">
-              {notStartedPct}%
-            </span>
-          </div>
+        <div
+          className={`flex-1 w-full rounded-2xl p-4 space-y-3 text-xs border ${
+            isLight
+              ? "bg-[#F8FAFC] border-slate-200/90 shadow-2xs"
+              : "bg-[#0A0A14]/90 backdrop-blur-xl border-white/15 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+          }`}
+        >
+          {[
+            {
+              label: "Completed",
+              count: completedCount,
+              pct: completedPct,
+              dot: isLight
+                ? "bg-emerald-600"
+                : "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]",
+              bar: isLight ? "bg-emerald-600" : "bg-emerald-400",
+              text: isLight ? "text-emerald-700" : "text-emerald-300",
+            },
+            {
+              label: "In Progress",
+              count: inProgressCount,
+              pct: inProgressPct,
+              dot: isLight
+                ? "bg-indigo-600"
+                : "bg-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.7)]",
+              bar: isLight ? "bg-indigo-600" : "bg-purple-400",
+              text: isLight ? "text-indigo-700" : "text-purple-300",
+            },
+            {
+              label: "Not Started",
+              count: notStartedCount,
+              pct: notStartedPct,
+              dot: isLight
+                ? "bg-rose-600"
+                : "bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.7)]",
+              bar: isLight ? "bg-rose-600" : "bg-rose-400",
+              text: isLight ? "text-rose-700" : "text-rose-300",
+            },
+          ].map((seg) => (
+            <div key={seg.label} className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`flex items-center gap-2 font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                  <span className={`w-3 h-3 rounded-md shrink-0 ${seg.dot}`} />
+                  <span>{seg.label}</span>
+                  <span className={`text-[10.5px] font-mono ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    ({seg.count})
+                  </span>
+                </span>
+                <span className={`font-black font-mono text-[13px] ${seg.text}`}>
+                  {seg.pct}%
+                </span>
+              </div>
+              <div className={`w-full h-1.5 rounded-full overflow-hidden ${isLight ? "bg-slate-200/80" : "bg-white/10"}`}>
+                <div
+                  className={`h-full rounded-full transition-all duration-700 ${seg.bar}`}
+                  style={{ width: `${Math.max(seg.pct > 0 ? 4 : 0, Math.min(100, seg.pct))}%` }}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="pt-3 border-t border-white/15 flex items-center justify-between text-xs font-bold">
-        <span className="text-slate-200">Live Cohort Funnel</span>
-        <span className="text-amber-200 inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+      <div className={`pt-3 border-t flex items-center justify-between text-xs font-bold ${isLight ? "border-slate-200" : "border-white/15"}`}>
+        <span className={isLight ? "text-slate-600" : "text-slate-200"}>Live Cohort Funnel</span>
+        <span className={`inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform ${isLight ? "text-indigo-700" : "text-amber-200"}`}>
           <span>Open Bar Breakdown</span>
           <ChevronRight className="w-4 h-4" />
         </span>
@@ -848,6 +924,7 @@ function NeuralTargetMesh({
   activeDeptId,
   onSelectDept,
   onEditTargets,
+  onInspect,
 }) {
   const canvasRef = useRef(null);
 
@@ -1058,20 +1135,26 @@ function NeuralTargetMesh({
   }, [peakNodes, activeDeptId]);
 
   return (
-    <div className="reports-panel reports-border-amber p-5 flex flex-col justify-between space-y-4 h-full">
+    <div
+      onClick={onInspect}
+      className="cursor-pointer group rounded-3xl bg-gradient-to-br from-[#131125] via-[#0C0B18] to-[#080712] border-2 border-amber-400/75 hover:border-amber-300 shadow-none p-5 flex flex-col justify-between space-y-4 h-full transition"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-300/60 text-[10px] font-black uppercase tracking-[0.2em] text-amber-200 inline-block">
             LIVE NEURAL MESH TELEMETRY • TARGET ATTAINMENT
           </span>
-          <h2 className="text-lg font-black text-white mt-1.5">
+          <h2 className="text-lg font-black text-white mt-1.5 group-hover:text-amber-200 transition">
             Departmental Target Trajectory (AI &amp; Admin Goals)
           </h2>
         </div>
 
         <button
           type="button"
-          onClick={onEditTargets}
+          onClick={(e) => {
+            e.stopPropagation();
+            onEditTargets();
+          }}
           className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/65 text-xs font-extrabold text-amber-100 inline-flex items-center gap-1.5 cursor-pointer transition"
         >
           <Sliders className="w-3.5 h-3.5" />
@@ -1085,7 +1168,7 @@ function NeuralTargetMesh({
         <div className="absolute top-3 left-3.5 flex items-center gap-2 bg-[#090814]/88 backdrop-blur-md px-3 py-1 rounded-full border border-amber-400/45">
           <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
           <span className="text-[10.5px] font-extrabold text-amber-100 tracking-wide">
-            CLICK ANY DEPARTMENT BELOW TO JUMP TO ITS REPORT
+            CLICK GRAPH FOR POINTWISE INSIGHTS • JUMP TO DEPT BELOW
           </span>
         </div>
 
@@ -1097,7 +1180,10 @@ function NeuralTargetMesh({
               <button
                 key={pk.dept.id}
                 type="button"
-                onClick={() => onSelectDept(pk.dept.id)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectDept(pk.dept.id);
+                }}
                 className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg font-bold transition cursor-pointer ${
                   isSel
                     ? "bg-amber-500/25 text-white border border-amber-300/70"
@@ -1136,6 +1222,7 @@ export default function ReportsAnalytics({
   backendData = null,
   heroImageSrc = DEFAULT_HERO_PNG,
 }) {
+  const { isLight, toggleTheme } = usePageTheme();
   const [dashboard, setDashboard] = useState(backendData || FALLBACK_DASHBOARD);
   const [programs, setPrograms] = useState(FALLBACK_PROGRAMS);
   const [users, setUsers] = useState(FALLBACK_USERS);
@@ -1459,11 +1546,13 @@ export default function ReportsAnalytics({
       {
         tag: "DEAD USERS ALERT",
         color: "text-rose-200 border-rose-400/50 bg-rose-500/12",
+        lightColor: "text-rose-900 border-rose-200 bg-rose-50",
         text: `${healthStats.deadCount} dormant accounts logged 0 starts. Dispatching micro-nudges lifts vitality +16%.`,
       },
       {
         tag: "TARGET GAP DETECTED",
         color: "text-amber-200 border-amber-400/50 bg-amber-500/12",
+        lightColor: "text-amber-900 border-amber-200 bg-amber-50",
         text: `${lowest?.badge || "Department"} sits at ${
           lowest?.aiDeepDive?.healthScore ?? 0
         }% vs ${deptTargets[lowest?.id] ?? lowest?.target ?? 75}% target.`,
@@ -1471,6 +1560,7 @@ export default function ReportsAnalytics({
       {
         tag: "TOP PERFORMING UNIT",
         color: "text-emerald-200 border-emerald-400/50 bg-emerald-500/12",
+        lightColor: "text-emerald-900 border-emerald-200 bg-emerald-50",
         text: `${highest?.badge || "Cohort"} leads platform velocity at ${
           highest?.aiDeepDive?.healthScore ?? 0
         }% attainment.`,
@@ -1983,6 +2073,37 @@ export default function ReportsAnalytics({
     ];
   }, [selectedUser]);
 
+  const modalBackdropCls = isLight
+    ? "fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4 overflow-y-auto"
+    : "fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4 overflow-y-auto";
+
+  const modalShell = (accent) => {
+    if (!isLight) return `bg-[#0B1020] modal-tab-border-${accent} text-white`;
+    const ringMap = {
+      amber: "border-[#E9C97B]",
+      purple: "border-[#D6D3FB]",
+      cyan: "border-[#BDE1F8]",
+      rose: "border-[#F7CCD4]",
+    };
+    return `bg-white border ${ringMap[accent] || "border-slate-200"} text-slate-900`;
+  };
+
+  const modalSubCard = (accent) => {
+    if (!isLight) return `modal-tab-border-${accent}`;
+    const toneMap = {
+      cyan: "bg-[#EFF8FF] border border-[#CBE4FC] text-slate-900",
+      purple: "bg-[#F4F5FF] border border-[#D8DEFB] text-slate-900",
+      amber: "bg-[#FEF9EC] border border-[#F5E0A8] text-slate-900",
+      emerald: "bg-[#EFFBF5] border border-[#A7F3D0] text-slate-900",
+      rose: "bg-[#FFF3F4] border border-[#F8D0D8] text-slate-900",
+    };
+    return toneMap[accent] || "bg-slate-50 border border-slate-200 text-slate-900";
+  };
+
+  const modalCloseBtnCls = isLight
+    ? "w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition"
+    : "w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center cursor-pointer";
+
   const userTabVariants = [
     "perm-user-tab-cyan",
     "perm-user-tab-amber",
@@ -2001,8 +2122,13 @@ export default function ReportsAnalytics({
 
   if (loading) {
     return (
-      <MainLayout dark={true}>
-        <div className="-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen font-sans flex flex-col items-center justify-center bg-[#07060F] text-slate-100 relative overflow-hidden select-none">
+      <MainLayout dark={!isLight} mainClassName={isLight ? "!bg-[#F7EFE0]" : ""}>
+        <div
+          style={{ colorScheme: isLight ? "light" : "dark" }}
+          className={`-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen font-sans flex flex-col items-center justify-center relative overflow-hidden select-none ${
+            isLight ? "bg-[#F7EFE0] text-slate-900" : "bg-[#07060F] text-slate-100"
+          }`}
+        >
           <style>{`
             @keyframes indeterminateSlide {
               0% { transform: translateX(-100%); }
@@ -2019,19 +2145,34 @@ export default function ReportsAnalytics({
             .animate-ai-float { animation: aiRobotFloat 3.6s ease-in-out infinite; }
           `}</style>
 
-          {/* Ambient Glowing Orbs */}
-          <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-amber-500/15 rounded-full blur-[140px]" />
-          <div className="pointer-events-none absolute bottom-12 right-1/4 w-[460px] h-[460px] bg-purple-700/18 rounded-full blur-[140px]" />
+          {/* Ambient Glowing Orb (dark mode only) */}
+          {!isLight && (
+            <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-amber-500/12 rounded-full blur-[140px]" />
+          )}
 
-          {/* Central Holographic Loading Card */}
-          <div className="relative z-10 max-w-lg w-full p-8 sm:p-10 rounded-3xl bg-[#0D0A1C]/92 border border-amber-400/50 shadow-[0_24px_70px_rgba(0,0,0,0.9),0_0_40px_rgba(245,158,11,0.25)] flex flex-col items-center text-center space-y-6 backdrop-blur-2xl">
-            {/* Pulsing Avatar with Gold Aura */}
+          {/* Central Loading Card */}
+          <div
+            className={`relative z-10 max-w-lg w-full p-8 sm:p-10 rounded-3xl flex flex-col items-center text-center space-y-6 ${
+              isLight
+                ? "bg-white border border-slate-200 shadow-[0_14px_40px_rgba(15,23,42,0.08)]"
+                : "bg-[#0D0A1C]/92 border border-amber-400/50 shadow-[0_24px_70px_rgba(0,0,0,0.9),0_0_40px_rgba(245,158,11,0.25)] backdrop-blur-2xl"
+            }`}
+          >
+            {/* Pulsing Avatar */}
             <div className="relative">
-              <div className="absolute -inset-4 rounded-full bg-gradient-to-tr from-amber-400/35 via-purple-600/30 to-amber-300/20 blur-2xl animate-pulse" />
+              <div
+                className={`absolute -inset-4 rounded-full blur-2xl ${
+                  isLight
+                    ? "bg-gradient-to-tr from-indigo-200/60 via-amber-100/50 to-sky-200/50"
+                    : "bg-gradient-to-tr from-amber-400/35 via-purple-600/30 to-amber-300/20 animate-pulse"
+                }`}
+              />
               <img
                 src={aiAvatarUrl}
                 alt="Saarthi AI Telemetry"
-                className="w-32 h-32 object-contain animate-ai-float drop-shadow-[0_0_26px_rgba(251,191,36,0.65)] relative z-10"
+                className={`w-32 h-32 object-contain animate-ai-float relative z-10 ${
+                  isLight ? "drop-shadow-[0_10px_18px_rgba(49,46,129,0.2)]" : "drop-shadow-[0_0_26px_rgba(251,191,36,0.65)]"
+                }`}
                 onError={(e) => {
                   e.currentTarget.src = "/saarthi-robot.png";
                 }}
@@ -2040,26 +2181,42 @@ export default function ReportsAnalytics({
 
             {/* Title & Status */}
             <div className="space-y-2.5">
-              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.25em] bg-amber-500/20 text-amber-200 border border-amber-300/60 inline-flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+              <span
+                className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.25em] inline-flex items-center gap-2 border ${
+                  isLight
+                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                    : "bg-amber-500/20 text-amber-200 border-amber-300/60"
+                }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${isLight ? "bg-amber-600" : "bg-amber-400 animate-ping"}`} />
                 <span>Connecting to Live Database</span>
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+              <h2 className={`text-xl sm:text-2xl font-black tracking-tight ${isLight ? "text-slate-900" : "text-white"}`}>
                 Synthesizing Reports &amp; Analytics
               </h2>
-              <p className="text-xs text-slate-300 max-w-sm leading-relaxed">
+              <p className={`text-xs max-w-sm leading-relaxed ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                 Compiling live learner cohort telemetry, department velocity, and AI prescriptions from the database. It can take a few moments to compute...
               </p>
             </div>
 
-            {/* Glowing Indeterminate Progress Bar */}
+            {/* Indeterminate Progress Bar */}
             <div className="w-full space-y-2.5">
-              <div className="w-full h-2.5 rounded-full bg-white/10 overflow-hidden relative border border-amber-400/35">
-                <div className="h-full bg-gradient-to-r from-amber-400 via-purple-500 to-cyan-400 rounded-full animate-indeterminate-slide w-3/5" />
+              <div
+                className={`w-full h-2.5 rounded-full overflow-hidden relative border ${
+                  isLight ? "bg-slate-100 border-slate-200" : "bg-white/10 border-amber-400/35"
+                }`}
+              >
+                <div
+                  className={`h-full rounded-full animate-indeterminate-slide w-3/5 ${
+                    isLight
+                      ? "bg-gradient-to-r from-indigo-600 via-sky-500 to-amber-500"
+                      : "bg-gradient-to-r from-amber-400 via-purple-500 to-cyan-400"
+                  }`}
+                />
               </div>
-              <div className="flex justify-between items-center text-[10.5px] text-amber-200/80 font-mono">
+              <div className={`flex justify-between items-center text-[10.5px] font-mono ${isLight ? "text-slate-500" : "text-amber-200/80"}`}>
                 <span>FastAPI Telemetry Engine</span>
-                <span className="animate-pulse">Live Querying...</span>
+                <span className={isLight ? "" : "animate-pulse"}>Live Querying...</span>
               </div>
             </div>
           </div>
@@ -2069,8 +2226,15 @@ export default function ReportsAnalytics({
   }
 
   return (
-    <MainLayout dark={true}>
-      <div className="-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen font-sans space-y-7 overflow-x-hidden overflow-y-auto scroll-smooth reports-scroll-container bg-[#07060F] text-slate-100 selection:bg-amber-400 selection:text-slate-950 relative">
+    <MainLayout dark={!isLight} mainClassName={isLight ? "!bg-[#F7EFE0]" : ""}>
+      <div
+        style={{ colorScheme: isLight ? "light" : "dark" }}
+        className={`-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen font-sans space-y-7 overflow-x-hidden overflow-y-auto scroll-smooth relative ${
+          isLight
+            ? "bg-[#F7EFE0] text-slate-900 selection:bg-indigo-200 selection:text-slate-950"
+            : "reports-scroll-container bg-[#07060F] text-slate-100 selection:bg-amber-400 selection:text-slate-950"
+        }`}
+      >
       {/* =====================================================================
           PREMIUM + DIGITAL REPORTS CSS ARCHITECTURE
           1. Hero Banner: Live Random Golden Shining Border MASKED OUT on the
@@ -2081,6 +2245,104 @@ export default function ReportsAnalytics({
              20s Long-Stay Smooth Colour Drift)
       ===================================================================== */}
       <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&display=swap');
+
+        .font-reports-serif {
+          font-family: "Playfair Display", Georgia, Cambria, "Times New Roman", serif;
+        }
+
+        /* ============================================================================
+           CALM EDITORIAL LIGHT HERO BANNER (COLOR-MATCHED TO ANALYTICS DESK STILL LIFE)
+        ============================================================================ */
+        .rep-hero-light {
+          position: relative;
+          overflow: hidden;
+          border-radius: 1.375rem;
+          border: 1px solid #CBB79C;
+          background:
+            linear-gradient(
+              128deg,
+              rgba(255, 253, 248, 0.85) 0%,
+              rgba(255, 250, 240, 0.35) 34%,
+              transparent 58%
+            ),
+            linear-gradient(
+              180deg,
+              transparent 48%,
+              rgba(186, 126, 72, 0.06) 66%,
+              rgba(154, 96, 48, 0.14) 100%
+            ),
+            linear-gradient(
+              95deg,
+              #FDF8F0 0%,
+              #FAF3E7 38%,
+              #F1E5D5 58%,
+              #E4D5C4 78%,
+              #D8C7B7 100%
+            );
+          box-shadow:
+            0 8px 28px rgba(108, 78, 42, 0.07),
+            inset 0 1px 0 rgba(255, 255, 255, 0.92),
+            inset 0 -1px 0 rgba(176, 138, 92, 0.18);
+        }
+
+        .rep-hero-photo-fade {
+          -webkit-mask-image: linear-gradient(
+            90deg,
+            transparent 0%,
+            rgba(0, 0, 0, 0.45) 8%,
+            rgba(0, 0, 0, 0.9) 18%,
+            #000000 28%,
+            #000000 100%
+          );
+          mask-image: linear-gradient(
+            90deg,
+            transparent 0%,
+            rgba(0, 0, 0, 0.45) 8%,
+            rgba(0, 0, 0, 0.9) 18%,
+            #000000 28%,
+            #000000 100%
+          );
+        }
+
+        .rep-hero-seam-veil {
+          background: linear-gradient(
+            90deg,
+            #FDF8F0 0%,
+            rgba(253, 248, 240, 0.85) 34%,
+            rgba(250, 243, 231, 0.35) 50%,
+            transparent 62%
+          );
+        }
+
+        .rep-calm-pill {
+          background: rgba(255, 253, 249, 0.84);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          border: 1px solid #D9C8AE;
+          color: #36281B;
+          box-shadow: 0 2px 6px rgba(108, 78, 42, 0.05);
+          transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+        }
+        .rep-calm-pill:hover {
+          background: #FFFFFF;
+          border-color: #B99252;
+          color: #1F150C;
+          transform: translateY(-1px);
+        }
+
+        .rep-calm-pill-primary {
+          background: #2C1E16;
+          border: 1px solid #4A3324;
+          color: #FDF6E7;
+          box-shadow: 0 4px 12px rgba(44, 30, 22, 0.16);
+          transition: background-color 0.18s ease, transform 0.18s ease;
+        }
+        .rep-calm-pill-primary:hover {
+          background: #3F2A1E;
+          transform: translateY(-1px);
+        }
+
         @property --gold-x1 { syntax: "<percentage>"; inherits: false; initial-value: 12%; }
         @property --gold-y1 { syntax: "<percentage>"; inherits: false; initial-value: 10%; }
         @property --gold-x2 { syntax: "<percentage>"; inherits: false; initial-value: 60%; }
@@ -2398,23 +2660,13 @@ export default function ReportsAnalytics({
         .modal-tab-border-emerald { background: #0B1120; border: 1.8px solid rgba(52, 211, 153, 0.8); box-shadow: 0 0 16px -4px rgba(16, 185, 129, 0.26); }
         .modal-tab-border-rose    { background: #0B1120; border: 1.8px solid rgba(251, 113, 133, 0.82); box-shadow: 0 0 16px -4px rgba(244, 63, 94, 0.28); }
 
-        /* 5. CANDIDATE-ATTRITION STYLE USER TABS (DIM PLUM VAULT + 20s LONG-STAY COLOUR DRIFT) */
+        /* 5. CLEAN OBSIDIAN USER TABS VAULT (STATIC, NO MOVING BACKGROUND COLOUR) */
         .dim-plum-users-vault {
           position: relative;
           overflow: hidden;
-          background:
-            radial-gradient(circle at 86% 14%, rgba(192, 132, 252, 0.1) 0%, transparent 62%),
-            linear-gradient(145deg, #1E1A35 0%, #131122 52%, #0A0914 100%);
-          border: 1.5px solid rgba(192, 132, 252, 0.45);
+          background: linear-gradient(145deg, #111827 0%, #0B1120 55%, #070B14 100%);
+          border: 1.5px solid rgba(148, 163, 184, 0.28);
           box-shadow: 0 16px 38px rgba(0, 0, 0, 0.78);
-        }
-
-        @keyframes longStayAccentDrift {
-          0%       { background-position: 8% 12%, 88% 82%, 50% 50%; }
-          15%, 45% { background-position: 92% 28%, 12% 76%, 50% 50%; }
-          53%      { background-position: 50% 50%, 50% 50%, 50% 50%; }
-          62%, 88% { background-position: 24% 88%, 82% 16%, 50% 50%; }
-          100%     { background-position: 8% 12%, 88% 82%, 50% 50%; }
         }
 
         .perm-user-tab-cyan,
@@ -2423,8 +2675,7 @@ export default function ReportsAnalytics({
         .perm-user-tab-emerald,
         .perm-user-tab-rose {
           position: relative;
-          background-size: 240% 240%, 240% 240%, 100% 100%;
-          animation: longStayAccentDrift 20s ease-in-out infinite;
+          background-size: 100% 100%, 100% 100%, 100% 100%;
           transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
             box-shadow 0.24s ease, border-color 0.24s ease;
         }
@@ -2517,14 +2768,21 @@ export default function ReportsAnalytics({
         }
       `}</style>
 
-      {/* Ambient Atmospheric Glows */}
-      <div className="pointer-events-none fixed top-0 left-1/4 w-[500px] h-[500px] bg-purple-700/12 rounded-full blur-[140px]" />
-      <div className="pointer-events-none fixed bottom-0 right-1/4 w-[480px] h-[480px] bg-amber-500/10 rounded-full blur-[140px]" />
+      {/* Ambient Atmospheric Glow (Dark Mode only) */}
+      {!isLight && (
+        <div className="pointer-events-none fixed bottom-0 right-1/4 w-[480px] h-[480px] bg-amber-500/8 rounded-full blur-[140px]" />
+      )}
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl bg-[#0E0C1D] border-2 border-amber-400 shadow-[0_0_30px_rgba(245,158,11,0.4)] text-amber-100 text-xs font-extrabold flex items-center gap-2.5">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div
+          className={`fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl text-xs font-extrabold flex items-center gap-2.5 ${
+            isLight
+              ? "bg-white border border-emerald-300 shadow-[0_10px_28px_rgba(15,23,42,0.12)] text-slate-900"
+              : "bg-[#0E0C1D] border-2 border-amber-400 shadow-[0_0_30px_rgba(245,158,11,0.4)] text-amber-100"
+          }`}
+        >
+          <CheckCircle2 className={`w-4 h-4 shrink-0 ${isLight ? "text-emerald-600" : "text-emerald-400"}`} />
           <span>{toast}</span>
         </div>
       )}
@@ -2532,107 +2790,214 @@ export default function ReportsAnalytics({
       {/* MAIN PAGE STAGE */}
       <div className="relative z-10 max-w-[1640px] mx-auto px-4 sm:px-6 py-5 pb-20 space-y-6">
         {/* ===================================================================
-            HERO BANNER: PREMIUM FINISH + RIGHT-SIDE PNG + MASKED LIVE GOLDEN
-            BORDER (NEVER TRAVELS OVER THE RIGHT PNG IMAGE) + CSV & PDF EXPORT
+            HERO BANNER: CALM EDITORIAL STUDIO (LIGHT) / OBSIDIAN GOLD (DARK)
         =================================================================== */}
-        <header className="reports-hero-shell grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-[205px]">
-          {/* Masked Live Golden Border — Restricted strictly to Left Side */}
-          <div className="reports-hero-border-mask" aria-hidden="true">
-            <div className="reports-hero-live-gold-rim" />
-          </div>
+        {isLight ? (
+          <header className="rep-hero-light relative min-h-[205px] lg:h-[224px] flex items-center">
+            {/* Full-Height Panoramic Desk Banner Preserving Sweeping Arch + Complete Still Life */}
+            <div className="pointer-events-none absolute inset-0 z-0 flex justify-end overflow-hidden">
+              <img
+                src={
+                  heroImageSrc === DEFAULT_HERO_PNG
+                    ? reportsHeroDeskImg
+                    : heroImageSrc
+                }
+                alt="Analytics Desk Still Life with Gold Accents"
+                onError={(e) => {
+                  if (!e.currentTarget.dataset.fb) {
+                    e.currentTarget.dataset.fb = "1";
+                    e.currentTarget.src = "/Analytics Desk Still Life with Gold Accents.png";
+                  }
+                }}
+                className="rep-hero-photo-fade h-full w-auto max-w-none object-contain object-right select-none"
+              />
+            </div>
 
-          {/* LEFT 7 COLS: TITLE, LIVE STATUS & EXPORT CONTROLS */}
-          <div className="lg:col-span-7 p-6 sm:p-7 flex flex-col justify-between space-y-5 relative z-20">
-            <div className="flex items-start gap-4">
-              <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#2B1D09] via-[#1A1336] to-[#0B0A18] border-2 border-amber-300/80 shadow-[0_8px_24px_rgba(245,158,11,0.3)] flex items-center justify-center shrink-0">
-                <Activity className="w-6 h-6 text-amber-300" />
-              </div>
+            {/* Soft Cream Merge Veil Over Transition Zone (Keeps Left Text Effortless to Read) */}
+            <div
+              aria-hidden="true"
+              className="rep-hero-seam-veil pointer-events-none absolute inset-0 z-10"
+            />
 
-              <div>
+            {/* Left Content Stack (Spacious, Uncluttered, Editorial) */}
+            <div className="relative z-20 w-full lg:w-[60%] px-6 py-5 sm:px-8 sm:py-6 flex flex-col justify-between gap-4">
+              <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-[0.26em] text-amber-300">
-                    PREMIUM DIGITAL INTELLIGENCE
+                  <span className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#8C6230]">
+                    Executive Telemetry Ledger
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-200 border border-emerald-400/55 inline-flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="text-[#C9B59B]">•</span>
+                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-[#1D6B52]">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full bg-[#1D8A65] ${
+                        syncing ? "animate-ping" : ""
+                      }`}
+                    />
                     <span>{isLiveDb ? "Live DB Synced" : "Live Current Reports"}</span>
                   </span>
                 </div>
 
-                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight mt-1 bg-gradient-to-r from-amber-100 via-white to-amber-300 bg-clip-text text-transparent">
+                <h1 className="font-reports-serif text-3xl sm:text-[38px] font-black tracking-tight text-[#1E140C] leading-[1.06]">
                   Reports &amp; Analytics
                 </h1>
 
-                <p className="text-xs sm:text-sm text-slate-200 font-medium mt-1 max-w-xl">
+                <p className="text-xs sm:text-[13px] font-medium text-[#5E4F40] max-w-lg leading-relaxed">
                   Real-time cohort completion, assessment trajectory, departmental
                   performance reports, and AI prescription forecasts.
                 </p>
               </div>
-            </div>
 
-            {/* Clean Action Strip (No 7D / 14D / 30D clutter) */}
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => fetchAllTelemetry(true)}
-                className="px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-purple"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`}
-                />
-                <span>Sync Live</span>
-              </button>
+              {/* Quiet, Harmonized Action Bar (No Loud Rainbow Clutter) */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => fetchAllTelemetry(true)}
+                  className="rep-calm-pill-primary px-3.5 py-1.5 rounded-xl text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
+                  <span>{syncing ? "Syncing..." : "Sync Live"}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={handleExportCSV}
-                className="px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-emerald"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Export CSV</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={handleExportCSV}
+                  className="rep-calm-pill px-3.5 py-1.5 rounded-xl text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#1D6B52]" />
+                  <span>Export CSV</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={handleExportPDF}
-                className="px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-gold"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>Export Visual PDF</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={handleExportPDF}
+                  className="rep-calm-pill px-3.5 py-1.5 rounded-xl text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#6D3B7D]" />
+                  <span>Export Visual PDF</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setExportModalOpen(true)}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-slate"
-              >
-                <Download className="w-3.5 h-3.5 text-amber-300" />
-                <span>Report Contents</span>
-              </button>
-            </div>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => setExportModalOpen(true)}
+                  className="rep-calm-pill px-3.5 py-1.5 rounded-xl text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#9A651A]" />
+                  <span>Report Contents</span>
+                </button>
 
-          {/* RIGHT 5 COLS: PUSHED FLUSH TO RIGHT EDGE WITH SEAMLESS LEFT BLEND */}
-          <div className="lg:col-span-5 relative z-25 flex items-center justify-end overflow-hidden min-h-[205px] p-0 m-0">
-            <div className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-[#0C0B1B] via-[#0C0B1B]/75 to-transparent z-20" />
-            {!heroImgErr ? (
-              <img
-                src={heroImageSrc}
-                alt="Reports & Analytics Visual"
-                onError={() => setHeroImgErr(true)}
-                className="relative z-10 w-full h-full max-h-[240px] object-cover object-right ml-auto block select-none"
-              />
-            ) : (
-              <div className="relative z-10 w-full h-full flex items-center justify-end pr-4">
-                <span className="text-xs font-bold text-slate-300">
-                  Place hero image in public/85683.jpg
-                </span>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="rep-calm-pill px-3 py-1.5 rounded-xl text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Moon className="w-3.5 h-3.5 text-[#5E4F40]" />
+                  <span>Dark Mode</span>
+                </button>
               </div>
-            )}
-          </div>
-        </header>
+            </div>
+          </header>
+        ) : (
+          <header className="grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-[205px] reports-hero-shell">
+            <div className="reports-hero-border-mask" aria-hidden="true">
+              <div className="reports-hero-live-gold-rim" />
+            </div>
+
+            {/* LEFT 7 COLS: TITLE, LIVE STATUS & EXPORT CONTROLS */}
+            <div className="lg:col-span-7 p-6 sm:p-7 flex flex-col justify-between space-y-5 relative z-20">
+              <div className="flex items-start gap-4">
+                <div className="w-13 h-13 rounded-2xl flex items-center justify-center shrink-0 bg-gradient-to-br from-[#2B1D09] via-[#1A1336] to-[#0B0A18] border-2 border-amber-300/80 shadow-[0_8px_24px_rgba(245,158,11,0.3)]">
+                  <Activity className="w-6 h-6 text-amber-300" />
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-[0.26em] text-amber-300">
+                      PREMIUM DIGITAL INTELLIGENCE
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 border bg-emerald-500/20 text-emerald-200 border-emerald-400/55">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                      <span>{isLiveDb ? "Live DB Synced" : "Live Current Reports"}</span>
+                    </span>
+                  </div>
+
+                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight mt-1 bg-gradient-to-r from-amber-100 via-white to-amber-300 bg-clip-text text-transparent">
+                    Reports &amp; Analytics
+                  </h1>
+
+                  <p className="text-xs sm:text-sm font-medium mt-1 max-w-xl text-slate-200">
+                    Real-time cohort completion, assessment trajectory, departmental
+                    performance reports, and AI prescription forecasts.
+                  </p>
+                </div>
+              </div>
+
+              {/* Clean Action Strip */}
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => fetchAllTelemetry(true)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition obsidian-btn obsidian-btn-purple"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`}
+                  />
+                  <span>Sync Live</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportCSV}
+                  className="px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition obsidian-btn obsidian-btn-emerald"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportPDF}
+                  className="px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition obsidian-btn obsidian-btn-gold"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Export Visual PDF</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setExportModalOpen(true)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition obsidian-btn obsidian-btn-slate"
+                >
+                  <Download className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Report Contents</span>
+                </button>
+
+                <ThemeToggleButton isLight={isLight} onToggle={toggleTheme} />
+              </div>
+            </div>
+
+            {/* RIGHT 5 COLS: PUSHED FLUSH TO RIGHT EDGE WITH SEAMLESS LEFT BLEND */}
+            <div className="lg:col-span-5 relative z-25 flex items-center justify-end overflow-hidden min-h-[205px] p-0 m-0">
+              <div className="pointer-events-none absolute inset-y-0 left-0 w-24 z-20 bg-gradient-to-r from-[#0C0B1B] via-[#0C0B1B]/75 to-transparent" />
+              {!heroImgErr ? (
+                <img
+                  src={heroImageSrc}
+                  alt="Reports & Analytics Visual"
+                  onError={() => setHeroImgErr(true)}
+                  className="relative z-10 w-full h-full max-h-[240px] object-cover object-right ml-auto block select-none"
+                />
+              ) : (
+                <div className="relative z-10 w-full h-full flex items-center justify-end pr-4">
+                  <span className="text-xs font-bold text-slate-300">
+                    Place hero image in public/85683.jpg
+                  </span>
+                </div>
+              )}
+            </div>
+          </header>
+        )}
 
         <AgentSyncStrip
+          isLight={isLight}
           syncData={syncData}
           syncLoading={syncLoading}
           onRefresh={refreshSync}
@@ -2643,185 +3008,255 @@ export default function ReportsAnalytics({
         />
 
         {/* ===================================================================
-            ROW 1: 4 DEEP-DARK KPI CARDS WITH LOGIN-STYLE LIVE GOLDEN+BASE BORDERS
+            ROW 1: 4 DEEPER MINERAL KPI CARDS (NO INTERIOR LINES) / VIVID WAVES
         =================================================================== */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* 01 • CURRICULUM (ROYAL AMETHYST PURPLE + MOVING VIOLET BORDER) */}
+          {/* 01 • CURRICULUM */}
           <div
             onClick={() => {
               setSelectedProgramInModal(null);
               setActiveModal("programs");
             }}
-            className="cursor-pointer group kpi-vivid-card kpi-vivid-purple p-4 sm:p-5 flex flex-col justify-between space-y-3.5 select-none"
+            className={`cursor-pointer group px-5 py-4 flex flex-col justify-between space-y-3 select-none transition ${
+              isLight
+                ? "rounded-3xl bg-gradient-to-br from-[#DDE3FE] via-[#CAD4FE] to-[#B7C5FB] border border-[#96A9F7] hover:border-indigo-700 shadow-[0_4px_14px_rgba(49,46,129,0.09)]"
+                : "kpi-vivid-card kpi-vivid-purple"
+            }`}
           >
-            <div className="kpi-flow-wave-a" />
-            <div className="kpi-flow-wave-b" style={{ animationDelay: "-2.4s" }} />
-
             <div className="flex items-start justify-between gap-3 relative z-10">
               <div>
-                <span className="text-[10.5px] font-black uppercase tracking-[0.16em] text-purple-100 block drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]">
+                <span
+                  className={`text-[10.5px] font-black uppercase tracking-[0.16em] block ${
+                    isLight ? "text-indigo-950" : "text-purple-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
+                  }`}
+                >
                   01 • CURRICULUM
                 </span>
                 <div className="mt-1.5 flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl font-black text-white font-mono leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
+                  <span
+                    className={`text-3xl sm:text-4xl font-black font-mono leading-none ${
+                      isLight ? "text-slate-950" : "text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]"
+                    }`}
+                  >
                     {programTotals.count}
                   </span>
-                  <span className="text-xs font-bold text-white/90">
+                  <span className={`text-xs font-bold ${isLight ? "text-indigo-950/80" : "text-white/90"}`}>
                     Active Tracks
                   </span>
                 </div>
               </div>
-              <div className="w-11 h-11 rounded-2xl bg-purple-500/35 border border-purple-200/70 text-white shadow-[0_6px_16px_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                  isLight
+                    ? "bg-[#1E1B4B] text-white border border-indigo-950 shadow-sm"
+                    : "bg-purple-500/35 border border-purple-200/70 text-white shadow-[0_6px_16px_rgba(0,0,0,0.4)]"
+                }`}
+              >
                 <BookOpen className="w-5 h-5 stroke-[2.2]" />
               </div>
             </div>
 
-            <div className="relative z-10 w-full h-1.5 rounded-full bg-black/40 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-purple-300 via-fuchsia-200 to-white"
-                style={{ width: "78%" }}
-              />
-            </div>
-
-            <div className="relative z-10 flex items-center justify-between text-[11px] pt-0.5">
-              <span className="text-white/90 font-semibold truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+            <div className="relative z-10 flex items-center justify-between text-[11px] pt-1">
+              <span className={`font-bold truncate ${isLight ? "text-indigo-950/90" : "text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"}`}>
                 {programTotals.totalModules} Modules • {programTotals.totalQuizzes} Quizzes
               </span>
-              <span className="text-white font-black inline-flex items-center gap-0.5 group-hover:translate-x-1 transition-transform shrink-0">
+              <span className={`font-black inline-flex items-center gap-0.5 group-hover:translate-x-1 transition-transform shrink-0 ${isLight ? "text-indigo-950" : "text-white"}`}>
                 <span>Inspect</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </span>
             </div>
           </div>
 
-          {/* 02 • USERS COHORT (DEEP SAPPHIRE CYAN + MOVING ICE-CYAN BORDER) */}
+          {/* 02 • USERS COHORT */}
           <div
             onClick={() => setActiveModal("users")}
-            className="cursor-pointer group kpi-vivid-card kpi-vivid-cyan p-4 sm:p-5 flex flex-col justify-between space-y-3.5 select-none"
+            className={`cursor-pointer group px-5 py-4 flex flex-col justify-between space-y-3 select-none transition ${
+              isLight
+                ? "rounded-3xl bg-gradient-to-br from-[#CEE8FE] via-[#B4DCFE] to-[#98CEFC] border border-[#72B6F8] hover:border-sky-800 shadow-[0_4px_14px_rgba(12,74,110,0.09)]"
+                : "kpi-vivid-card kpi-vivid-cyan"
+            }`}
           >
-            <div className="kpi-flow-wave-a" style={{ animationDelay: "-2.6s" }} />
-            <div className="kpi-flow-wave-b" style={{ animationDelay: "-5.1s" }} />
+            {!isLight && (
+              <>
+                <div className="kpi-flow-wave-a" style={{ animationDelay: "-2.6s" }} />
+                <div className="kpi-flow-wave-b" style={{ animationDelay: "-5.1s" }} />
+              </>
+            )}
 
             <div className="flex items-start justify-between gap-3 relative z-10">
               <div>
-                <span className="text-[10.5px] font-black uppercase tracking-[0.16em] text-cyan-100 block drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]">
+                <span
+                  className={`text-[10.5px] font-black uppercase tracking-[0.16em] block ${
+                    isLight ? "text-sky-950" : "text-cyan-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
+                  }`}
+                >
                   02 • USERS COHORT
                 </span>
                 <div className="mt-1.5 flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl font-black text-white font-mono leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
+                  <span
+                    className={`text-3xl sm:text-4xl font-black font-mono leading-none ${
+                      isLight ? "text-slate-950" : "text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]"
+                    }`}
+                  >
                     {(tc.staff_count || 0) + (tc.student_count || 0)}
                   </span>
-                  <span className="text-xs font-bold text-white/90">
+                  <span className={`text-xs font-bold ${isLight ? "text-sky-950/80" : "text-white/90"}`}>
                     Enrolled
                   </span>
                 </div>
               </div>
-              <div className="w-11 h-11 rounded-2xl bg-cyan-500/35 border border-cyan-200/70 text-white shadow-[0_6px_16px_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                  isLight
+                    ? "bg-[#082F49] text-white border border-sky-950 shadow-sm"
+                    : "bg-cyan-500/35 border border-cyan-200/70 text-white shadow-[0_6px_16px_rgba(0,0,0,0.4)]"
+                }`}
+              >
                 <Users className="w-5 h-5 stroke-[2.2]" />
               </div>
             </div>
 
-            <div className="relative z-10 w-full h-1.5 rounded-full bg-black/40 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-sky-200 to-white"
-                style={{ width: "86%" }}
-              />
-            </div>
-
-            <div className="relative z-10 flex items-center justify-between text-[11px] pt-0.5">
-              <span className="text-white/90 font-semibold truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+            <div className="relative z-10 flex items-center justify-between text-[11px] pt-1">
+              <span className={`font-bold truncate ${isLight ? "text-sky-950/90" : "text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"}`}>
                 {tc.staff_count || 11} Staff • {tc.student_count || 12} Candidates
               </span>
-              <span className="text-white font-black inline-flex items-center gap-0.5 group-hover:translate-x-1 transition-transform shrink-0">
+              <span className={`font-black inline-flex items-center gap-0.5 group-hover:translate-x-1 transition-transform shrink-0 ${isLight ? "text-sky-950" : "text-white"}`}>
                 <span>Breakdown</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </span>
             </div>
           </div>
 
-          {/* 03 • CURO & REWARDS (BURNISHED AMBER GOLD + MOVING GOLD BORDER) */}
+          {/* 03 • CURO & REWARDS */}
           <div
             onClick={() => setActiveModal("curos")}
-            className="cursor-pointer group kpi-vivid-card kpi-vivid-amber p-4 sm:p-5 flex flex-col justify-between space-y-3.5 select-none"
+            className={`cursor-pointer group px-5 py-4 flex flex-col justify-between space-y-3 select-none transition ${
+              isLight
+                ? "rounded-3xl bg-gradient-to-br from-[#FDE6B6] via-[#FAD58E] to-[#F4C062] border border-[#E5A93D] hover:border-amber-800 shadow-[0_4px_14px_rgba(120,53,15,0.09)]"
+                : "kpi-vivid-card kpi-vivid-amber"
+            }`}
           >
-            <div className="kpi-flow-wave-a" style={{ animationDelay: "-5.2s" }} />
-            <div className="kpi-flow-wave-b" style={{ animationDelay: "-7.8s" }} />
+            {!isLight && (
+              <>
+                <div className="kpi-flow-wave-a" style={{ animationDelay: "-5.2s" }} />
+                <div className="kpi-flow-wave-b" style={{ animationDelay: "-7.8s" }} />
+              </>
+            )}
 
             <div className="flex items-start justify-between gap-3 relative z-10">
               <div>
-                <span className="text-[10.5px] font-black uppercase tracking-[0.16em] text-amber-100 block drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]">
+                <span
+                  className={`text-[10.5px] font-black uppercase tracking-[0.16em] block ${
+                    isLight ? "text-amber-950" : "text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
+                  }`}
+                >
                   03 • CURO &amp; REWARDS
                 </span>
                 <div className="mt-1.5 flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl font-black text-amber-100 font-mono leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
+                  <span
+                    className={`text-3xl sm:text-4xl font-black font-mono leading-none ${
+                      isLight ? "text-slate-950" : "text-amber-100 drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]"
+                    }`}
+                  >
                     {(tc.curos_in_circulation || 0).toLocaleString()}
                   </span>
-                  <span className="text-xs font-bold text-amber-50">
+                  <span className={`text-xs font-bold ${isLight ? "text-amber-950/80" : "text-amber-50"}`}>
                     Curos
                   </span>
                 </div>
               </div>
-              <div className="w-11 h-11 rounded-2xl bg-amber-500/35 border border-amber-200/70 text-amber-50 shadow-[0_6px_16px_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                  isLight
+                    ? "bg-[#451A03] text-amber-200 border border-amber-950 shadow-sm"
+                    : "bg-amber-500/35 border border-amber-200/70 text-amber-50 shadow-[0_6px_16px_rgba(0,0,0,0.4)]"
+                }`}
+              >
                 <Coins className="w-5 h-5 stroke-[2.2]" />
               </div>
             </div>
 
-            <div className="relative z-10 w-full h-1.5 rounded-full bg-black/40 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-white"
-                style={{ width: "70%" }}
-              />
-            </div>
-
-            <div className="relative z-10 flex items-center justify-between text-[11px] pt-0.5">
-              <span className="text-amber-50 font-semibold truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+            <div className="relative z-10 flex items-center justify-between text-[11px] pt-1">
+              <span className={`font-bold truncate ${isLight ? "text-amber-950/90" : "text-amber-50 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"}`}>
                 {tc.medals_unlocked ?? 18} Medals Unlocked
               </span>
-              <span className="text-white font-black inline-flex items-center gap-0.5 group-hover:translate-x-1 transition-transform shrink-0">
+              <span className={`font-black inline-flex items-center gap-0.5 group-hover:translate-x-1 transition-transform shrink-0 ${isLight ? "text-amber-950" : "text-white"}`}>
                 <span>Treasury</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </span>
             </div>
           </div>
 
-          {/* 04 • LIVE HEALTH (VELVET RUBY CRIMSON + MOVING CRIMSON BORDER) */}
+          {/* 04 • LIVE HEALTH */}
           <div
             onClick={() => setActiveModal("health")}
-            className="cursor-pointer group kpi-vivid-card kpi-vivid-crimson p-4 sm:p-5 flex flex-col justify-between space-y-2.5 select-none"
+            className={`cursor-pointer group px-5 py-4 flex flex-col justify-between space-y-2.5 select-none transition ${
+              isLight
+                ? "rounded-3xl bg-gradient-to-br from-[#FCD6DF] via-[#F9BDCB] to-[#F49EB3] border border-[#E77894] hover:border-rose-800 shadow-[0_4px_14px_rgba(159,18,57,0.09)]"
+                : "kpi-vivid-card kpi-vivid-crimson"
+            }`}
           >
-            <div className="kpi-flow-wave-a" style={{ animationDelay: "-7.8s" }} />
-            <div className="kpi-flow-wave-b" style={{ animationDelay: "-3.5s" }} />
+            {!isLight && (
+              <>
+                <div className="kpi-flow-wave-a" style={{ animationDelay: "-7.8s" }} />
+                <div className="kpi-flow-wave-b" style={{ animationDelay: "-3.5s" }} />
+              </>
+            )}
 
             <div className="flex items-center justify-between gap-2 relative z-10">
-              <span className="text-[10.5px] font-black uppercase tracking-[0.16em] text-rose-100 flex items-center gap-1.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]">
-                <HeartPulse className="w-4 h-4 text-rose-300 animate-heart-pulse shrink-0" />
+              <span
+                className={`text-[10.5px] font-black uppercase tracking-[0.16em] flex items-center gap-1.5 ${
+                  isLight ? "text-rose-950" : "text-rose-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
+                }`}
+              >
+                <HeartPulse
+                  className={`w-4 h-4 shrink-0 animate-heart-pulse ${
+                    isLight ? "text-rose-700" : "text-rose-300"
+                  }`}
+                />
                 <span>04 • LIVE HEALTH</span>
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-950/60 border border-rose-300/60 text-white font-mono shadow-sm">
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono border ${
+                  isLight
+                    ? "bg-white/90 border-rose-300 text-rose-900"
+                    : "bg-rose-950/60 border-rose-300/60 text-white shadow-sm"
+                }`}
+              >
                 {healthStats.vitalityScore}% BPM
               </span>
             </div>
 
-            <div className="relative z-10 h-11 rounded-xl bg-black/35 border border-rose-300/40 px-2 flex items-center overflow-hidden shadow-inner">
+            <div
+              className={`relative z-10 h-11 rounded-xl px-2 flex items-center overflow-hidden ${
+                isLight
+                  ? "bg-transparent"
+                  : "border bg-black/35 border-rose-300/40 shadow-inner"
+              }`}
+            >
               <svg className="w-full h-8 overflow-visible" viewBox="0 0 260 40">
                 <path
                   d="M 0,22 L 42,22 L 52,11 L 60,32 L 70,4 L 80,36 L 90,15 L 100,22 L 154,22 L 164,10 L 172,31 L 182,5 L 192,35 L 202,16 L 214,22 L 260,22"
                   fill="none"
-                  stroke="#FECDD3"
+                  stroke={isLight ? "#BE123C" : "#FECDD3"}
                   strokeWidth="2.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   className="animate-ecg-wave"
-                  style={{ filter: "drop-shadow(0 0 8px rgba(254,205,211,0.95))" }}
+                  style={{
+                    filter: isLight
+                      ? "drop-shadow(0 0 5px rgba(190,18,60,0.4))"
+                      : "drop-shadow(0 0 8px rgba(254,205,211,0.95))",
+                  }}
                 />
               </svg>
             </div>
 
             <div className="relative z-10 flex items-center justify-between text-[11px] pt-0.5">
-              <span className="font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+              <span className={`font-black ${isLight ? "text-emerald-900" : "text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"}`}>
                 ✓ {healthStats.onTimeCount} On-Time
               </span>
-              <span className="font-bold text-rose-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+              <span className={`font-black ${isLight ? "text-rose-950" : "text-rose-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"}`}>
                 ✕ {healthStats.deadCount} Dead / Idle
               </span>
             </div>
@@ -2834,30 +3269,49 @@ export default function ReportsAnalytics({
           <div className="lg:col-span-5">
             <ScrollAnimated3DCompletionRing
               donut={donut}
+              isLight={isLight}
               onInspect={() => setActiveModal("completion")}
             />
           </div>
 
           <div
             onClick={() => setActiveModal("engagement")}
-            className="lg:col-span-7 cursor-pointer group reports-panel reports-border-cyan p-6 flex flex-col justify-between space-y-4"
+            className={`lg:col-span-7 cursor-pointer group p-6 flex flex-col justify-between space-y-4 transition ${
+              isLight
+                ? "rounded-3xl bg-white border border-slate-200/90 hover:border-sky-300 shadow-[0_6px_22px_rgba(15,23,42,0.05)]"
+                : "reports-panel reports-border-cyan"
+            }`}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <span className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-300/55 text-[10px] font-black uppercase tracking-[0.2em] text-cyan-200 inline-block">
+                <span
+                  className={`px-2.5 py-1 rounded-lg border text-[10px] font-black uppercase tracking-[0.2em] inline-block ${
+                    isLight
+                      ? "bg-sky-50 border-sky-200 text-sky-800"
+                      : "bg-cyan-500/20 border-cyan-300/55 text-cyan-200"
+                  }`}
+                >
                   GRAPH 02 • ASSESSMENT &amp; VIDEO VELOCITY
                 </span>
-                <h2 className="text-lg font-black text-white mt-2 group-hover:text-cyan-200 transition">
+                <h2
+                  className={`text-lg font-black mt-2 transition ${
+                    isLight ? "text-slate-900 group-hover:text-sky-800" : "text-white group-hover:text-cyan-200"
+                  }`}
+                >
                   Quizzes &amp; Tests Attempted vs. Videos Watched
                 </h2>
-                <p className="text-xs text-slate-200 font-medium">
+                <p className={`text-xs font-medium ${isLight ? "text-slate-600" : "text-slate-200"}`}>
                   Strict multi-line velocity trajectory • Zero bar clutter
                 </p>
               </div>
 
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="flex items-center gap-1 bg-[#080712] p-1 rounded-xl border border-white/15 text-[11px]"
+                className={`flex items-center gap-1 p-1 rounded-xl border text-[11px] ${
+                  isLight
+                    ? "bg-slate-100 border-slate-200"
+                    : "bg-[#080712] border-white/15"
+                }`}
               >
                 {[
                   { id: "all", label: "Both" },
@@ -2870,7 +3324,11 @@ export default function ReportsAnalytics({
                     onClick={() => setIsolatedStream(opt.id)}
                     className={`px-2.5 py-1 rounded-lg font-extrabold cursor-pointer transition ${
                       isolatedStream === opt.id
-                        ? "bg-cyan-500/25 text-cyan-200 border border-cyan-300/60"
+                        ? isLight
+                          ? "bg-sky-700 text-white border border-sky-800 shadow-xs"
+                          : "bg-cyan-500/25 text-cyan-200 border border-cyan-300/60"
+                        : isLight
+                        ? "bg-white text-slate-700 hover:bg-sky-50 hover:text-sky-900"
                         : "text-slate-300 hover:text-white"
                     }`}
                   >
@@ -2886,19 +3344,19 @@ export default function ReportsAnalytics({
                   data={normalizedEngagementSeries}
                   margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                 >
-                  <CartesianGrid stroke="#1E1A36" strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid stroke={isLight ? "#E2E8F0" : "#1E1A36"} strokeDasharray="3 3" vertical={false} />
                   <XAxis
                     dataKey="date_label"
-                    tick={{ fill: "#E2E8F0", fontSize: 11, fontWeight: 700 }}
+                    tick={{ fill: isLight ? "#475569" : "#E2E8F0", fontSize: 11, fontWeight: 700 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fill: "#94A3B8", fontSize: 10.5 }}
+                    tick={{ fill: isLight ? "#64748B" : "#94A3B8", fontSize: 10.5 }}
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip content={<ObsidianTooltip />} />
+                  <Tooltip content={<ObsidianTooltip isLight={isLight} />} />
 
                   {/* Strict Line Graph: Videos Watched Curve */}
                   {isolatedStream !== "quizzes" && (
@@ -2906,10 +3364,10 @@ export default function ReportsAnalytics({
                       type="monotone"
                       dataKey="videos"
                       name="Videos Watched"
-                      stroke="#C084FC"
+                      stroke={isLight ? "#7C3AED" : "#C084FC"}
                       strokeWidth={3}
-                      dot={{ r: 4, fill: "#C084FC", stroke: "#080712", strokeWidth: 2 }}
-                      activeDot={{ r: 6, fill: "#F3E8FF", stroke: "#A855F7", strokeWidth: 2 }}
+                      dot={{ r: 4, fill: isLight ? "#7C3AED" : "#C084FC", stroke: isLight ? "#FFFFFF" : "#080712", strokeWidth: 2 }}
+                      activeDot={{ r: 6, fill: "#F3E8FF", stroke: isLight ? "#6D28D9" : "#A855F7", strokeWidth: 2 }}
                     />
                   )}
 
@@ -2919,32 +3377,32 @@ export default function ReportsAnalytics({
                       type="monotone"
                       dataKey="quizzes"
                       name="Quizzes Attempted"
-                      stroke="#22D3EE"
+                      stroke={isLight ? "#0284C7" : "#22D3EE"}
                       strokeWidth={3}
-                      dot={{ r: 4, fill: "#22D3EE", stroke: "#080712", strokeWidth: 2 }}
-                      activeDot={{ r: 6, fill: "#A5F3FC", stroke: "#22D3EE", strokeWidth: 2 }}
+                      dot={{ r: 4, fill: isLight ? "#0284C7" : "#22D3EE", stroke: isLight ? "#FFFFFF" : "#080712", strokeWidth: 2 }}
+                      activeDot={{ r: 6, fill: "#A5F3FC", stroke: isLight ? "#0369A1" : "#22D3EE", strokeWidth: 2 }}
                     />
                   )}
                 </LineChart>
               </ResponsiveContainer>
             </div>
 
-            <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <div className={`pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs font-bold ${isLight ? "border-slate-200" : "border-white/10"}`}>
               <div className="flex items-center gap-4">
-                <span className="inline-flex items-center gap-1.5 text-purple-200">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-purple-400" />
+                <span className={`inline-flex items-center gap-1.5 ${isLight ? "text-violet-800" : "text-purple-200"}`}>
+                  <span className={`w-2.5 h-2.5 rounded-sm ${isLight ? "bg-violet-600" : "bg-purple-400"}`} />
                   Videos Watched ({tc.video_completions ?? 65})
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-cyan-200">
-                  <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
+                <span className={`inline-flex items-center gap-1.5 ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
+                  <span className={`w-2.5 h-2.5 rounded-full ${isLight ? "bg-sky-600" : "bg-cyan-400"}`} />
                   Quizzes Attempted ({tc.total_quizzes ?? 35})
                 </span>
-                <span className="text-emerald-300 hidden sm:inline">
+                <span className={`hidden sm:inline ${isLight ? "text-emerald-700" : "text-emerald-300"}`}>
                   Conversion: {overallConversionPct}%
                 </span>
               </div>
 
-              <span className="text-cyan-200 inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+              <span className={`inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform ${isLight ? "text-sky-700" : "text-cyan-200"}`}>
                 <span>View Conversion Detail</span>
                 <ChevronRight className="w-4 h-4" />
               </span>
@@ -2953,82 +3411,115 @@ export default function ReportsAnalytics({
         </section>
 
         {/* ===================================================================
-            ROW 3: ~70% 3D NEURAL TARGET MESH + ~30% LIVE FLOATING AI MODEL
+            ROW 3 (WHITE TAB 3): LIVE TRAJECTORY + NORMAL BIG CREAM AI MODEL
         =================================================================== */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <div className="lg:col-span-8">
-            <NeuralTargetMesh
-              departments={departments}
-              deptTargets={deptTargets}
-              activeDeptId={activeDept?.id}
-              onSelectDept={(deptId) => {
-                setActiveDeptId(deptId);
-                deptSectionRef.current?.scrollIntoView({
-                  behavior: "smooth",
-                  block: "start",
-                });
-              }}
-              onEditTargets={() => setTargetModalOpen(true)}
-            />
-          </div>
-
-          <div
-            onClick={openAiChatModal}
-            className="lg:col-span-4 cursor-pointer group reports-panel reports-border-purple p-5 flex flex-col justify-between space-y-4 overflow-hidden"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-300/60 text-[10px] font-black uppercase tracking-[0.2em] text-amber-200 inline-flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3 text-amber-300" />
-                <span>SAARTHI AI LIVE</span>
-              </span>
-              <span className="text-[10.5px] font-bold text-emerald-300 inline-flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                <span>Interactive</span>
-              </span>
-            </div>
-
-            <div className="relative flex flex-col items-center justify-center py-1">
-              <div className="pointer-events-none absolute w-40 h-40 rounded-full bg-gradient-to-tr from-amber-400/25 via-purple-500/25 to-cyan-400/25 blur-2xl group-hover:scale-110 transition-transform" />
-              <img
-                src={aiAvatarUrl}
-                alt="Saarthi AI Model"
-                onError={(e) => {
-                  e.currentTarget.src = "/saarthi-robot.png";
+        <section
+          className={
+            isLight
+              ? "rounded-3xl bg-white border border-slate-200/90 shadow-[0_6px_22px_rgba(15,23,42,0.05)] p-5 sm:p-6"
+              : ""
+          }
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-8">
+              <NeuralTargetMesh
+                departments={departments}
+                deptTargets={deptTargets}
+                activeDeptId={activeDept?.id}
+                onSelectDept={(deptId) => {
+                  setActiveDeptId(deptId);
+                  deptSectionRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  });
                 }}
-                className="w-36 h-36 object-contain animate-ai-float drop-shadow-[0_14px_28px_rgba(245,158,11,0.48)] relative z-10"
+                onEditTargets={() => setTargetModalOpen(true)}
+                onInspect={() => setActiveModal("trajectory_detail")}
               />
             </div>
 
-            <div className="space-y-2.5 relative z-10">
-              <div
-                className={`p-3.5 rounded-2xl border text-xs leading-relaxed transition-all ${
-                  aiInsightsTicker[aiTipIdx]?.color ||
-                  "border-amber-400/45 bg-amber-500/12"
-                }`}
-              >
-                <span className="text-[9.5px] font-black uppercase tracking-widest block mb-1 opacity-90">
-                  {aiInsightsTicker[aiTipIdx]?.tag}
+            <div
+              onClick={openAiChatModal}
+              className={`lg:col-span-4 cursor-pointer group p-5 flex flex-col justify-between space-y-4 overflow-hidden transition h-full ${
+                isLight
+                  ? "rounded-3xl bg-[#FBF4E4] border border-[#E6D6B3] hover:border-amber-500 shadow-[0_4px_16px_rgba(120,86,40,0.06)]"
+                  : "reports-panel reports-border-purple"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`px-2.5 py-1 rounded-full border text-[10px] font-black uppercase tracking-[0.2em] inline-flex items-center gap-1.5 ${
+                    isLight
+                      ? "bg-amber-100/80 border-amber-300 text-amber-900"
+                      : "bg-amber-500/20 border-amber-300/60 text-amber-200"
+                  }`}
+                >
+                  <Sparkles className={`w-3 h-3 ${isLight ? "text-amber-700" : "text-amber-300"}`} />
+                  <span>SAARTHI AI LIVE</span>
                 </span>
-                <p className="text-white font-semibold">
-                  {aiInsightsTicker[aiTipIdx]?.text}
-                </p>
+                <span className={`text-[10.5px] font-bold inline-flex items-center gap-1 ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${isLight ? "bg-emerald-600 animate-pulse" : "bg-emerald-400 animate-ping"}`} />
+                  <span>Interactive</span>
+                </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <div className="flex items-center gap-1.5">
-                  {aiInsightsTicker.map((_, i) => (
-                    <span
-                      key={i}
-                      className={`h-1.5 rounded-full transition-all ${
-                        i === aiTipIdx ? "w-5 bg-amber-400" : "w-1.5 bg-white/25"
-                      }`}
-                    />
-                  ))}
+              <div className="relative flex flex-col items-center justify-center py-1">
+                <div
+                  className={`pointer-events-none absolute w-40 h-40 rounded-full blur-2xl group-hover:scale-110 transition-transform ${
+                    isLight
+                      ? "bg-gradient-to-tr from-amber-200/70 via-yellow-100/60 to-indigo-200/40"
+                      : "bg-gradient-to-tr from-amber-400/25 via-purple-500/25 to-cyan-400/25"
+                  }`}
+                />
+                <img
+                  src={aiAvatarUrl}
+                  alt="Saarthi AI Model"
+                  onError={(e) => {
+                    e.currentTarget.src = "/saarthi-robot.png";
+                  }}
+                  className={`w-36 h-36 object-contain animate-ai-float relative z-10 ${
+                    isLight
+                      ? "drop-shadow-[0_12px_20px_rgba(120,86,40,0.22)]"
+                      : "drop-shadow-[0_14px_28px_rgba(245,158,11,0.48)]"
+                  }`}
+                />
+              </div>
+
+              <div className="space-y-2.5 relative z-10">
+                <div
+                  className={`p-3.5 rounded-2xl border text-xs leading-relaxed transition-all ${
+                    isLight
+                      ? "bg-white/95 border-[#E6D6B3] text-slate-900"
+                      : aiInsightsTicker[aiTipIdx]?.color ||
+                        "border-amber-400/45 bg-amber-500/12 text-white"
+                  }`}
+                >
+                  <span className={`text-[9.5px] font-black uppercase tracking-widest block mb-1 ${isLight ? "text-amber-800" : "opacity-90"}`}>
+                    {aiInsightsTicker[aiTipIdx]?.tag}
+                  </span>
+                  <p className={`font-semibold ${isLight ? "text-slate-900" : "text-white"}`}>
+                    {aiInsightsTicker[aiTipIdx]?.text}
+                  </p>
                 </div>
-                <span className="text-xs font-black text-amber-300 inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                  <span>Chat with AI</span>
-                  <ChevronRight className="w-4 h-4" />
-                </span>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center gap-1.5">
+                    {aiInsightsTicker.map((_, i) => (
+                      <span
+                        key={i}
+                        className={`h-1.5 rounded-full transition-all ${
+                          i === aiTipIdx
+                            ? isLight ? "w-5 bg-amber-700" : "w-5 bg-amber-400"
+                            : isLight ? "w-1.5 bg-amber-900/20" : "w-1.5 bg-white/25"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className={`text-xs font-black inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform ${isLight ? "text-amber-900" : "text-amber-300"}`}>
+                    <span>Chat with AI</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -3036,16 +3527,17 @@ export default function ReportsAnalytics({
 
         {/* ===================================================================
             ROW 4: DEPARTMENT REPORTS CONSOLE
-            - Graph 1: Key Target Attainment Graph (Inline, Info Directly Beside)
-            - Graph 2: AI Prescription Predicted Trajectory Graph (Baseline vs AI)
-            - Below: Candidate-Attrition Style Separate User Tabs
         =================================================================== */}
         <section
           ref={deptSectionRef}
-          className="reports-panel reports-border-cyan p-5 sm:p-6 space-y-6"
+          className={`p-5 sm:p-6 space-y-6 ${
+            isLight
+              ? "rounded-3xl bg-white border border-slate-200/90 shadow-[0_6px_22px_rgba(15,23,42,0.05)]"
+              : "reports-panel reports-border-cyan"
+          }`}
         >
           {/* Department Selector Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
+          <div className={`flex flex-wrap items-center justify-between gap-4 border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
             <div className="flex flex-wrap items-center gap-2">
               {departments.map((dept, idx) => {
                 const pal = DEPT_PALETTE[idx % DEPT_PALETTE.length];
@@ -3060,7 +3552,11 @@ export default function ReportsAnalytics({
                     onClick={() => setActiveDeptId(dept.id)}
                     className={`px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition ${
                       isSelected
-                        ? "bg-gradient-to-r from-amber-500/25 via-purple-600/30 to-cyan-500/25 text-white border-2 border-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.3)]"
+                        ? isLight
+                          ? "bg-[#1E3A8A] text-white border-2 border-[#1E40AF] shadow-xs"
+                          : "bg-gradient-to-r from-amber-500/25 via-purple-600/30 to-cyan-500/25 text-white border-2 border-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.3)]"
+                        : isLight
+                        ? "bg-white text-slate-800 border border-slate-300 hover:border-indigo-500 hover:bg-indigo-50 hover:text-indigo-950"
                         : "bg-[#080712] text-slate-200 border border-white/20 hover:border-cyan-300 hover:text-white"
                     }`}
                   >
@@ -3068,7 +3564,7 @@ export default function ReportsAnalytics({
                       className="w-2 h-2 rounded-full"
                       style={{
                         backgroundColor: pal.hex,
-                        boxShadow: `0 0 8px ${pal.glow}`,
+                        boxShadow: isLight ? undefined : `0 0 8px ${pal.glow}`,
                       }}
                     />
                     <span>{dept.badge}</span>
@@ -3083,38 +3579,47 @@ export default function ReportsAnalytics({
             <button
               type="button"
               onClick={handleExportPDF}
-              className="px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-amber"
+              className={`px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition ${
+                isLight
+                  ? "bg-teal-700 hover:bg-teal-800 border border-teal-800 text-white shadow-xs"
+                  : "obsidian-btn obsidian-btn-amber"
+              }`}
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export Dept PDF</span>
             </button>
           </div>
 
-          {/* ROW A: COMPACT BRIGHT NEON BAR GRAPH (5 COLS) + 5-LINE STRUCTURED BRIEF (7 COLS) */}
+          {/* ROW A: COMPACT BAR GRAPH (5 COLS) + 5-LINE STRUCTURED BRIEF (7 COLS) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* LEFT (5 COLS): COMPACT, BRIGHT NEON BAR CHART (ZERO WASTED SPACE) */}
-            <div className="lg:col-span-5 p-5 rounded-2xl bg-gradient-to-b from-[#160F29] via-[#0E0A1D] to-[#080712] border-2 border-purple-400/65 hover:border-purple-300 shadow-[0_14px_34px_rgba(0,0,0,0.82)] transition flex flex-col justify-between space-y-3">
-              <div className="flex items-center justify-between gap-2">
+            {/* LEFT (5 COLS) */}
+            <div className="lg:col-span-5 p-5 rounded-2xl transition flex flex-col justify-between space-y-3 bg-gradient-to-b from-[#110C22] via-[#080712] to-[#040409] border-2 border-slate-700/85 hover:border-indigo-400 shadow-none">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-purple-200 block">
+                  <span className="text-[10px] font-black uppercase tracking-[0.2em] block text-purple-200">
                     CURRENT PERFORMANCE REPORT
                   </span>
-                  <h3 className="text-lg font-black text-white mt-0.5">
+                  <h3 className="text-lg font-black mt-0.5 text-white">
                     {activeDept?.badge}{" "}
                     <span className="text-purple-300">Metrics</span>
                   </h3>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-[11px] font-black font-mono bg-emerald-500/20 text-emerald-200 border border-emerald-400/60">
-                  {activeDeptActual}% Avg
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="px-2.5 py-1 rounded-full text-[10.5px] font-black font-mono border bg-amber-500/15 text-amber-200 border-amber-400/50">
+                    Goal {activeDeptTarget}%
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full text-[10.5px] font-black font-mono border bg-emerald-500/20 text-emerald-200 border-emerald-400/60">
+                    {activeDeptActual}% Avg
+                  </span>
+                </div>
               </div>
 
               <div className="w-full h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={activeDeptBarData}
-                    barCategoryGap="12%"
-                    margin={{ top: 26, right: 12, left: -16, bottom: 4 }}
+                    barCategoryGap="14%"
+                    margin={{ top: 26, right: 14, left: -16, bottom: 10 }}
                   >
                     <defs>
                       <linearGradient id="neonBarBlue" x1="0" y1="0" x2="0" y2="1">
@@ -3144,30 +3649,38 @@ export default function ReportsAnalytics({
                     </defs>
 
                     <CartesianGrid
-                      stroke="rgba(255, 255, 255, 0.12)"
+                      stroke="rgba(255, 255, 255, 0.1)"
+                      strokeDasharray="3 3"
                       vertical={false}
                     />
                     <XAxis
                       dataKey="name"
-                      tick={{ fill: "#FFFFFF", fontSize: 12, fontWeight: 700 }}
-                      axisLine={{ stroke: "rgba(255, 255, 255, 0.65)", strokeWidth: 1.5 }}
+                      interval={0}
+                      tick={{ fill: "#F8FAFC", fontSize: 10.5, fontWeight: 700 }}
+                      axisLine={{ stroke: "rgba(255, 255, 255, 0.45)", strokeWidth: 1.4 }}
                       tickLine={false}
                     />
                     <YAxis
                       domain={[0, 100]}
                       ticks={[0, 20, 40, 60, 80, 100]}
-                      tick={{ fill: "#F1F5F9", fontSize: 11, fontWeight: 600 }}
-                      axisLine={{ stroke: "rgba(255, 255, 255, 0.65)", strokeWidth: 1.5 }}
+                      tick={{ fill: "#CBD5E1", fontSize: 10.5, fontWeight: 600 }}
+                      axisLine={{ stroke: "rgba(255, 255, 255, 0.45)", strokeWidth: 1.4 }}
                       tickLine={false}
                     />
                     <Tooltip
-                      content={<ObsidianTooltip suffix="%" />}
+                      content={<ObsidianTooltip suffix="%" isLight={false} />}
                       cursor={{ fill: "rgba(255,255,255,0.06)" }}
+                    />
+                    <ReferenceLine
+                      y={activeDeptTarget}
+                      stroke="#FACC15"
+                      strokeDasharray="4 4"
+                      strokeWidth={1.6}
                     />
                     <Bar
                       dataKey="value"
                       name="Score"
-                      radius={[7, 7, 0, 0]}
+                      radius={[8, 8, 2, 2]}
                     >
                       {activeDeptBarData.map((_, idx) => {
                         const gradIds = [
@@ -3190,7 +3703,7 @@ export default function ReportsAnalytics({
                         position="top"
                         formatter={(val) => `${val}%`}
                         fill="#FFFFFF"
-                        fontSize={12}
+                        fontSize={11.5}
                         fontWeight={800}
                         offset={8}
                       />
@@ -3201,17 +3714,29 @@ export default function ReportsAnalytics({
             </div>
 
             {/* RIGHT (7 COLS): 5-LINE WELL-STRUCTURED DEPARTMENT INTELLIGENCE BRIEF */}
-            <div className="lg:col-span-7 p-5 sm:p-6 rounded-2xl bg-[#090814] border-2 border-cyan-400/55 hover:border-cyan-300 transition flex flex-col justify-between space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
+            <div
+              className={`lg:col-span-7 p-5 sm:p-6 rounded-2xl transition flex flex-col justify-between space-y-4 ${
+                isLight
+                  ? "bg-white border border-slate-200"
+                  : "bg-[#090814] border-2 border-cyan-400/55 hover:border-cyan-300"
+              }`}
+            >
+              <div className={`flex flex-wrap items-center justify-between gap-2 border-b pb-3 ${isLight ? "border-slate-200" : "border-white/15"}`}>
                 <div>
-                  <span className="text-[10.5px] font-black uppercase tracking-[0.22em] text-cyan-200 block">
+                  <span className={`text-[10.5px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-sky-700" : "text-cyan-200"}`}>
                     CURRENT DEPARTMENT BRIEF
                   </span>
-                  <h3 className="text-xl font-black text-white mt-0.5">
+                  <h3 className={`text-xl font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                     {activeDept?.title}
                   </h3>
                 </div>
-                <span className="px-3 py-1 rounded-xl bg-amber-500/20 border border-amber-300/60 text-xs font-black font-mono text-amber-200">
+                <span
+                  className={`px-3 py-1 rounded-xl border text-xs font-black font-mono ${
+                    isLight
+                      ? "bg-amber-50 border-amber-200 text-amber-800"
+                      : "bg-amber-500/20 border-amber-300/60 text-amber-200"
+                  }`}
+                >
                   {activeDeptUsers.length} Tracked Users
                 </span>
               </div>
@@ -3233,7 +3758,9 @@ export default function ReportsAnalytics({
                 const insightLines = [
                   {
                     label: "Executive Summary",
-                    accent: "text-cyan-200 border-cyan-400/45",
+                    accent: isLight
+                      ? "bg-sky-50 border-sky-200 text-sky-900"
+                      : "bg-[#0D1122] border-cyan-400/45 text-cyan-200",
                     text:
                       activeDept?.aiDeepDive?.aiSummary ||
                       activeDept?.metrics ||
@@ -3241,14 +3768,18 @@ export default function ReportsAnalytics({
                   },
                   {
                     label: "Leading Benchmark",
-                    accent: "text-emerald-200 border-emerald-400/45",
+                    accent: isLight
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                      : "bg-[#0D1122] border-emerald-400/45 text-emerald-200",
                     text: topBar
                       ? `${topBar.name} leads this department at ${topBar.value}% performance, setting the current pace for peers.`
                       : "Initial benchmark data is being collected.",
                   },
                   {
                     label: "Bottleneck Watch",
-                    accent: "text-rose-200 border-rose-400/45",
+                    accent: isLight
+                      ? "bg-rose-50 border-rose-200 text-rose-900"
+                      : "bg-[#0D1122] border-rose-400/45 text-rose-200",
                     text:
                       activeDept?.aiDeepDive?.highRiskAlert ||
                       (lowBar
@@ -3257,12 +3788,16 @@ export default function ReportsAnalytics({
                   },
                   {
                     label: "Cohort Activity Split",
-                    accent: "text-amber-200 border-amber-400/45",
+                    accent: isLight
+                      ? "bg-amber-50 border-amber-200 text-amber-900"
+                      : "bg-[#0D1122] border-amber-400/45 text-amber-200",
                     text: `${deptOnTime} member(s) are completing on time while ${deptDead} account(s) remain inactive or require a direct nudge.`,
                   },
                   {
                     label: "Recommended Next Action",
-                    accent: "text-purple-200 border-purple-400/45",
+                    accent: isLight
+                      ? "bg-indigo-50 border-indigo-200 text-indigo-900"
+                      : "bg-[#0D1122] border-purple-400/45 text-purple-200",
                     text:
                       activeDept?.aiDeepDive?.prescription ||
                       "Dispatch a targeted micro-video recap and quiz check-in to sustain momentum.",
@@ -3274,12 +3809,12 @@ export default function ReportsAnalytics({
                     {insightLines.map((line, i) => (
                       <div
                         key={i}
-                        className={`px-3.5 py-2.5 rounded-xl bg-[#0D1122] border-l-4 ${line.accent} border border-white/10`}
+                        className={`px-3.5 py-2.5 rounded-xl border ${line.accent}`}
                       >
                         <span className="text-[10px] font-black uppercase tracking-wider block opacity-95">
                           0{i + 1}. {line.label}
                         </span>
-                        <p className="text-xs sm:text-[13px] text-white font-medium leading-snug mt-0.5">
+                        <p className={`text-xs sm:text-[13px] font-medium leading-snug mt-0.5 ${isLight ? "text-slate-800" : "text-white"}`}>
                           {line.text}
                         </p>
                       </div>
@@ -3292,22 +3827,34 @@ export default function ReportsAnalytics({
 
           {/* ROW B: AI PRESCRIPTION BRIEF + POLYGON/AREA GRAPH WITH CURRENT / PREDICTED TOGGLE */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* LEFT (5 COLS): AI PRESCRIPTION CARD + MATCHING GOLD/CYAN BUTTONS */}
-            <div className="lg:col-span-5 p-5 rounded-2xl bg-gradient-to-br from-[#0F1B1D] via-[#0B1020] to-[#080712] border-2 border-emerald-400/55 hover:border-emerald-300 transition flex flex-col justify-between space-y-4">
+            {/* LEFT (5 COLS): AI PRESCRIPTION CARD */}
+            <div
+              className={`lg:col-span-5 p-5 rounded-2xl transition flex flex-col justify-between space-y-4 ${
+                isLight
+                  ? "bg-[#EFFBF5] border border-[#A7F3D0]"
+                  : "bg-gradient-to-br from-[#0F1B1D] via-[#0B1020] to-[#080712] border-2 border-emerald-400/55 hover:border-emerald-300"
+              }`}
+            >
               <div className="space-y-3">
-                <span className="text-[10.5px] font-black uppercase tracking-[0.2em] text-emerald-300 flex items-center gap-1.5">
+                <span className={`text-[10.5px] font-black uppercase tracking-[0.2em] flex items-center gap-1.5 ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>AI PRESCRIPTION ENGINE</span>
                 </span>
-                <h3 className="text-lg font-black text-white">
+                <h3 className={`text-lg font-black ${isLight ? "text-slate-900" : "text-white"}`}>
                   Recommended Intervention Plan
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-100 leading-relaxed font-medium">
+                <p className={`text-xs sm:text-sm leading-relaxed font-medium ${isLight ? "text-slate-700" : "text-slate-100"}`}>
                   {activeDept?.aiDeepDive?.prescription}
                 </p>
 
-                <div className="p-3.5 rounded-xl bg-[#070B16] border border-amber-400/50 text-xs text-amber-100 font-semibold leading-relaxed">
-                  <strong className="text-amber-300">AI Outcome Lift: </strong>+
+                <div
+                  className={`p-3.5 rounded-xl border text-xs font-semibold leading-relaxed ${
+                    isLight
+                      ? "bg-white border-amber-200 text-slate-800"
+                      : "bg-[#070B16] border-amber-400/50 text-amber-100"
+                  }`}
+                >
+                  <strong className={isLight ? "text-amber-800" : "text-amber-300"}>AI Outcome Lift: </strong>+
                   {predictedGain}% projected attainment gain when the prescription
                   is deployed across {activeDept?.badge}.
                 </div>
@@ -3319,7 +3866,11 @@ export default function ReportsAnalytics({
                   onClick={() =>
                     handleSendNudge(`${activeDept?.badge} AI prescription`)
                   }
-                  className="px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-emerald"
+                  className={`px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    isLight
+                      ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+                      : "obsidian-btn obsidian-btn-emerald"
+                  }`}
                 >
                   <Bell className="w-3.5 h-3.5" />
                   <span>Deploy Prescription</span>
@@ -3327,7 +3878,11 @@ export default function ReportsAnalytics({
                 <button
                   type="button"
                   onClick={openAiChatModal}
-                  className="px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-gold"
+                  className={`px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    isLight
+                      ? "bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950"
+                      : "obsidian-btn obsidian-btn-gold"
+                  }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Ask AI Co-Pilot</span>
@@ -3335,35 +3890,45 @@ export default function ReportsAnalytics({
               </div>
             </div>
 
-            {/* RIGHT (7 COLS): POLYGON / AREA GRAPH WITH TOP "CURRENT" VS "AI PREDICTED" TOGGLE */}
-            <div className="lg:col-span-7 p-5 rounded-2xl bg-[#090814] border-2 border-purple-400/55 hover:border-purple-300 transition flex flex-col justify-between space-y-4">
+            {/* RIGHT (7 COLS): POLYGON / AREA GRAPH */}
+            <div
+              className={`lg:col-span-7 p-5 rounded-2xl transition flex flex-col justify-between space-y-4 ${
+                isLight
+                  ? "bg-white border border-slate-200"
+                  : "bg-[#090814] border-2 border-purple-400/55 hover:border-purple-300"
+              }`}
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <span className="text-[10.5px] font-black uppercase tracking-[0.2em] text-cyan-200 flex items-center gap-1.5">
-                    <TrendingUp className="w-3.5 h-3.5 text-emerald-300" />
+                  <span className={`text-[10.5px] font-black uppercase tracking-[0.2em] flex items-center gap-1.5 ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
+                    <TrendingUp className={`w-3.5 h-3.5 ${isLight ? "text-emerald-600" : "text-emerald-300"}`} />
                     <span>
                       {deptViewMode === "predicted"
                         ? "AI PRESCRIPTION PREDICTED GRAPH"
                         : "CURRENT STAGE COVERAGE"}
                     </span>
                   </span>
-                  <h3 className="text-base sm:text-lg font-black text-white mt-0.5">
+                  <h3 className={`text-base sm:text-lg font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                     {deptViewMode === "predicted"
                       ? `${activeDept?.badge} — Predicted Uplift Trajectory`
                       : `${activeDept?.badge} — Current Distribution Polygon`}
                   </h3>
                 </div>
 
-                {/* Top Toggle: Current vs AI Predicted (plus Week/Month when Predicted) */}
+                {/* Top Toggle: Current vs AI Predicted */}
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1 bg-[#060711] p-1 rounded-xl border border-cyan-400/50">
+                  <div
+                    className={`flex items-center gap-1 p-1 rounded-xl border ${
+                      isLight ? "bg-slate-100 border-slate-200" : "bg-[#060711] border-cyan-400/50"
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => setDeptViewMode("current")}
                       className={`px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer transition ${
                         deptViewMode === "current"
-                          ? "bg-cyan-400 text-slate-950"
-                          : "text-slate-200 hover:text-white"
+                          ? isLight ? "bg-blue-700 text-white shadow-xs" : "bg-cyan-400 text-slate-950"
+                          : isLight ? "bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-900" : "text-slate-200 hover:text-white"
                       }`}
                     >
                       Current
@@ -3373,8 +3938,8 @@ export default function ReportsAnalytics({
                       onClick={() => setDeptViewMode("predicted")}
                       className={`px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer transition ${
                         deptViewMode === "predicted"
-                          ? "bg-emerald-400 text-slate-950"
-                          : "text-slate-200 hover:text-white"
+                          ? isLight ? "bg-teal-700 text-white shadow-xs" : "bg-emerald-400 text-slate-950"
+                          : isLight ? "bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-900" : "text-slate-200 hover:text-white"
                       }`}
                     >
                       AI Predicted
@@ -3382,14 +3947,18 @@ export default function ReportsAnalytics({
                   </div>
 
                   {deptViewMode === "predicted" && (
-                    <div className="flex items-center gap-1 bg-[#060711] p-1 rounded-xl border border-amber-400/45">
+                    <div
+                      className={`flex items-center gap-1 p-1 rounded-xl border ${
+                        isLight ? "bg-slate-100 border-slate-200" : "bg-[#060711] border-amber-400/45"
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() => setPrescriptionHorizon("week")}
                         className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer transition ${
                           prescriptionHorizon === "week"
-                            ? "bg-amber-400 text-slate-950"
-                            : "text-slate-300 hover:text-white"
+                            ? isLight ? "bg-indigo-700 text-white shadow-xs" : "bg-amber-400 text-slate-950"
+                            : isLight ? "bg-white text-slate-700 hover:bg-indigo-50 hover:text-indigo-900" : "text-slate-300 hover:text-white"
                         }`}
                       >
                         A Week
@@ -3399,8 +3968,8 @@ export default function ReportsAnalytics({
                         onClick={() => setPrescriptionHorizon("month")}
                         className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer transition ${
                           prescriptionHorizon === "month"
-                            ? "bg-amber-400 text-slate-950"
-                            : "text-slate-300 hover:text-white"
+                            ? isLight ? "bg-indigo-700 text-white shadow-xs" : "bg-amber-400 text-slate-950"
+                            : isLight ? "bg-white text-slate-700 hover:bg-indigo-50 hover:text-indigo-900" : "text-slate-300 hover:text-white"
                         }`}
                       >
                         A Month
@@ -3419,41 +3988,41 @@ export default function ReportsAnalytics({
                     >
                       <defs>
                         <linearGradient id="rxPredFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10B981" stopOpacity={0.55} />
-                          <stop offset="95%" stopColor="#10B981" stopOpacity={0.04} />
+                          <stop offset="5%" stopColor={isLight ? "#059669" : "#10B981"} stopOpacity={isLight ? 0.35 : 0.55} />
+                          <stop offset="95%" stopColor={isLight ? "#059669" : "#10B981"} stopOpacity={0.04} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid stroke="#1E1A36" strokeDasharray="3 3" vertical={false} />
+                      <CartesianGrid stroke={isLight ? "#E2E8F0" : "#1E1A36"} strokeDasharray="3 3" vertical={false} />
                       <XAxis
                         dataKey="step"
-                        tick={{ fill: "#FFFFFF", fontSize: 11, fontWeight: 700 }}
-                        axisLine={{ stroke: "rgba(255,255,255,0.2)" }}
+                        tick={{ fill: isLight ? "#475569" : "#FFFFFF", fontSize: 11, fontWeight: 700 }}
+                        axisLine={{ stroke: isLight ? "#CBD5E1" : "rgba(255,255,255,0.2)" }}
                         tickLine={false}
                       />
                       <YAxis
                         domain={[0, 100]}
-                        tick={{ fill: "#CBD5E1", fontSize: 10.5 }}
+                        tick={{ fill: isLight ? "#64748B" : "#CBD5E1", fontSize: 10.5 }}
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Tooltip content={<ObsidianTooltip suffix="%" />} />
+                      <Tooltip content={<ObsidianTooltip suffix="%" isLight={isLight} />} />
                       <Line
                         type="monotone"
                         dataKey="baseline"
                         name="Current Baseline"
-                        stroke="#94A3B8"
+                        stroke={isLight ? "#64748B" : "#94A3B8"}
                         strokeWidth={2}
                         strokeDasharray="5 5"
-                        dot={{ r: 3.5, fill: "#94A3B8" }}
+                        dot={{ r: 3.5, fill: isLight ? "#64748B" : "#94A3B8" }}
                       />
                       <Area
                         type="monotone"
                         dataKey="aiPredicted"
                         name="AI Predicted Score"
-                        stroke="#34D399"
+                        stroke={isLight ? "#059669" : "#34D399"}
                         strokeWidth={3.2}
                         fill="url(#rxPredFill)"
-                        dot={{ r: 4.5, fill: "#34D399", stroke: "#FFFFFF", strokeWidth: 1.5 }}
+                        dot={{ r: 4.5, fill: isLight ? "#059669" : "#34D399", stroke: "#FFFFFF", strokeWidth: 1.5 }}
                       />
                     </AreaChart>
                   ) : (
@@ -3463,20 +4032,20 @@ export default function ReportsAnalytics({
                       outerRadius="70%"
                       data={adjacentPolygonSeries}
                     >
-                      <PolarGrid stroke="#312952" />
+                      <PolarGrid stroke={isLight ? "#CBD5E1" : "#312952"} />
                       <PolarAngleAxis
                         dataKey="stage"
-                        tick={{ fill: "#FFFFFF", fontSize: 11, fontWeight: 700 }}
+                        tick={{ fill: isLight ? "#334155" : "#FFFFFF", fontSize: 11, fontWeight: 700 }}
                       />
                       <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-                      <Tooltip content={<ObsidianTooltip suffix="%" />} />
+                      <Tooltip content={<ObsidianTooltip suffix="%" isLight={isLight} />} />
                       <Radar
                         name="Current Score"
                         dataKey="aiScore"
-                        stroke="#22D3EE"
+                        stroke={isLight ? "#0284C7" : "#22D3EE"}
                         strokeWidth={2.8}
-                        fill="#0EA5E9"
-                        fillOpacity={0.42}
+                        fill={isLight ? "#0284C7" : "#0EA5E9"}
+                        fillOpacity={isLight ? 0.25 : 0.42}
                       />
                     </RadarChart>
                   )}
@@ -3484,19 +4053,28 @@ export default function ReportsAnalytics({
               </div>
             </div>
           </div>
+        </section>
 
-          {/* ROW C: CANDIDATE-ATTRITION STYLE USER TABS FOR THIS DEPARTMENT */}
-          <div className="dim-plum-users-vault rounded-3xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3.5">
+        {/* ===================================================================
+            ROW 5 (SEPARATE WHITE TAB 5): CORPORATE & USERS PERSONNEL COHORT
+        =================================================================== */}
+        <section
+          className={`rounded-3xl p-5 sm:p-6 space-y-4 ${
+            isLight
+              ? "bg-white border border-slate-200/90 shadow-[0_6px_22px_rgba(15,23,42,0.05)]"
+              : "dim-plum-users-vault"
+          }`}
+        >
+            <div className={`flex flex-wrap items-center justify-between gap-2 border-b pb-3.5 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div>
-                <span className="text-[10.5px] font-black uppercase tracking-[0.22em] text-amber-200 block">
-                  DEPARTMENT PERSONNEL &amp; CANDIDATE TABS ({activeDeptUsers.length})
+                <span className={`text-[10.5px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-indigo-700" : "text-amber-200"}`}>
+                  CORPORATE &amp; USERS COHORT • {activeDept?.badge} ({activeDeptUsers.length})
                 </span>
-                <h3 className="text-lg font-black text-white mt-0.5">
+                <h3 className={`text-lg font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                   Users in {activeDept?.badge}
                 </h3>
               </div>
-              <span className="text-xs text-slate-200 font-semibold">
+              <span className={`text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-200"}`}>
                 Click any user tab for Videos/Quizzes graph, AI Prescription,
                 Nudge &amp; Candidate Attrition
               </span>
@@ -3505,16 +4083,30 @@ export default function ReportsAnalytics({
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {activeDeptUsers.map((u, idx) => {
                 const accentIdx = idx % 5;
+                const lightTabAccents = [
+                  { card: "bg-white border border-sky-200 hover:border-sky-400 shadow-xs", avatar: "bg-sky-700 text-white", cta: "bg-sky-50 border border-sky-200 text-sky-800" },
+                  { card: "bg-white border border-amber-200 hover:border-amber-400 shadow-xs", avatar: "bg-amber-700 text-white", cta: "bg-amber-50 border border-amber-200 text-amber-800" },
+                  { card: "bg-white border border-indigo-200 hover:border-indigo-400 shadow-xs", avatar: "bg-indigo-700 text-white", cta: "bg-indigo-50 border border-indigo-200 text-indigo-800" },
+                  { card: "bg-white border border-emerald-200 hover:border-emerald-400 shadow-xs", avatar: "bg-emerald-700 text-white", cta: "bg-emerald-50 border border-emerald-200 text-emerald-800" },
+                  { card: "bg-white border border-rose-200 hover:border-rose-400 shadow-xs", avatar: "bg-rose-700 text-white", cta: "bg-rose-50 border border-rose-200 text-rose-800" },
+                ][accentIdx];
+
                 const tabCls = userTabVariants[accentIdx];
                 const btnCls = `obsidian-btn ${userBtnVariants[accentIdx]}`;
                 const isDead = u.status === "Dead / Inactive";
-                const statusBtnCls = `obsidian-btn ${
-                  isDead
-                    ? "obsidian-btn-rose"
+                const statusBtnCls = isLight
+                  ? isDead
+                    ? "bg-rose-50 border border-rose-200 text-rose-800"
                     : u.status === "On-Time"
-                    ? "obsidian-btn-emerald"
-                    : "obsidian-btn-amber"
-                }`;
+                    ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                    : "bg-amber-50 border border-amber-200 text-amber-800"
+                  : `obsidian-btn ${
+                      isDead
+                        ? "obsidian-btn-rose"
+                        : u.status === "On-Time"
+                        ? "obsidian-btn-emerald"
+                        : "obsidian-btn-amber"
+                    }`;
 
                 return (
                   <div
@@ -3528,65 +4120,93 @@ export default function ReportsAnalytics({
                       });
                       setActiveModal("user_detail");
                     }}
-                    className={`cursor-pointer group rounded-3xl p-5 flex flex-col justify-between space-y-4 select-none ${tabCls}`}
+                    className={`cursor-pointer group rounded-3xl p-5 flex flex-col justify-between space-y-4 select-none transition ${
+                      isLight ? lightTabAccents.card : tabCls
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-11 h-11 rounded-2xl font-black text-xs flex items-center justify-center shrink-0 ${btnCls}`}
+                          className={`w-11 h-11 rounded-2xl font-black text-xs flex items-center justify-center shrink-0 ${
+                            isLight ? lightTabAccents.avatar : btnCls
+                          }`}
                         >
                           {u.name.slice(0, 2).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <h4 className="text-sm sm:text-[15px] font-black text-white group-hover:text-amber-200 transition truncate">
+                          <h4
+                            className={`text-sm sm:text-[15px] font-black transition truncate ${
+                              isLight ? "text-slate-900 group-hover:text-indigo-700" : "text-white group-hover:text-amber-200"
+                            }`}
+                          >
                             {u.name}
                           </h4>
-                          <span className="text-[11.5px] text-slate-200 block truncate">
+                          <span className={`text-[11.5px] block truncate ${isLight ? "text-slate-600" : "text-slate-200"}`}>
                             {u.email}
                           </span>
                         </div>
                       </div>
 
-                      <span className="px-3 py-1 rounded-full text-[10px] font-black shrink-0 obsidian-btn obsidian-btn-slate">
+                      <span
+                        className={`px-3 py-1 rounded-full text-[10px] font-black shrink-0 ${
+                          isLight
+                            ? "bg-slate-100 border border-slate-200 text-slate-700"
+                            : "obsidian-btn obsidian-btn-slate"
+                        }`}
+                      >
                         {u.role}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                      <div className="p-2.5 rounded-2xl bg-[#070B16]/92 border border-purple-300/65">
-                        <span className="text-[10px] text-slate-300 font-bold block">
+                      <div
+                        className={`p-2.5 rounded-2xl border ${
+                          isLight ? "bg-[#F4F5FF] border-indigo-200" : "bg-[#070B16]/92 border-purple-300/65"
+                        }`}
+                      >
+                        <span className={`text-[10px] font-bold block ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                           Videos
                         </span>
-                        <span className="font-black text-purple-200 font-mono">
+                        <span className={`font-black font-mono ${isLight ? "text-indigo-800" : "text-purple-200"}`}>
                           {u.videosCompleted}/{u.totalVideos}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-2xl bg-[#070B16]/92 border border-cyan-300/65">
-                        <span className="text-[10px] text-slate-300 font-bold block">
+                      <div
+                        className={`p-2.5 rounded-2xl border ${
+                          isLight ? "bg-[#EFF8FF] border-sky-200" : "bg-[#070B16]/92 border-cyan-300/65"
+                        }`}
+                      >
+                        <span className={`text-[10px] font-bold block ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                           Quizzes
                         </span>
-                        <span className="font-black text-cyan-200 font-mono">
+                        <span className={`font-black font-mono ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
                           {u.quizzesCompleted}/{u.totalQuizzes}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-2xl bg-[#070B16]/92 border border-amber-300/65">
-                        <span className="text-[10px] text-slate-300 font-bold block">
+                      <div
+                        className={`p-2.5 rounded-2xl border ${
+                          isLight ? "bg-[#FEF9EC] border-amber-200" : "bg-[#070B16]/92 border-amber-300/65"
+                        }`}
+                      >
+                        <span className={`text-[10px] font-bold block ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                           Curos
                         </span>
-                        <span className="font-black text-amber-200 font-mono">
+                        <span className={`font-black font-mono ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                           🪙 {u.curos}
                         </span>
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-white/15 flex items-center justify-between gap-2">
+                    <div className={`pt-2 border-t flex items-center justify-between gap-2 ${isLight ? "border-slate-200" : "border-white/15"}`}>
                       <span
                         className={`px-3 py-1 rounded-full text-[10.5px] font-black ${statusBtnCls}`}
                       >
                         {isDead ? "Dead / Inactive" : u.status}
                       </span>
                       <span
-                        className={`px-3.5 py-1 rounded-full text-[10.5px] font-black ${btnCls}`}
+                        className={`px-3.5 py-1 rounded-full text-[10.5px] font-black ${
+                          isLight ? lightTabAccents.cta : btnCls
+                        }`}
                       >
                         {u.isCandidate ? "Report + Attrition →" : "Inspect →"}
                       </span>
@@ -3595,7 +4215,6 @@ export default function ReportsAnalytics({
                 );
               })}
             </div>
-          </div>
         </section>
       </div>
 
@@ -3607,32 +4226,32 @@ export default function ReportsAnalytics({
       {exportModalOpen && (
         <div
           onClick={() => setExportModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-3xl p-6 bg-[#0B1020] modal-tab-border-amber text-white space-y-5 shadow-2xl"
+            className={`w-full max-w-xl rounded-3xl p-6 space-y-5 shadow-2xl ${modalShell("amber")}`}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-3.5">
+            <div className={`flex items-center justify-between border-b pb-3.5 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div>
-                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-200 block">
+                <span className={`text-[10px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                   EXECUTIVE REPORT GENERATOR
                 </span>
-                <h3 className="text-xl font-black text-white mt-0.5">
+                <h3 className={`text-xl font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                   PDF Dossier &amp; CSV Structure
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setExportModalOpen(false)}
-                className="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/20 flex items-center justify-center cursor-pointer"
+                className={modalCloseBtnCls}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-4 rounded-2xl modal-tab-border-cyan space-y-2 text-xs text-slate-100 leading-relaxed">
-              <p className="font-black uppercase tracking-wider text-cyan-200">
+            <div className={`p-4 rounded-2xl ${modalSubCard("cyan")} space-y-2 text-xs leading-relaxed ${isLight ? "text-slate-700" : "text-slate-100"}`}>
+              <p className={`font-black uppercase tracking-wider ${isLight ? "text-sky-900" : "text-cyan-200"}`}>
                 Included Automatically in Both Exports:
               </p>
               <ul className="space-y-1.5 font-medium">
@@ -3664,7 +4283,11 @@ export default function ReportsAnalytics({
                   handleExportCSV();
                   setExportModalOpen(false);
                 }}
-                className="py-3 rounded-2xl text-xs font-black inline-flex items-center justify-center gap-2 cursor-pointer obsidian-btn obsidian-btn-emerald"
+                className={`py-3 rounded-2xl text-xs font-black inline-flex items-center justify-center gap-2 cursor-pointer transition ${
+                  isLight
+                    ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+                    : "obsidian-btn obsidian-btn-emerald"
+                }`}
               >
                 <FileSpreadsheet className="w-4 h-4" />
                 <span>Download 4-Section CSV</span>
@@ -3675,7 +4298,11 @@ export default function ReportsAnalytics({
                   handleExportPDF();
                   setExportModalOpen(false);
                 }}
-                className="py-3 rounded-2xl text-xs font-black inline-flex items-center justify-center gap-2 cursor-pointer obsidian-btn obsidian-btn-gold"
+                className={`py-3 rounded-2xl text-xs font-black inline-flex items-center justify-center gap-2 cursor-pointer transition ${
+                  isLight
+                    ? "bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
+                    : "obsidian-btn obsidian-btn-gold"
+                }`}
               >
                 <FileText className="w-4 h-4" />
                 <span>Generate Visual PDF</span>
@@ -3689,29 +4316,33 @@ export default function ReportsAnalytics({
       {activeModal === "programs" && (
         <div
           onClick={() => setActiveModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4 overflow-y-auto"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl rounded-3xl p-6 bg-[#0B1020] modal-tab-border-purple shadow-2xl space-y-5 my-auto"
+            className={`w-full max-w-4xl rounded-3xl p-6 shadow-2xl space-y-5 my-auto ${modalShell("purple")}`}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-4">
+            <div className={`flex items-center justify-between gap-3 border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div className="flex items-center gap-3">
                 {selectedProgramInModal && (
                   <button
                     type="button"
                     onClick={() => setSelectedProgramInModal(null)}
-                    className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white inline-flex items-center gap-1 cursor-pointer"
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition ${
+                      isLight
+                        ? "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800"
+                        : "bg-white/10 hover:bg-white/20 border-white/20 text-white"
+                    }`}
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>All Programs</span>
                   </button>
                 )}
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-[0.22em] text-purple-200 block">
+                  <span className={`text-[10px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-indigo-700" : "text-purple-200"}`}>
                     KPI 01 • CURRICULUM INVENTORY
                   </span>
-                  <h3 className="text-xl font-black text-white">
+                  <h3 className={`text-xl font-black ${isLight ? "text-slate-900" : "text-white"}`}>
                     {selectedProgramInModal
                       ? `${selectedProgramInModal.title} — Modules & Quizzes`
                       : `All Active Programs (${programs.length})`}
@@ -3721,7 +4352,7 @@ export default function ReportsAnalytics({
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center cursor-pointer"
+                className={modalCloseBtnCls}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3739,32 +4370,40 @@ export default function ReportsAnalytics({
                     <div
                       key={prog.id}
                       onClick={() => setSelectedProgramInModal(prog)}
-                      className="cursor-pointer p-5 rounded-2xl modal-tab-border-cyan hover:border-amber-300 transition space-y-3"
+                      className={`cursor-pointer p-5 rounded-2xl transition space-y-3 ${modalSubCard("cyan")} ${
+                        isLight ? "hover:border-sky-400" : "hover:border-amber-300"
+                      }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-200 border border-emerald-400/50">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                            isLight
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : "bg-emerald-500/20 text-emerald-200 border-emerald-400/50"
+                          }`}
+                        >
                           {prog.status}
                         </span>
-                        <span className="text-xs font-bold text-slate-300">
+                        <span className={`text-xs font-bold ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                           {prog.category}
                         </span>
                       </div>
-                      <h4 className="text-lg font-black text-white">{prog.title}</h4>
+                      <h4 className={`text-lg font-black ${isLight ? "text-slate-900" : "text-white"}`}>{prog.title}</h4>
                       <div className="grid grid-cols-2 gap-2.5 text-xs">
-                        <div className="p-3 rounded-xl bg-black/50 border border-cyan-400/40">
-                          <span className="text-[10px] text-slate-300 block">Modules</span>
-                          <span className="text-lg font-black text-cyan-200 font-mono">
+                        <div className={`p-3 rounded-xl border ${isLight ? "bg-white border-sky-200" : "bg-black/50 border-cyan-400/40"}`}>
+                          <span className={`text-[10px] block ${isLight ? "text-slate-600" : "text-slate-300"}`}>Modules</span>
+                          <span className={`text-lg font-black font-mono ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
                             {modCount}
                           </span>
                         </div>
-                        <div className="p-3 rounded-xl bg-black/50 border border-amber-400/40">
-                          <span className="text-[10px] text-slate-300 block">Quizzes</span>
-                          <span className="text-lg font-black text-amber-200 font-mono">
+                        <div className={`p-3 rounded-xl border ${isLight ? "bg-white border-amber-200" : "bg-black/50 border-amber-400/40"}`}>
+                          <span className={`text-[10px] block ${isLight ? "text-slate-600" : "text-slate-300"}`}>Quizzes</span>
+                          <span className={`text-lg font-black font-mono ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                             {quizCount}
                           </span>
                         </div>
                       </div>
-                      <span className="text-xs font-extrabold text-amber-200 inline-flex items-center gap-1 pt-1">
+                      <span className={`text-xs font-extrabold inline-flex items-center gap-1 pt-1 ${isLight ? "text-indigo-700" : "text-amber-200"}`}>
                         <span>Click to inspect modules &amp; quizzes</span>
                         <ChevronRight className="w-4 h-4" />
                       </span>
@@ -3775,30 +4414,30 @@ export default function ReportsAnalytics({
             ) : (
               <div className="space-y-4">
                 <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="p-3.5 rounded-2xl modal-tab-border-cyan">
-                    <span className="text-[10px] text-cyan-200 uppercase font-bold block">
+                  <div className={`p-3.5 rounded-2xl ${modalSubCard("cyan")}`}>
+                    <span className={`text-[10px] uppercase font-bold block ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
                       Total Modules
                     </span>
-                    <span className="text-2xl font-black text-white font-mono">
+                    <span className={`text-2xl font-black font-mono ${isLight ? "text-slate-900" : "text-white"}`}>
                       {selectedProgramInModal.modules?.length || 0}
                     </span>
                   </div>
-                  <div className="p-3.5 rounded-2xl modal-tab-border-amber">
-                    <span className="text-[10px] text-amber-200 uppercase font-bold block">
+                  <div className={`p-3.5 rounded-2xl ${modalSubCard("amber")}`}>
+                    <span className={`text-[10px] uppercase font-bold block ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                       Total Quizzes
                     </span>
-                    <span className="text-2xl font-black text-white font-mono">
+                    <span className={`text-2xl font-black font-mono ${isLight ? "text-slate-900" : "text-white"}`}>
                       {(selectedProgramInModal.modules || []).reduce(
                         (s, m) => s + Number(m.quizzes || 0),
                         0
                       )}
                     </span>
                   </div>
-                  <div className="p-3.5 rounded-2xl modal-tab-border-emerald">
-                    <span className="text-[10px] text-emerald-200 uppercase font-bold block">
+                  <div className={`p-3.5 rounded-2xl ${modalSubCard("emerald")}`}>
+                    <span className={`text-[10px] uppercase font-bold block ${isLight ? "text-emerald-800" : "text-emerald-200"}`}>
                       Completion
                     </span>
-                    <span className="text-2xl font-black text-white font-mono">
+                    <span className={`text-2xl font-black font-mono ${isLight ? "text-slate-900" : "text-white"}`}>
                       {selectedProgramInModal.completionPct}%
                     </span>
                   </div>
@@ -3808,27 +4447,49 @@ export default function ReportsAnalytics({
                   {(selectedProgramInModal.modules || []).map((mod, idx) => (
                     <div
                       key={mod.id || idx}
-                      className="p-4 rounded-2xl bg-[#12162A] border border-purple-400/50 flex flex-wrap items-center justify-between gap-3"
+                      className={`p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${
+                        isLight
+                          ? "bg-slate-50 border-slate-200"
+                          : "bg-[#12162A] border-purple-400/50"
+                      }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-9 h-9 rounded-xl bg-purple-500/25 border border-purple-300/60 text-white text-xs font-black font-mono flex items-center justify-center shrink-0">
+                        <span
+                          className={`w-9 h-9 rounded-xl border text-xs font-black font-mono flex items-center justify-center shrink-0 ${
+                            isLight
+                              ? "bg-indigo-900 border-indigo-900 text-white"
+                              : "bg-purple-500/25 border-purple-300/60 text-white"
+                          }`}
+                        >
                           {String(idx + 1).padStart(2, "0")}
                         </span>
                         <div className="min-w-0">
-                          <h5 className="text-sm font-black text-white truncate">
+                          <h5 className={`text-sm font-black truncate ${isLight ? "text-slate-900" : "text-white"}`}>
                             {mod.title}
                           </h5>
-                          <span className="text-xs text-slate-300 font-semibold">
+                          <span className={`text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                             Avg Quiz Mastery: {mod.avgScore ?? 78}%
                           </span>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 text-xs font-mono font-black">
-                        <span className="px-3 py-1 rounded-lg bg-cyan-500/20 border border-cyan-300/60 text-cyan-100 inline-flex items-center gap-1">
+                        <span
+                          className={`px-3 py-1 rounded-lg border inline-flex items-center gap-1 ${
+                            isLight
+                              ? "bg-sky-50 border-sky-200 text-sky-900"
+                              : "bg-cyan-500/20 border-cyan-300/60 text-cyan-100"
+                          }`}
+                        >
                           <PlayCircle className="w-3.5 h-3.5" />
                           {mod.videos} Video
                         </span>
-                        <span className="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-300/60 text-amber-100 inline-flex items-center gap-1">
+                        <span
+                          className={`px-3 py-1 rounded-lg border inline-flex items-center gap-1 ${
+                            isLight
+                              ? "bg-amber-50 border-amber-200 text-amber-900"
+                              : "bg-amber-500/20 border-amber-300/60 text-amber-100"
+                          }`}
+                        >
                           <HelpCircle className="w-3.5 h-3.5" />
                           {mod.quizzes} Quiz
                         </span>
@@ -3846,58 +4507,58 @@ export default function ReportsAnalytics({
       {activeModal === "users" && (
         <div
           onClick={() => setActiveModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4 overflow-y-auto"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl rounded-3xl p-6 bg-[#0B1020] modal-tab-border-cyan space-y-5 my-auto"
+            className={`w-full max-w-3xl rounded-3xl p-6 space-y-5 my-auto shadow-2xl ${modalShell("cyan")}`}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-4">
+            <div className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div>
-                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-cyan-200 block">
+                <span className={`text-[10px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
                   KPI 02 • USER DEMOGRAPHICS
                 </span>
-                <h3 className="text-xl font-black text-white mt-0.5">
+                <h3 className={`text-xl font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                   Staff &amp; Candidates Cohort Breakdown
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center cursor-pointer"
+                className={modalCloseBtnCls}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-5 rounded-2xl modal-tab-border-cyan space-y-2">
-                <span className="text-xs font-black uppercase tracking-wider text-cyan-200 block">
+              <div className={`p-5 rounded-2xl ${modalSubCard("cyan")} space-y-2`}>
+                <span className={`text-xs font-black uppercase tracking-wider block ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
                   Staff &amp; Hub Leaders
                 </span>
-                <span className="text-4xl font-black text-white font-mono block">
+                <span className={`text-4xl font-black font-mono block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {tc.staff_count || 11}
                 </span>
-                <p className="text-xs text-slate-200">
+                <p className={`text-xs ${isLight ? "text-slate-700" : "text-slate-200"}`}>
                   Master Admins, Head Office Staff, Team Leaders, and Franchise Partners.
                 </p>
               </div>
-              <div className="p-5 rounded-2xl modal-tab-border-purple space-y-2">
-                <span className="text-xs font-black uppercase tracking-wider text-purple-200 block">
+              <div className={`p-5 rounded-2xl ${modalSubCard("purple")} space-y-2`}>
+                <span className={`text-xs font-black uppercase tracking-wider block ${isLight ? "text-indigo-800" : "text-purple-200"}`}>
                   Candidates &amp; Learners
                 </span>
-                <span className="text-4xl font-black text-white font-mono block">
+                <span className={`text-4xl font-black font-mono block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {tc.student_count || 12}
                 </span>
-                <p className="text-xs text-slate-200">
+                <p className={`text-xs ${isLight ? "text-slate-700" : "text-slate-200"}`}>
                   Enrolled franchise employees and candidates tracked for retention &amp; certification.
                 </p>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl modal-tab-border-amber space-y-2">
+            <div className={`p-4 rounded-2xl ${modalSubCard("amber")} space-y-2`}>
               <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-cyan-200">
+                <span className={isLight ? "text-sky-800" : "text-cyan-200"}>
                   Staff (
                   {Math.round(
                     ((tc.staff_count || 11) /
@@ -3906,7 +4567,7 @@ export default function ReportsAnalytics({
                   )}
                   %)
                 </span>
-                <span className="text-purple-200">
+                <span className={isLight ? "text-indigo-800" : "text-purple-200"}>
                   Candidates (
                   {Math.round(
                     ((tc.student_count || 12) /
@@ -3916,7 +4577,7 @@ export default function ReportsAnalytics({
                   %)
                 </span>
               </div>
-              <div className="w-full h-3 rounded-full bg-black/70 overflow-hidden flex">
+              <div className={`w-full h-3 rounded-full overflow-hidden flex ${isLight ? "bg-slate-200" : "bg-black/70"}`}>
                 <div
                   className="h-full bg-gradient-to-r from-cyan-400 to-blue-500"
                   style={{
@@ -3938,52 +4599,52 @@ export default function ReportsAnalytics({
       {activeModal === "curos" && (
         <div
           onClick={() => setActiveModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4 overflow-y-auto"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl rounded-3xl p-6 bg-[#0B1020] modal-tab-border-amber space-y-5 my-auto"
+            className={`w-full max-w-3xl rounded-3xl p-6 space-y-5 my-auto shadow-2xl ${modalShell("amber")}`}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-4">
+            <div className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div>
-                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-200 block">
+                <span className={`text-[10px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                   KPI 03 • CURO &amp; REWARDS ECONOMY
                 </span>
-                <h3 className="text-xl font-black text-white mt-0.5">
+                <h3 className={`text-xl font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                   Gamification Treasury &amp; Medal Circulation
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center cursor-pointer"
+                className={modalCloseBtnCls}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="p-4 rounded-2xl modal-tab-border-amber">
-                <span className="text-[10px] font-bold uppercase text-amber-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("amber")}`}>
+                <span className={`text-[10px] font-bold uppercase block ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                   Total Circulation
                 </span>
-                <span className="text-2xl font-black text-white font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {(tc.curos_in_circulation || 510).toLocaleString()}
                 </span>
               </div>
-              <div className="p-4 rounded-2xl modal-tab-border-purple">
-                <span className="text-[10px] font-bold uppercase text-purple-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("purple")}`}>
+                <span className={`text-[10px] font-bold uppercase block ${isLight ? "text-indigo-800" : "text-purple-200"}`}>
                   Medals Unlocked
                 </span>
-                <span className="text-2xl font-black text-white font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {tc.medals_unlocked ?? 18}
                 </span>
               </div>
-              <div className="p-4 rounded-2xl modal-tab-border-emerald">
-                <span className="text-[10px] font-bold uppercase text-emerald-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("emerald")}`}>
+                <span className={`text-[10px] font-bold uppercase block ${isLight ? "text-emerald-800" : "text-emerald-200"}`}>
                   Avg / Active User
                 </span>
-                <span className="text-2xl font-black text-white font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {Math.round(
                     (tc.curos_in_circulation || 510) / Math.max(1, healthStats.onTimeCount)
                   )}
@@ -3992,7 +4653,7 @@ export default function ReportsAnalytics({
             </div>
 
             <div className="space-y-2.5">
-              <span className="text-xs font-black uppercase tracking-wider text-amber-200 block">
+              <span className={`text-xs font-black uppercase tracking-wider block ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                 Top Curo &amp; Medal Earners
               </span>
               {[...users]
@@ -4001,18 +4662,22 @@ export default function ReportsAnalytics({
                 .map((u, idx) => (
                   <div
                     key={u.id}
-                    className="p-3.5 rounded-xl bg-[#070B16] border border-amber-400/40 flex items-center justify-between text-xs"
+                    className={`p-3.5 rounded-xl border flex items-center justify-between text-xs ${
+                      isLight
+                        ? "bg-amber-50/50 border-amber-200"
+                        : "bg-[#070B16] border-amber-400/40"
+                    }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <span className="w-7 h-7 rounded-lg bg-amber-400 text-slate-950 font-black flex items-center justify-center">
                         #{idx + 1}
                       </span>
-                      <span className="font-bold text-white">{u.name}</span>
-                      <span className="text-slate-300">({u.role})</span>
+                      <span className={`font-bold ${isLight ? "text-slate-900" : "text-white"}`}>{u.name}</span>
+                      <span className={isLight ? "text-slate-600" : "text-slate-300"}>({u.role})</span>
                     </div>
                     <div className="flex items-center gap-3 font-mono font-black">
-                      <span className="text-amber-200">{u.curos} Curos</span>
-                      <span className="text-purple-200">{u.medals} Medals</span>
+                      <span className={isLight ? "text-amber-800" : "text-amber-200"}>{u.curos} Curos</span>
+                      <span className={isLight ? "text-indigo-700" : "text-purple-200"}>{u.medals} Medals</span>
                     </div>
                   </div>
                 ))}
@@ -4025,22 +4690,28 @@ export default function ReportsAnalytics({
       {activeModal === "health" && (
         <div
           onClick={() => setActiveModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4 overflow-y-auto"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl rounded-3xl p-6 bg-[#0B1020] modal-tab-border-rose space-y-5 my-auto"
+            className={`w-full max-w-4xl rounded-3xl p-6 space-y-5 my-auto shadow-2xl ${modalShell("rose")}`}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-4">
+            <div className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-400/70 flex items-center justify-center">
-                  <HeartPulse className="w-6 h-6 text-rose-300 animate-heart-pulse" />
+                <div
+                  className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${
+                    isLight
+                      ? "bg-rose-50 border-rose-200"
+                      : "bg-rose-500/20 border-rose-400/70"
+                  }`}
+                >
+                  <HeartPulse className={`w-6 h-6 ${isLight ? "text-rose-600" : "text-rose-300 animate-heart-pulse"}`} />
                 </div>
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-[0.22em] text-rose-200 block">
+                  <span className={`text-[10px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-rose-800" : "text-rose-200"}`}>
                     KPI 04 • BIOMETRIC PLATFORM VITALITY STUDY
                   </span>
-                  <h3 className="text-xl font-black text-white">
+                  <h3 className={`text-xl font-black ${isLight ? "text-slate-900" : "text-white"}`}>
                     On-Time Completers vs. Dead / Inactive Users
                   </h3>
                 </div>
@@ -4048,45 +4719,45 @@ export default function ReportsAnalytics({
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center cursor-pointer"
+                className={modalCloseBtnCls}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-4 rounded-2xl modal-tab-border-emerald">
-                <span className="text-[10px] font-black uppercase text-emerald-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("emerald")}`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-emerald-800" : "text-emerald-200"}`}>
                   Completing On-Time
                 </span>
-                <span className="text-3xl font-black text-white font-mono mt-1 block">
+                <span className={`text-3xl font-black font-mono mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {healthStats.onTimeCount}
                 </span>
-                <span className="text-xs text-emerald-200">Active within 48 hrs</span>
+                <span className={`text-xs ${isLight ? "text-emerald-800" : "text-emerald-200"}`}>Active within 48 hrs</span>
               </div>
-              <div className="p-4 rounded-2xl modal-tab-border-amber">
-                <span className="text-[10px] font-black uppercase text-amber-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("amber")}`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                   Stalled Mid-Way
                 </span>
-                <span className="text-3xl font-black text-white font-mono mt-1 block">
+                <span className={`text-3xl font-black font-mono mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {healthStats.stalledCount}
                 </span>
-                <span className="text-xs text-amber-200">5–11 days since activity</span>
+                <span className={`text-xs ${isLight ? "text-amber-800" : "text-amber-200"}`}>5–11 days since activity</span>
               </div>
-              <div className="p-4 rounded-2xl modal-tab-border-rose">
-                <span className="text-[10px] font-black uppercase text-rose-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("rose")}`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-rose-800" : "text-rose-200"}`}>
                   Dead / Inactive Users
                 </span>
-                <span className="text-3xl font-black text-white font-mono mt-1 block">
+                <span className={`text-3xl font-black font-mono mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {healthStats.deadCount}
                 </span>
-                <span className="text-xs text-rose-200">0% start or 12+ days silent</span>
+                <span className={`text-xs ${isLight ? "text-rose-800" : "text-rose-200"}`}>0% start or 12+ days silent</span>
               </div>
             </div>
 
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-rose-200 flex items-center gap-1.5">
+                <span className={`text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${isLight ? "text-rose-800" : "text-rose-200"}`}>
                   <UserX className="w-4 h-4" />
                   <span>Dormant / Dead Accounts Watchlist</span>
                 </span>
@@ -4096,7 +4767,11 @@ export default function ReportsAnalytics({
                     handleSendNudge(`${healthStats.deadCount} dormant/dead accounts`);
                     setActiveModal(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-gold"
+                  className={`px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    isLight
+                      ? "bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
+                      : "obsidian-btn obsidian-btn-gold"
+                  }`}
                 >
                   <Zap className="w-3.5 h-3.5" />
                   <span>Revive All Dead Users (+50 Curos)</span>
@@ -4107,19 +4782,27 @@ export default function ReportsAnalytics({
                 {healthStats.deadUsersList.map((u) => (
                   <div
                     key={u.id}
-                    className="p-3.5 rounded-xl bg-[#070B16] border border-rose-400/50 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    className={`p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      isLight
+                        ? "bg-rose-50/50 border-rose-200"
+                        : "bg-[#070B16] border-rose-400/50"
+                    }`}
                   >
                     <div>
-                      <span className="font-black text-white">{u.name}</span>
-                      <span className="text-slate-300 ml-2">{u.role}</span>
-                      <span className="text-rose-200 font-mono ml-2">
+                      <span className={`font-black ${isLight ? "text-slate-900" : "text-white"}`}>{u.name}</span>
+                      <span className={`ml-2 ${isLight ? "text-slate-600" : "text-slate-300"}`}>{u.role}</span>
+                      <span className={`font-mono ml-2 ${isLight ? "text-rose-700" : "text-rose-200"}`}>
                         • {u.lastActiveDays}d silent
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleSendNudge(u.name)}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-black cursor-pointer obsidian-btn obsidian-btn-rose"
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-black cursor-pointer transition ${
+                        isLight
+                          ? "bg-rose-700 hover:bg-rose-800 text-white"
+                          : "obsidian-btn obsidian-btn-rose"
+                      }`}
                     >
                       Nudge Now
                     </button>
@@ -4135,81 +4818,85 @@ export default function ReportsAnalytics({
       {activeModal === "completion" && (
         <div
           onClick={() => setActiveModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/84 backdrop-blur-md p-4 overflow-y-auto"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-5xl rounded-3xl p-6 sm:p-7 bg-[#0B1020] modal-tab-border-purple space-y-5 my-auto shadow-2xl"
+            className={`w-full max-w-5xl rounded-3xl p-6 sm:p-7 space-y-5 my-auto shadow-2xl ${modalShell("purple")}`}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-4">
+            <div className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div>
-                <span className="text-[10.5px] font-black uppercase tracking-[0.22em] text-purple-200 block">
+                <span className={`text-[10.5px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-indigo-700" : "text-purple-200"}`}>
                   GRAPH 01 • COMPLETION FUNNEL DIAGNOSTICS
                 </span>
-                <h3 className="text-2xl font-black text-white mt-0.5">
+                <h3 className={`text-2xl font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                   Cohort Graduation &amp; Bottleneck Breakdown
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="px-4 py-2 rounded-xl text-xs font-black cursor-pointer obsidian-btn obsidian-btn-slate"
+                className={`px-4 py-2 rounded-xl text-xs font-black cursor-pointer transition ${
+                  isLight
+                    ? "bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800"
+                    : "obsidian-btn obsidian-btn-slate"
+                }`}
               >
                 ✕ Close
               </button>
             </div>
 
-            {/* 4 Bright Summary KPIs */}
+            {/* 4 Summary KPIs */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-4 rounded-2xl modal-tab-border-cyan">
-                <span className="text-[10px] font-black uppercase text-cyan-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("cyan")}`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
                   Total Enrollments
                 </span>
-                <span className="text-2xl font-black text-white font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {donut?.counts?.total ?? 0}
                 </span>
               </div>
-              <div className="p-4 rounded-2xl modal-tab-border-emerald">
-                <span className="text-[10px] font-black uppercase text-emerald-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("emerald")}`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-emerald-800" : "text-emerald-200"}`}>
                   Completed
                 </span>
-                <span className="text-2xl font-black text-emerald-300 font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
                   {donut?.counts?.completed ?? 0} ({donut?.percentages?.completed ?? 0}%)
                 </span>
               </div>
-              <div className="p-4 rounded-2xl modal-tab-border-purple">
-                <span className="text-[10px] font-black uppercase text-purple-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("purple")}`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-indigo-800" : "text-purple-200"}`}>
                   In Progress
                 </span>
-                <span className="text-2xl font-black text-purple-200 font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-indigo-800" : "text-purple-200"}`}>
                   {donut?.counts?.in_progress ?? 0} ({donut?.percentages?.in_progress ?? 0}%)
                 </span>
               </div>
-              <div className="p-4 rounded-2xl modal-tab-border-rose">
-                <span className="text-[10px] font-black uppercase text-rose-200 block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("rose")}`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-rose-800" : "text-rose-200"}`}>
                   Not Started
                 </span>
-                <span className="text-2xl font-black text-rose-200 font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-rose-800" : "text-rose-200"}`}>
                   {donut?.counts?.not_started ?? 0} ({donut?.percentages?.not_started ?? 0}%)
                 </span>
               </div>
             </div>
 
-            {/* Structured 2-Column Body: Rich Bar Chart Left + Explanation & Action Right */}
+            {/* Structured 2-Column Body */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              <div className="lg:col-span-7 p-5 rounded-2xl modal-tab-border-cyan flex flex-col justify-between space-y-3">
+              <div className={`lg:col-span-7 p-5 rounded-2xl ${modalSubCard("cyan")} flex flex-col justify-between space-y-3`}>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-black uppercase tracking-wider text-cyan-200">
+                  <span className={`text-xs font-black uppercase tracking-wider ${isLight ? "text-sky-900" : "text-cyan-200"}`}>
                     Stage Distribution Volume
                   </span>
-                  <span className="text-xs font-bold text-slate-300">
+                  <span className={`text-xs font-bold ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                     Hover bars for exact counts
                   </span>
                 </div>
 
-                <div className="h-64 w-full p-2 rounded-2xl bg-[#070614] border-2 border-purple-500/60 shadow-[0_0_25px_rgba(168,85,247,0.25)]">
-                  <div className="flex items-center justify-between px-3 pt-2 pb-1 border-b border-purple-500/20 mb-2">
-                    <span className="text-[11px] font-black uppercase tracking-wider text-purple-200 flex items-center gap-2">
+                <div className="h-64 w-full p-2 rounded-2xl border bg-[#070614] border-2 border-purple-500/60 shadow-[0_0_25px_rgba(168,85,247,0.25)]">
+                  <div className="flex items-center justify-between px-3 pt-2 pb-1 border-b mb-2 border-purple-500/20">
+                    <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-2 text-purple-200">
                       <span className="w-2.5 h-2.5 rounded-sm bg-purple-400 shadow-[0_0_8px_#C084FC]" />
                       <span>Cohort Track Velocity</span>
                     </span>
@@ -4230,7 +4917,7 @@ export default function ReportsAnalytics({
                       <CartesianGrid stroke="#1E1A36" strokeDasharray="3 3" vertical={false} />
                       <XAxis dataKey="milestone" tick={{ fill: "#F8FAFC", fontSize: 11, fontWeight: 700 }} axisLine={false} tickLine={false} />
                       <YAxis domain={[0, 100]} tick={{ fill: "#94A3B8", fontSize: 10.5 }} axisLine={false} tickLine={false} />
-                      <Tooltip content={<ObsidianTooltip suffix="%" />} />
+                      <Tooltip content={<ObsidianTooltip suffix="%" isLight={false} />} />
                       <Bar dataKey="value" name="Completion %" radius={[8, 8, 2, 2]} barSize={34}>
                         <LabelList dataKey="value" position="top" fill="#F8FAFC" fontSize={11} fontWeight={900} formatter={(v) => `${v}%`} />
                         {[
@@ -4250,31 +4937,31 @@ export default function ReportsAnalytics({
               </div>
 
               <div className="lg:col-span-5 flex flex-col justify-between space-y-4">
-                <div className="p-4 rounded-2xl modal-tab-border-amber space-y-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-amber-200 block">
+                <div className={`p-4 rounded-2xl ${modalSubCard("amber")} space-y-2`}>
+                  <span className={`text-xs font-black uppercase tracking-wider block ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                     Funnel Telemetry Explanation
                   </span>
-                  <p className="text-xs sm:text-sm text-slate-100 leading-relaxed font-medium">
+                  <p className={`text-xs sm:text-sm leading-relaxed font-medium ${isLight ? "text-slate-700" : "text-slate-100"}`}>
                     Out of <strong>{donut?.counts?.total ?? 0}</strong> enrolled
                     learners,{" "}
-                    <strong className="text-purple-200">
+                    <strong className={isLight ? "text-indigo-700" : "text-purple-200"}>
                       {donut?.counts?.in_progress ?? 0} (
                       {donut?.percentages?.in_progress ?? 0}%)
                     </strong>{" "}
                     are actively mid-stream while{" "}
-                    <strong className="text-rose-200">
+                    <strong className={isLight ? "text-rose-700" : "text-rose-200"}>
                       {donut?.counts?.not_started ?? 0}
                     </strong>{" "}
                     have not initiated Module 1.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl modal-tab-border-emerald space-y-3 flex-1 flex flex-col justify-between">
+                <div className={`p-4 rounded-2xl ${modalSubCard("emerald")} space-y-3 flex-1 flex flex-col justify-between`}>
                   <div className="space-y-1.5">
-                    <span className="text-xs font-black uppercase tracking-wider text-emerald-300 block">
+                    <span className={`text-xs font-black uppercase tracking-wider block ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
                       AI Funnel Prescription
                     </span>
-                    <p className="text-xs sm:text-sm text-emerald-50 leading-relaxed font-medium">
+                    <p className={`text-xs sm:text-sm leading-relaxed font-medium ${isLight ? "text-slate-800" : "text-emerald-50"}`}>
                       {donut?.recommended_action || globalAi.prescription}
                     </p>
                   </div>
@@ -4287,7 +4974,11 @@ export default function ReportsAnalytics({
                       );
                       setActiveModal(null);
                     }}
-                    className="w-full py-2.5 rounded-xl text-xs font-black inline-flex items-center justify-center gap-2 cursor-pointer obsidian-btn obsidian-btn-gold"
+                    className={`w-full py-2.5 rounded-xl text-xs font-black inline-flex items-center justify-center gap-2 cursor-pointer transition ${
+                      isLight
+                        ? "bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
+                        : "obsidian-btn obsidian-btn-gold"
+                    }`}
                   >
                     <Bell className="w-4 h-4" />
                     <span>Blast Completion Nudge Now</span>
@@ -4303,85 +4994,89 @@ export default function ReportsAnalytics({
       {activeModal === "engagement" && (
         <div
           onClick={() => setActiveModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/84 backdrop-blur-md p-4 overflow-y-auto"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-5xl rounded-3xl p-6 sm:p-7 bg-[#0B1020] modal-tab-border-cyan space-y-5 my-auto shadow-2xl"
+            className={`w-full max-w-5xl rounded-3xl p-6 sm:p-7 space-y-5 my-auto shadow-2xl ${modalShell("cyan")}`}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-4">
+            <div className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div>
-                <span className="text-[10.5px] font-black uppercase tracking-[0.22em] text-cyan-200 block">
+                <span className={`text-[10.5px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
                   GRAPH 02 • VIDEO-TO-QUIZ CONVERSION REPORT
                 </span>
-                <h3 className="text-2xl font-black text-white mt-0.5">
+                <h3 className={`text-2xl font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                   Daily Quizzes Attempted vs. Videos Watched ({daysRange}D)
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="px-4 py-2 rounded-xl text-xs font-black cursor-pointer obsidian-btn obsidian-btn-slate"
+                className={`px-4 py-2 rounded-xl text-xs font-black cursor-pointer transition ${
+                  isLight
+                    ? "bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800"
+                    : "obsidian-btn obsidian-btn-slate"
+                }`}
               >
                 ✕ Close
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-4 rounded-2xl modal-tab-border-purple text-center">
-                <span className="text-[10px] font-black text-purple-200 uppercase block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("purple")} text-center`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-indigo-800" : "text-purple-200"}`}>
                   Videos Watched
                 </span>
-                <span className="text-3xl font-black text-white font-mono mt-1 block">
+                <span className={`text-3xl font-black font-mono mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {tc.video_completions ?? 65}
                 </span>
               </div>
-              <div className="p-4 rounded-2xl modal-tab-border-cyan text-center">
-                <span className="text-[10px] font-black text-cyan-200 uppercase block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("cyan")} text-center`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
                   Quizzes &amp; Tests
                 </span>
-                <span className="text-3xl font-black text-white font-mono mt-1 block">
+                <span className={`text-3xl font-black font-mono mt-1 block ${isLight ? "text-slate-900" : "text-white"}`}>
                   {tc.total_quizzes ?? 35}
                 </span>
               </div>
-              <div className="p-4 rounded-2xl modal-tab-border-emerald text-center">
-                <span className="text-[10px] font-black text-emerald-200 uppercase block">
+              <div className={`p-4 rounded-2xl ${modalSubCard("emerald")} text-center`}>
+                <span className={`text-[10px] font-black uppercase block ${isLight ? "text-emerald-800" : "text-emerald-200"}`}>
                   Video → Quiz Ratio
                 </span>
-                <span className="text-3xl font-black text-emerald-300 font-mono mt-1 block">
+                <span className={`text-3xl font-black font-mono mt-1 block ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
                   {overallConversionPct}%
                 </span>
               </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              <div className="lg:col-span-6 p-4 rounded-2xl modal-tab-border-amber">
-                <span className="text-xs font-black uppercase tracking-wider text-amber-200 block mb-3">
+              <div className={`lg:col-span-6 p-4 rounded-2xl ${modalSubCard("amber")}`}>
+                <span className={`text-xs font-black uppercase tracking-wider block mb-3 ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                   Daily Telemetry Breakdown
                 </span>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-white/15 text-amber-200 uppercase text-[10px]">
+                      <tr className={`border-b uppercase text-[10px] ${isLight ? "border-amber-200 text-amber-900" : "border-white/15 text-amber-200"}`}>
                         <th className="p-2.5">Date</th>
                         <th className="p-2.5">Videos</th>
                         <th className="p-2.5">Quizzes</th>
                         <th className="p-2.5 text-right">Conv %</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/10">
+                    <tbody className={`divide-y ${isLight ? "divide-amber-200/60" : "divide-white/10"}`}>
                       {normalizedEngagementSeries.map((row) => (
                         <tr key={row.date_label}>
-                          <td className="p-2.5 font-bold text-white">
+                          <td className={`p-2.5 font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
                             {row.date_label}
                           </td>
-                          <td className="p-2.5 font-mono text-purple-200 font-bold">
+                          <td className={`p-2.5 font-mono font-bold ${isLight ? "text-indigo-700" : "text-purple-200"}`}>
                             {row.videos}
                           </td>
-                          <td className="p-2.5 font-mono text-cyan-200 font-bold">
+                          <td className={`p-2.5 font-mono font-bold ${isLight ? "text-sky-700" : "text-cyan-200"}`}>
                             {row.quizzes}
                           </td>
-                          <td className="p-2.5 text-right font-mono font-black text-emerald-300">
+                          <td className={`p-2.5 text-right font-mono font-black ${isLight ? "text-emerald-700" : "text-emerald-300"}`}>
                             {row.conversion}%
                           </td>
                         </tr>
@@ -4392,33 +5087,33 @@ export default function ReportsAnalytics({
               </div>
 
               <div className="lg:col-span-6 flex flex-col justify-between space-y-4">
-                <div className="p-4 rounded-2xl modal-tab-border-purple space-y-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-purple-200 block">
+                <div className={`p-4 rounded-2xl ${modalSubCard("purple")} space-y-2`}>
+                  <span className={`text-xs font-black uppercase tracking-wider block ${isLight ? "text-indigo-800" : "text-purple-200"}`}>
                     Engagement Diagnostics
                   </span>
-                  <p className="text-xs sm:text-sm text-slate-100 leading-relaxed font-medium">
+                  <p className={`text-xs sm:text-sm leading-relaxed font-medium ${isLight ? "text-slate-700" : "text-slate-100"}`}>
                     Learners logged{" "}
-                    <strong className="text-purple-200">
+                    <strong className={isLight ? "text-indigo-800" : "text-purple-200"}>
                       {tc.video_completions ?? 65} video completions
                     </strong>{" "}
                     and{" "}
-                    <strong className="text-cyan-200">
+                    <strong className={isLight ? "text-sky-800" : "text-cyan-200"}>
                       {tc.total_quizzes ?? 35} graded quiz attempts
                     </strong>{" "}
                     with an average mastery score of{" "}
-                    <strong className="text-emerald-300">
+                    <strong className={isLight ? "text-emerald-800" : "text-emerald-300"}>
                       {tc.avg_quiz_mastery ?? 76.4}%
                     </strong>
                     .
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl modal-tab-border-emerald space-y-3 flex-1 flex flex-col justify-between">
+                <div className={`p-4 rounded-2xl ${modalSubCard("emerald")} space-y-3 flex-1 flex flex-col justify-between`}>
                   <div className="space-y-1.5">
-                    <span className="text-xs font-black uppercase tracking-wider text-emerald-300 block">
+                    <span className={`text-xs font-black uppercase tracking-wider block ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
                       AI Conversion Prescription
                     </span>
-                    <p className="text-xs sm:text-sm text-emerald-50 leading-relaxed font-medium">
+                    <p className={`text-xs sm:text-sm leading-relaxed font-medium ${isLight ? "text-slate-800" : "text-emerald-50"}`}>
                       Embed a 2-question quick-check prompt directly at the end of
                       every video lesson to lift Video → Quiz conversion from{" "}
                       <strong>{overallConversionPct}%</strong> above{" "}
@@ -4431,7 +5126,11 @@ export default function ReportsAnalytics({
                       handleSendNudge("video-only watchers");
                       setActiveModal(null);
                     }}
-                    className="w-full py-2.5 rounded-xl text-xs font-black inline-flex items-center justify-center gap-2 cursor-pointer obsidian-btn obsidian-btn-cyan"
+                    className={`w-full py-2.5 rounded-xl text-xs font-black inline-flex items-center justify-center gap-2 cursor-pointer transition ${
+                      isLight
+                        ? "bg-sky-700 hover:bg-sky-800 text-white shadow-xs"
+                        : "obsidian-btn obsidian-btn-cyan"
+                    }`}
                   >
                     <Bell className="w-4 h-4" />
                     <span>Send Quiz Readiness Reminder</span>
@@ -4447,25 +5146,25 @@ export default function ReportsAnalytics({
       {targetModalOpen && (
         <div
           onClick={() => setTargetModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4 overflow-y-auto"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-3xl p-6 bg-[#0B1020] modal-tab-border-amber space-y-5 my-auto"
+            className={`w-full max-w-xl rounded-3xl p-6 space-y-5 my-auto shadow-2xl ${modalShell("amber")}`}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-4">
+            <div className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div>
-                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-200 block">
+                <span className={`text-[10px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                   NEURAL MESH TARGET CONTROLLER
                 </span>
-                <h3 className="text-xl font-black text-white mt-0.5">
+                <h3 className={`text-xl font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                   Set AI &amp; Admin Department Targets
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setTargetModalOpen(false)}
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center cursor-pointer"
+                className={modalCloseBtnCls}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4478,11 +5177,13 @@ export default function ReportsAnalytics({
                 return (
                   <div
                     key={d.id}
-                    className="p-4 rounded-2xl bg-[#070B16] border border-amber-400/35 space-y-2"
+                    className={`p-4 rounded-2xl border space-y-2 ${
+                      isLight ? "bg-amber-50/50 border-amber-200" : "bg-[#070B16] border-amber-400/35"
+                    }`}
                   >
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-white">{d.badge}</span>
-                      <span className="font-mono text-amber-200">
+                      <span className={isLight ? "text-slate-900" : "text-white"}>{d.badge}</span>
+                      <span className={`font-mono ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                         Actual {actual}% • Target {curTarget}%
                       </span>
                     </div>
@@ -4498,7 +5199,7 @@ export default function ReportsAnalytics({
                           [d.id]: Number(e.target.value),
                         }))
                       }
-                      className="w-full accent-amber-400 cursor-pointer"
+                      className={`w-full cursor-pointer ${isLight ? "accent-amber-600" : "accent-amber-400"}`}
                     />
                   </div>
                 );
@@ -4512,7 +5213,11 @@ export default function ReportsAnalytics({
                   setTargetModalOpen(false);
                   showToast("Updated department targets across Neural Mesh!");
                 }}
-                className="px-5 py-2.5 rounded-xl text-xs font-black cursor-pointer obsidian-btn obsidian-btn-gold"
+                className={`px-5 py-2.5 rounded-xl text-xs font-black cursor-pointer transition ${
+                  isLight
+                    ? "bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
+                    : "obsidian-btn obsidian-btn-gold"
+                }`}
               >
                 Apply Targets Live
               </button>
@@ -4525,13 +5230,13 @@ export default function ReportsAnalytics({
       {activeModal === "ai_chat" && (
         <div
           onClick={() => setActiveModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-3xl p-6 bg-[#0B1020] modal-tab-border-amber space-y-4"
+            className={`w-full max-w-2xl rounded-3xl p-6 space-y-4 my-auto shadow-2xl ${modalShell("amber")}`}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-4">
+            <div className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div className="flex items-center gap-3.5">
                 <img
                   src={aiAvatarUrl}
@@ -4542,10 +5247,10 @@ export default function ReportsAnalytics({
                   className="w-14 h-14 object-contain animate-ai-float"
                 />
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-200 block">
+                  <span className={`text-[10px] font-black uppercase tracking-[0.22em] block ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                     SAARTHI AI ANALYTICS CO-PILOT
                   </span>
-                  <h3 className="text-lg font-black text-white">
+                  <h3 className={`text-lg font-black ${isLight ? "text-slate-900" : "text-white"}`}>
                     Live Telemetry &amp; Target Intelligence
                   </h3>
                 </div>
@@ -4553,7 +5258,7 @@ export default function ReportsAnalytics({
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center cursor-pointer"
+                className={modalCloseBtnCls}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4569,7 +5274,11 @@ export default function ReportsAnalytics({
                   key={qp}
                   type="button"
                   onClick={() => handleSendAiChat(qp)}
-                  className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 border border-purple-300/55 text-[11px] font-bold text-white cursor-pointer transition"
+                  className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition ${
+                    isLight
+                      ? "bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-900"
+                      : "bg-purple-500/20 hover:bg-purple-500/35 border-purple-300/55 text-white"
+                  }`}
                 >
                   {qp}
                 </button>
@@ -4582,18 +5291,26 @@ export default function ReportsAnalytics({
                   key={idx}
                   className={`p-3.5 rounded-2xl text-xs sm:text-[13px] leading-relaxed font-medium ${
                     m.role === "user"
-                      ? "ml-10 obsidian-btn obsidian-btn-purple text-white"
-                      : "mr-4 modal-tab-border-cyan text-white"
+                      ? isLight
+                        ? "ml-10 bg-indigo-950 text-white"
+                        : "ml-10 obsidian-btn obsidian-btn-purple text-white"
+                      : `mr-4 ${modalSubCard("cyan")}`
                   }`}
                 >
-                  <span className="text-[9.5px] font-black uppercase text-amber-200 block mb-1">
+                  <span
+                    className={`text-[9.5px] font-black uppercase block mb-1 ${
+                      m.role === "user"
+                        ? "text-amber-300"
+                        : isLight ? "text-sky-800" : "text-amber-200"
+                    }`}
+                  >
                     {m.role === "user" ? "You" : "Saarthi AI"}
                   </span>
                   {m.text}
                 </div>
               ))}
               {chatLoading && (
-                <div className="p-3 rounded-2xl modal-tab-border-cyan text-xs text-cyan-200 animate-pulse">
+                <div className={`p-3 rounded-2xl ${modalSubCard("cyan")} text-xs animate-pulse ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
                   Analyzing live telemetry...
                 </div>
               )}
@@ -4604,18 +5321,26 @@ export default function ReportsAnalytics({
                 e.preventDefault();
                 handleSendAiChat();
               }}
-              className="flex items-center gap-2 pt-2 border-t border-white/15"
+              className={`flex items-center gap-2 pt-2 border-t ${isLight ? "border-slate-200" : "border-white/15"}`}
             >
               <input
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Ask Saarthi AI about targets, dormant users, or candidates..."
-                className="flex-1 rounded-xl bg-[#070B16] border-2 border-purple-300/65 focus:border-amber-300 px-4 py-2.5 text-xs font-semibold text-white outline-none"
+                className={`flex-1 rounded-xl border-2 px-4 py-2.5 text-xs font-semibold outline-none ${
+                  isLight
+                    ? "bg-slate-50 border-slate-300 focus:border-indigo-500 text-slate-900 placeholder:text-slate-400"
+                    : "bg-[#070B16] border-purple-300/65 focus:border-amber-300 text-white"
+                }`}
               />
               <button
                 type="submit"
-                className="px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-gold"
+                className={`px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition ${
+                  isLight
+                    ? "bg-amber-600 hover:bg-amber-700 text-white"
+                    : "obsidian-btn obsidian-btn-gold"
+                }`}
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Ask AI</span>
@@ -4629,39 +5354,55 @@ export default function ReportsAnalytics({
       {activeModal === "user_detail" && selectedUser && (
         <div
           onClick={() => setActiveModal(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/84 backdrop-blur-md p-4 overflow-y-auto"
+          className={modalBackdropCls}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl rounded-3xl p-6 bg-[#0C0A1A] border-2 border-cyan-400/75 shadow-[0_24px_75px_rgba(0,0,0,0.96)] space-y-5 my-auto"
+            className={`w-full max-w-4xl rounded-3xl p-6 space-y-5 my-auto shadow-2xl ${
+              isLight
+                ? "bg-white border border-sky-300 text-slate-900"
+                : "bg-[#0C0A1A] border-2 border-cyan-400/75 shadow-[0_24px_75px_rgba(0,0,0,0.96)] text-white"
+            }`}
           >
             {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4">
+            <div className={`flex flex-wrap items-center justify-between gap-3 border-b pb-4 ${isLight ? "border-slate-200" : "border-white/15"}`}>
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 font-black text-sm flex items-center justify-center shrink-0 shadow-[0_2px_12px_rgba(245,158,11,0.4)]">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 font-black text-sm flex items-center justify-center shrink-0 shadow-sm">
                   {selectedUser.name.slice(0, 2).toUpperCase()}
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-xl font-black text-white">
+                    <h3 className={`text-xl font-black ${isLight ? "text-slate-900" : "text-white"}`}>
                       {selectedUser.name}
                     </h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-purple-500/25 text-purple-200 border border-purple-400/50">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                        isLight
+                          ? "bg-indigo-50 text-indigo-800 border-indigo-200"
+                          : "bg-purple-500/25 text-purple-200 border-purple-400/50"
+                      }`}
+                    >
                       {selectedUser.role}
                     </span>
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
                         selectedUser.status === "On-Time"
-                          ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/50"
+                          ? isLight
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            : "bg-emerald-500/20 text-emerald-300 border-emerald-400/50"
                           : selectedUser.status === "Dead / Inactive"
-                          ? "bg-rose-500/20 text-rose-300 border-rose-400/50"
+                          ? isLight
+                            ? "bg-rose-50 text-rose-800 border-rose-200"
+                            : "bg-rose-500/20 text-rose-300 border-rose-400/50"
+                          : isLight
+                          ? "bg-amber-50 text-amber-800 border-amber-200"
                           : "bg-amber-500/20 text-amber-300 border-amber-400/50"
                       }`}
                     >
                       {selectedUser.status}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className={`text-xs mt-0.5 ${isLight ? "text-slate-600" : "text-slate-400"}`}>
                     {selectedUser.email} • Last active{" "}
                     {selectedUser.lastActiveDays === 0
                       ? "Today"
@@ -4673,7 +5414,7 @@ export default function ReportsAnalytics({
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 flex items-center justify-center cursor-pointer"
+                className={modalCloseBtnCls}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4681,35 +5422,35 @@ export default function ReportsAnalytics({
 
             {/* 4 Key User Stats */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3.5 rounded-2xl bg-[#080712] border border-purple-400/40">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+              <div className={`p-3.5 rounded-2xl ${modalSubCard("purple")}`}>
+                <span className={`text-[10px] font-bold uppercase block ${isLight ? "text-slate-600" : "text-slate-400"}`}>
                   Videos Completed
                 </span>
-                <span className="text-2xl font-black text-purple-300 font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-indigo-800" : "text-purple-300"}`}>
                   {selectedUser.videosCompleted} / {selectedUser.totalVideos}
                 </span>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#080712] border border-cyan-400/40">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+              <div className={`p-3.5 rounded-2xl ${modalSubCard("cyan")}`}>
+                <span className={`text-[10px] font-bold uppercase block ${isLight ? "text-slate-600" : "text-slate-400"}`}>
                   Quizzes Completed
                 </span>
-                <span className="text-2xl font-black text-cyan-300 font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-sky-800" : "text-cyan-300"}`}>
                   {selectedUser.quizzesCompleted} / {selectedUser.totalQuizzes}
                 </span>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#080712] border border-emerald-400/40">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+              <div className={`p-3.5 rounded-2xl ${modalSubCard("emerald")}`}>
+                <span className={`text-[10px] font-bold uppercase block ${isLight ? "text-slate-600" : "text-slate-400"}`}>
                   Quiz Mastery
                 </span>
-                <span className="text-2xl font-black text-emerald-300 font-mono mt-1 block">
+                <span className={`text-2xl font-black font-mono mt-1 block ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
                   {selectedUser.quizMastery}%
                 </span>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#080712] border border-amber-400/40">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+              <div className={`p-3.5 rounded-2xl ${modalSubCard("amber")}`}>
+                <span className={`text-[10px] font-bold uppercase block ${isLight ? "text-slate-600" : "text-slate-400"}`}>
                   Curos &amp; Medals
                 </span>
-                <span className="text-xl font-black text-amber-300 font-mono mt-1 block">
+                <span className={`text-xl font-black font-mono mt-1 block ${isLight ? "text-amber-800" : "text-amber-300"}`}>
                   {selectedUser.curos} • {selectedUser.medals}M
                 </span>
               </div>
@@ -4718,8 +5459,8 @@ export default function ReportsAnalytics({
             {/* Individual Performance Graph + AI Prescription & Nudge */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Dedicated Individual Performance Graph */}
-              <div className="lg:col-span-6 p-4 rounded-2xl bg-[#080712] border border-white/15 space-y-2">
-                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-300 block">
+              <div className="lg:col-span-6 p-4 rounded-2xl border space-y-2 bg-[#080712] border-white/15">
+                <span className="text-[10px] font-black uppercase tracking-[0.2em] block text-cyan-300">
                   INDIVIDUAL PERFORMANCE TELEMETRY
                 </span>
                 <div className="w-full h-48">
@@ -4741,7 +5482,7 @@ export default function ReportsAnalytics({
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Tooltip content={<ObsidianTooltip />} />
+                      <Tooltip content={<ObsidianTooltip isLight={false} />} />
                       <Bar dataKey="value" name="Score %" radius={[8, 8, 2, 2]} barSize={36}>
                         {selectedUserChartData.map((entry, idx) => (
                           <Cell key={idx} fill={entry.fill} />
@@ -4753,22 +5494,30 @@ export default function ReportsAnalytics({
               </div>
 
               {/* AI Prescription + Instant Nudge */}
-              <div className="lg:col-span-6 p-4 rounded-2xl bg-gradient-to-br from-[#0F1B1D] via-[#0B0E1A] to-[#080712] border border-emerald-400/45 flex flex-col justify-between space-y-4">
+              <div
+                className={`lg:col-span-6 p-4 rounded-2xl border flex flex-col justify-between space-y-4 ${
+                  isLight
+                    ? "bg-[#EFFBF5] border-[#A7F3D0]"
+                    : "bg-gradient-to-br from-[#0F1B1D] via-[#0B0E1A] to-[#080712] border-emerald-400/45"
+                }`}
+              >
                 <div className="space-y-2">
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300 flex items-center gap-1.5">
+                  <span className={`text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-1.5 ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>PERSONALIZED AI PRESCRIPTION</span>
                   </span>
-                  <p className="text-xs sm:text-sm text-emerald-100 leading-relaxed font-medium">
+                  <p className={`text-xs sm:text-sm leading-relaxed font-medium ${isLight ? "text-slate-800" : "text-emerald-100"}`}>
                     {selectedUser.aiPrescription}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/10">
+                <div className={`flex flex-wrap items-center gap-2.5 pt-2 border-t ${isLight ? "border-emerald-200" : "border-white/10"}`}>
                   <button
                     type="button"
                     onClick={() => handleSendNudge(selectedUser.name)}
-                    className="flex-1 py-2.5 px-4 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-gold"
+                    className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                      isLight ? "bg-amber-600 hover:bg-amber-700 text-white" : "obsidian-btn obsidian-btn-gold"
+                    }`}
                   >
                     <Bell className="w-3.5 h-3.5" />
                     <span>Send Direct Nudge</span>
@@ -4776,7 +5525,9 @@ export default function ReportsAnalytics({
                   <button
                     type="button"
                     onClick={() => setSchedulerAttendee(selectedUser)}
-                    className="py-2.5 px-4 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer obsidian-btn obsidian-btn-cyan"
+                    className={`py-2.5 px-4 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition ${
+                      isLight ? "bg-sky-700 hover:bg-sky-800 text-white" : "obsidian-btn obsidian-btn-cyan"
+                    }`}
                   >
                     <span>📅 Book Call</span>
                   </button>
@@ -4787,9 +5538,13 @@ export default function ReportsAnalytics({
                         `Granted +50 Curos encouragement bounty to ${selectedUser.name}`
                       )
                     }
-                    className="py-2.5 px-4 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition obsidian-btn obsidian-btn-purple"
+                    className={`py-2.5 px-4 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                      isLight
+                        ? "bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900"
+                        : "obsidian-btn obsidian-btn-purple"
+                    }`}
                   >
-                    <Coins className="w-3.5 h-3.5 text-amber-300" />
+                    <Coins className={`w-3.5 h-3.5 ${isLight ? "text-amber-600" : "text-amber-300"}`} />
                     <span>+50 Curos</span>
                   </button>
                 </div>
@@ -4798,26 +5553,36 @@ export default function ReportsAnalytics({
 
             {/* CANDIDATE ATTRITION SECTION (SHOWN SPECIFICALLY FOR CANDIDATES) */}
             {selectedUser.isCandidate && (
-              <div className="p-5 rounded-2xl bg-gradient-to-r from-[#1D0D1A] via-[#120D1F] to-[#0B0A18] border-2 border-rose-400/60 space-y-4">
+              <div
+                className={`p-5 rounded-2xl border space-y-4 ${
+                  isLight
+                    ? "bg-[#FFF3F4] border-[#F8D0D8]"
+                    : "bg-gradient-to-r from-[#1D0D1A] via-[#120D1F] to-[#0B0A18] border-2 border-rose-400/60"
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <span className="text-[10px] font-black uppercase tracking-[0.22em] text-rose-300 flex items-center gap-1.5">
+                    <span className={`text-[10px] font-black uppercase tracking-[0.22em] flex items-center gap-1.5 ${isLight ? "text-rose-800" : "text-rose-300"}`}>
                       <Flame className="w-3.5 h-3.5" />
                       <span>CANDIDATE ATTRITION DIAGNOSTICS &amp; SIMULATOR</span>
                     </span>
-                    <h4 className="text-base font-black text-white mt-0.5">
+                    <h4 className={`text-base font-black mt-0.5 ${isLight ? "text-slate-900" : "text-white"}`}>
                       Flight Risk Forecast for {selectedUser.name}
                     </h4>
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="text-xs font-bold text-slate-400 line-through font-mono">
+                    <span className={`text-xs font-bold line-through font-mono ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                       Base: {selectedUser.attritionRisk}%
                     </span>
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-black font-mono border ${
                         simulatedUserRisk < 40
-                          ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/50 shadow-[0_0_10px_rgba(52,211,153,0.3)]"
+                          ? isLight
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            : "bg-emerald-500/20 text-emerald-300 border-emerald-400/50 shadow-[0_0_10px_rgba(52,211,153,0.3)]"
+                          : isLight
+                          ? "bg-rose-100 text-rose-800 border-rose-300"
                           : "bg-rose-500/20 text-rose-300 border-rose-400/55 shadow-[0_0_10px_rgba(244,63,94,0.3)]"
                       }`}
                     >
@@ -4848,13 +5613,17 @@ export default function ReportsAnalytics({
                       key={item.key}
                       className={`p-3 rounded-xl border flex items-center justify-between gap-2 cursor-pointer text-xs transition ${
                         attritionToggles[item.key]
-                          ? "bg-emerald-500/12 border-emerald-400/60 text-white shadow-[0_0_10px_rgba(52,211,153,0.2)]"
+                          ? isLight
+                            ? "bg-emerald-50 border-emerald-300 text-slate-900"
+                            : "bg-emerald-500/12 border-emerald-400/60 text-white shadow-[0_0_10px_rgba(52,211,153,0.2)]"
+                          : isLight
+                          ? "bg-white border-slate-200 text-slate-700"
                           : "bg-black/40 border-white/10 text-slate-300"
                       }`}
                     >
                       <div>
                         <span className="font-bold block">{item.label}</span>
-                        <span className="text-[10px] font-black text-emerald-300 font-mono">
+                        <span className={`text-[10px] font-black font-mono ${isLight ? "text-emerald-700" : "text-emerald-300"}`}>
                           {item.impact}
                         </span>
                       </div>
@@ -4867,7 +5636,7 @@ export default function ReportsAnalytics({
                             [item.key]: !prev[item.key],
                           }))
                         }
-                        className="accent-emerald-400 w-4 h-4 cursor-pointer"
+                        className={`w-4 h-4 cursor-pointer ${isLight ? "accent-emerald-600" : "accent-emerald-400"}`}
                       />
                     </label>
                   ))}
@@ -4882,7 +5651,11 @@ export default function ReportsAnalytics({
                       );
                       setActiveModal(null);
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-xs font-black inline-flex items-center gap-2 cursor-pointer hover:brightness-110 transition shadow-[0_0_18px_rgba(52,211,153,0.4)]"
+                    className={`px-5 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-2 cursor-pointer transition ${
+                      isLight
+                        ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+                        : "bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110 shadow-[0_0_18px_rgba(52,211,153,0.4)]"
+                    }`}
                   >
                     <ShieldCheck className="w-4 h-4" />
                     <span>Deploy Candidate Attrition Rescue Plan</span>
@@ -4893,10 +5666,152 @@ export default function ReportsAnalytics({
           </div>
         </div>
       )}
+      {/* MODAL 9: DEPARTMENTAL TARGET TRAJECTORY INSIGHTS (LIGHT THEME + BOTTOM FLOATING AI) */}
+      {activeModal === "trajectory_detail" && (
+        <div
+          onClick={() => setActiveModal(null)}
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl rounded-3xl p-6 space-y-5 my-auto bg-white border-2 border-indigo-200 text-slate-900 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-4">
+              <div>
+                <span className="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-800 inline-block">
+                  NEURAL MESH TELEMETRY • POINTWISE EXPLANATION
+                </span>
+                <h3 className="text-xl font-black text-slate-900 mt-2">
+                  Departmental Target Trajectory (AI &amp; Admin Goals)
+                </h3>
+                <p className="text-xs font-medium text-slate-600 mt-0.5">
+                  How each department peak responds to real-time mastery vs. configured targets
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Pointwise Graph Insight Text Tabs */}
+            <div className="space-y-3">
+              <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200">
+                <span className="text-[10.5px] font-black uppercase tracking-wider text-indigo-900 block">
+                  01. How to Read the Ridge Elevation
+                </span>
+                <p className="text-xs sm:text-[13px] font-medium text-slate-800 mt-1 leading-relaxed">
+                  Each glowing mountain peak represents a department&apos;s live health and attainment ratio
+                  relative to its set SLA target. Higher peaks denote stronger cohort completion and assessment velocity.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                <span className="text-[10.5px] font-black uppercase tracking-wider text-emerald-900 block">
+                  02. Departments Meeting or Exceeding Target ({departments.filter((d) => Number(d.aiDeepDive?.healthScore ?? 70) >= Number(deptTargets[d.id] ?? d.target ?? 75)).length}/{departments.length})
+                </span>
+                <p className="text-xs sm:text-[13px] font-medium text-slate-800 mt-1 leading-relaxed">
+                  {departments
+                    .filter((d) => Number(d.aiDeepDive?.healthScore ?? 70) >= Number(deptTargets[d.id] ?? d.target ?? 75))
+                    .map((d) => `${d.badge} (${Number(d.aiDeepDive?.healthScore ?? 70)}% vs ${Number(deptTargets[d.id] ?? d.target ?? 75)}%)`)
+                    .join(" • ") || "None currently ahead of target — focus coaching interventions on lagging peaks."}
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-amber-50/75 border border-amber-200">
+                <span className="text-[10.5px] font-black uppercase tracking-wider text-amber-900 block">
+                  03. Trailing Nodes &amp; Target Gap Telemetry
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                  {departments.map((d) => {
+                    const actual = Number(d.aiDeepDive?.healthScore ?? 70);
+                    const target = Number(deptTargets[d.id] ?? d.target ?? 75);
+                    const met = actual >= target;
+                    return (
+                      <div
+                        key={d.id}
+                        className="px-3 py-2 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="font-bold text-slate-900 truncate">{d.badge}</span>
+                        <span className={`font-black font-mono shrink-0 ${met ? "text-emerald-700" : "text-amber-700"}`}>
+                          {actual}% / {target}% {met ? "✓" : "↗"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-sky-50/75 border border-sky-200">
+                <span className="text-[10.5px] font-black uppercase tracking-wider text-sky-900 block">
+                  04. Quick Actions &amp; Target Governance
+                </span>
+                <p className="text-xs sm:text-[13px] font-medium text-slate-800 mt-1 leading-relaxed">
+                  Click any department pill along the bottom mesh bar to inspect its full metrics report below, or use{" "}
+                  <strong className="text-sky-900">Edit AI / Admin Targets</strong> to recalibrate SLA thresholds in real time.
+                </p>
+              </div>
+            </div>
+
+            {/* Bottom Floating AI Model (Centered, Non-Split) */}
+            <div className="pt-4 border-t border-slate-200 flex flex-col items-center text-center space-y-2.5">
+              <div className="relative flex items-center justify-center">
+                <div className="pointer-events-none absolute w-24 h-24 rounded-full bg-indigo-200/70 blur-xl" />
+                <img
+                  src={aiAvatarUrl}
+                  alt="Saarthi AI Model"
+                  onError={(e) => {
+                    e.currentTarget.src = "/saarthi-robot.png";
+                  }}
+                  className="w-24 h-24 object-contain animate-ai-float relative z-10 drop-shadow-[0_10px_18px_rgba(49,46,129,0.2)]"
+                />
+              </div>
+              <div className="max-w-lg space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-700 block">
+                  SAARTHI AI TRAJECTORY PRESCRIPTION
+                </span>
+                <p className="text-xs font-semibold text-slate-700 leading-relaxed">
+                  {activeDept?.aiDeepDive?.prescription ||
+                    "Focus micro-quiz recaps on lagging nodes to lift average cohort attainment above Admin SLA benchmarks."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveModal(null);
+                    setTargetModalOpen(true);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition"
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                  <span>Edit Targets</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    openAiChatModal();
+                    handleSendAiChat("Which departments are behind target and how should we fix them?");
+                  }}
+                  className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Ask Saarthi AI</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <MeetingSchedulerModal
         isOpen={Boolean(schedulerAttendee)}
         onClose={() => setSchedulerAttendee(null)}
         attendee={schedulerAttendee}
+        isLight={isLight}
         onQueued={() => {
           showToast("Coaching call queued in Admin Agent Inbox!");
         }}

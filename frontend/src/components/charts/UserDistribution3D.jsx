@@ -91,7 +91,18 @@ function splitArcAtSeams(startDeg, endDeg) {
   return parts;
 }
 
-export default function UserDistribution3D({ data = [] }) {
+const LIGHT_COLORS = [
+  "#4F46E5", // indigo
+  "#059669", // emerald
+  "#D97706", // amber
+  "#0284C7", // cerulean
+  "#DB2777", // rosewood
+  "#7C3AED", // violet
+  "#0D9488", // teal
+];
+
+export default function UserDistribution3D({ data = [], isLight = false }) {
+  const palette = isLight ? LIGHT_COLORS : COLORS;
   const rows = useMemo(() => {
     const map = new Map();
     (data || []).forEach((d) => {
@@ -111,13 +122,13 @@ export default function UserDistribution3D({ data = [] }) {
     });
     return Array.from(map.values()).map((r, i) => ({
       ...r,
-      color: COLORS[i % COLORS.length],
+      color: palette[i % palette.length],
     }));
-  }, [data]);
+  }, [data, palette]);
 
   const total = useMemo(() => rows.reduce((s, r) => s + r.value, 0), [rows]);
 
-  // Continuous silky orbital rotation (pauses smoothly while inspecting a slice)
+  // Continuous silky orbital rotation in both dark & light themes (pauses on hover)
   const [spinDeg, setSpinDeg] = useState(18);
   const [hoveredName, setHoveredName] = useState(null);
   const isPausedRef = useRef(false);
@@ -232,32 +243,48 @@ export default function UserDistribution3D({ data = [] }) {
 
   return (
     <div
-      className="rounded-[22px] p-5 admin-panel-border h-full flex flex-col justify-between"
-      style={{
-        background: "linear-gradient(155deg, rgba(19, 21, 38, 0.92) 0%, rgba(12, 13, 24, 0.94) 100%)",
-        minHeight: 330,
-      }}
+      className={
+        isLight
+          ? "rounded-[22px] p-5 bg-gradient-to-br from-[#DEE7FF] via-[#E8EEFF] to-[#CCD9FD] border-2 border-[#6366F1] border-l-[5px] border-l-[#3730A3] shadow-[0_12px_28px_-10px_rgba(55,48,163,0.28)] h-full flex flex-col justify-between"
+          : "rounded-[22px] p-5 admin-panel-border h-full flex flex-col justify-between"
+      }
+      style={
+        isLight
+          ? { minHeight: 330 }
+          : {
+              background: "linear-gradient(155deg, rgba(19, 21, 38, 0.92) 0%, rgba(12, 13, 24, 0.94) 100%)",
+              minHeight: 330,
+            }
+      }
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 mb-2">
         <div>
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
+          <h3 className={`text-sm font-bold flex items-center gap-2 ${isLight ? "text-[#0F172A]" : "text-white"}`}>
             <span
-              className="inline-block w-2 h-2 rounded-full bg-violet-400 animate-pulse"
-              style={{ boxShadow: "0 0 10px #a78bfa" }}
+              className={`inline-block w-2 h-2 rounded-full ${isLight ? "bg-indigo-600" : "bg-violet-400 animate-pulse"}`}
+              style={isLight ? undefined : { boxShadow: "0 0 10px #a78bfa" }}
             />
             <span>User Distribution</span>
           </h3>
-          <p className="text-[11px] text-purple-200/70 mt-0.5">
-            Live dynamic 3D breakdown across all roles
+          <p className={`text-[11px] mt-0.5 ${isLight ? "text-[#475569]" : "text-purple-200/70"}`}>
+            {isLight ? "Live 3D breakdown across all roles" : "Live dynamic 3D breakdown across all roles"}
           </p>
         </div>
         <span
-          className="text-[10.5px] font-semibold text-purple-100 rounded-full px-2.5 py-0.5 shrink-0"
-          style={{
-            background: "rgba(139, 92, 246, 0.18)",
-            border: "1px solid rgba(167, 139, 250, 0.45)",
-          }}
+          className={`text-[10.5px] font-bold rounded-full px-2.5 py-0.5 shrink-0 ${
+            isLight
+              ? "bg-[#312E81] text-white border border-[#4338CA] shadow-2xs"
+              : "text-purple-100"
+          }`}
+          style={
+            isLight
+              ? undefined
+              : {
+                  background: "rgba(139, 92, 246, 0.18)",
+                  border: "1px solid rgba(167, 139, 250, 0.45)",
+                }
+          }
         >
           {total} Users
         </span>
@@ -267,34 +294,38 @@ export default function UserDistribution3D({ data = [] }) {
       <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4 flex-1">
         {/* True Projected 3D Spinning Donut Viewport */}
         <div className="relative w-full max-w-[250px] flex flex-col items-center justify-center shrink-0">
-          {/* Ambient neon floor glow under the 3D cylinder */}
-          <div
-            style={{
-              position: "absolute",
-              left: "50%",
-              bottom: 10,
-              transform: "translateX(-50%)",
-              width: 175,
-              height: 30,
-              background:
-                "radial-gradient(ellipse at center, rgba(168,85,247,0.58) 0%, rgba(56,189,248,0.24) 48%, transparent 76%)",
-              filter: "blur(12px)",
-              pointerEvents: "none",
-            }}
-          />
+          {/* Ambient neon floor glow under the 3D cylinder (dark mode only) */}
+          {!isLight && (
+            <div
+              style={{
+                position: "absolute",
+                left: "50%",
+                bottom: 10,
+                transform: "translateX(-50%)",
+                width: 175,
+                height: 30,
+                background:
+                  "radial-gradient(ellipse at center, rgba(168,85,247,0.58) 0%, rgba(56,189,248,0.24) 48%, transparent 76%)",
+                filter: "blur(12px)",
+                pointerEvents: "none",
+              }}
+            />
+          )}
 
           <svg
             viewBox="0 0 260 190"
             className="w-full h-auto max-h-[185px] overflow-visible select-none"
             style={{
-              filter: "drop-shadow(0 12px 24px rgba(10, 6, 28, 0.85))",
+              filter: isLight
+                ? "drop-shadow(0 8px 14px rgba(15, 23, 42, 0.12))"
+                : "drop-shadow(0 12px 24px rgba(10, 6, 28, 0.85))",
             }}
           >
             <defs>
               <radialGradient id="donutCoreGlow" cx="50%" cy="45%" r="55%">
-                <stop offset="0%" stopColor="rgba(167,139,250,0.34)" />
-                <stop offset="65%" stopColor="rgba(15,18,36,0.92)" />
-                <stop offset="100%" stopColor="rgba(9,11,22,0.98)" />
+                <stop offset="0%" stopColor={isLight ? "#EEF2FF" : "rgba(167,139,250,0.34)"} />
+                <stop offset="65%" stopColor={isLight ? "#F8FAFC" : "rgba(15,18,36,0.92)"} />
+                <stop offset="100%" stopColor={isLight ? "#FFFFFF" : "rgba(9,11,22,0.98)"} />
               </radialGradient>
               <linearGradient id="rimHighlight" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="rgba(255,255,255,0.42)" />
@@ -309,7 +340,7 @@ export default function UserDistribution3D({ data = [] }) {
               cy={cy + baseDepth + 6}
               rx={outerR * 0.96}
               ry={outerR * tiltY * 0.96}
-              fill="rgba(4, 6, 16, 0.72)"
+              fill={isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(4, 6, 16, 0.72)"}
             />
 
             {total > 0 ? (
@@ -335,7 +366,7 @@ export default function UserDistribution3D({ data = [] }) {
                   rx={innerR - 2}
                   ry={(innerR - 2) * tiltY}
                   fill="url(#donutCoreGlow)"
-                  stroke="rgba(167,139,250,0.38)"
+                  stroke={isLight ? "#CBD5E1" : "rgba(167,139,250,0.38)"}
                   strokeWidth="1"
                 />
 
@@ -345,7 +376,7 @@ export default function UserDistribution3D({ data = [] }) {
                     key={c.key}
                     d={c.d}
                     fill={c.fill}
-                    stroke={c.isHovered ? "#FFFFFF" : c.stroke}
+                    stroke={c.isHovered ? (isLight ? "#1E1B4B" : "#FFFFFF") : isLight ? "#FFFFFF" : c.stroke}
                     strokeWidth={c.isHovered ? "1.6" : "0.9"}
                     onMouseEnter={() => setHoveredName(c.name)}
                     onMouseLeave={() => setHoveredName(null)}
@@ -373,7 +404,7 @@ export default function UserDistribution3D({ data = [] }) {
                   rx={outerR}
                   ry={outerR * tiltY}
                   fill="none"
-                  stroke="rgba(139, 92, 246, 0.35)"
+                  stroke={isLight ? "#E2E8F0" : "rgba(139, 92, 246, 0.35)"}
                   strokeWidth="18"
                 />
                 <ellipse
@@ -382,7 +413,7 @@ export default function UserDistribution3D({ data = [] }) {
                   rx={outerR}
                   ry={outerR * tiltY}
                   fill="none"
-                  stroke="rgba(167, 139, 250, 0.65)"
+                  stroke={isLight ? "#C7D2FE" : "rgba(167, 139, 250, 0.65)"}
                   strokeWidth="18"
                   strokeDasharray="18 10"
                 />
@@ -395,12 +426,14 @@ export default function UserDistribution3D({ data = [] }) {
                 x={cx}
                 y={cy - 1}
                 textAnchor="middle"
-                fill="#FFFFFF"
+                fill={isLight ? "#0F172A" : "#FFFFFF"}
                 fontSize="24"
                 fontWeight="800"
-                style={{
-                  filter: "drop-shadow(0 0 10px rgba(167,139,250,0.9))",
-                }}
+                style={
+                  isLight
+                    ? undefined
+                    : { filter: "drop-shadow(0 0 10px rgba(167,139,250,0.9))" }
+                }
               >
                 {activeSlice ? activeSlice.value : total}
               </text>
@@ -408,7 +441,7 @@ export default function UserDistribution3D({ data = [] }) {
                 x={cx}
                 y={cy + 14}
                 textAnchor="middle"
-                fill="#DDD6FE"
+                fill={isLight ? "#4F46E5" : "#DDD6FE"}
                 fontSize="8.5"
                 fontWeight="700"
                 letterSpacing="1.3"
@@ -432,7 +465,11 @@ export default function UserDistribution3D({ data = [] }) {
                 onMouseEnter={() => setHoveredName(r.name)}
                 onMouseLeave={() => setHoveredName(null)}
                 className={`flex items-center gap-2 px-2 py-1 rounded-lg text-[11px] cursor-pointer transition ${
-                  isHovered
+                  isLight
+                    ? isHovered
+                      ? "bg-[#C7D2FE]/90 border border-[#4F46E5]"
+                      : "bg-white/85 border border-[#A5B4FC]/85 hover:bg-[#E0E7FF]"
+                    : isHovered
                     ? "bg-white/10 border border-purple-300/45"
                     : "border border-transparent hover:bg-white/5"
                 }`}
@@ -441,16 +478,16 @@ export default function UserDistribution3D({ data = [] }) {
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{
                     background: r.color,
-                    boxShadow: `0 0 8px ${r.color}`,
+                    boxShadow: isLight ? undefined : `0 0 8px ${r.color}`,
                   }}
                 />
-                <span className="text-purple-100/95 truncate flex-1 font-medium">
+                <span className={`truncate flex-1 font-medium ${isLight ? "text-[#334155]" : "text-purple-100/95"}`}>
                   {r.name}
                 </span>
-                <span className="text-white font-bold tabular-nums">
+                <span className={`font-bold tabular-nums ${isLight ? "text-[#0F172A]" : "text-white"}`}>
                   {r.value}
                 </span>
-                <span className="text-purple-300/75 w-8 text-right tabular-nums text-[10.5px]">
+                <span className={`w-8 text-right tabular-nums text-[10.5px] ${isLight ? "text-[#64748B]" : "text-purple-300/75"}`}>
                   {pct}%
                 </span>
               </div>

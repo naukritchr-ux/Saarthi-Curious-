@@ -27,7 +27,7 @@ const getLast7DaysFallback = () => {
   return result;
 };
 
-const EngagementChart = ({ data = [] }) => {
+const EngagementChart = ({ data = [], isLight = false }) => {
   const finalData = Array.isArray(data) && data.length > 0
     ? data.map((d) => ({
         day: d.day || "",
@@ -42,34 +42,47 @@ const EngagementChart = ({ data = [] }) => {
   return (
     <ResponsiveContainer width="100%" height={280}>
       <LineChart data={finalData}>
-        <CartesianGrid stroke="rgba(167, 139, 250, 0.12)" strokeDasharray="3 3" />
+        <CartesianGrid
+          stroke={isLight ? "#CBD5E1" : "rgba(167, 139, 250, 0.12)"}
+          strokeDasharray="3 3"
+        />
 
         <XAxis
           dataKey="day"
-          stroke="#a78bfa"
-          tick={{ fill: "#c4b5fd", fontSize: 11 }}
-          axisLine={{ stroke: "rgba(167, 139, 250, 0.2)" }}
+          stroke={isLight ? "#64748B" : "#a78bfa"}
+          tick={{ fill: isLight ? "#475569" : "#c4b5fd", fontSize: 11 }}
+          axisLine={{ stroke: isLight ? "#CBD5E1" : "rgba(167, 139, 250, 0.2)" }}
         />
 
         <YAxis
-          stroke="#a78bfa"
-          tick={{ fill: "#c4b5fd", fontSize: 11 }}
-          axisLine={{ stroke: "rgba(167, 139, 250, 0.2)" }}
+          stroke={isLight ? "#64748B" : "#a78bfa"}
+          tick={{ fill: isLight ? "#475569" : "#c4b5fd", fontSize: 11 }}
+          axisLine={{ stroke: isLight ? "#CBD5E1" : "rgba(167, 139, 250, 0.2)" }}
         />
 
         <Tooltip
-          contentStyle={{
-            backgroundColor: "#130f24",
-            borderRadius: "14px",
-            border: "1px solid rgba(139, 92, 246, 0.4)",
-            boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.8), 0 0 15px rgba(139, 92, 246, 0.3)",
-            color: "#ffffff",
-          }}
-          itemStyle={{ color: "#e2e8f0", fontSize: "12px" }}
-          labelStyle={{ color: "#a78bfa", fontWeight: "bold", marginBottom: "4px" }}
+          contentStyle={
+            isLight
+              ? {
+                  backgroundColor: "#FFFFFF",
+                  borderRadius: "14px",
+                  border: "1px solid #CBD5E1",
+                  boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.12)",
+                  color: "#0F172A",
+                }
+              : {
+                  backgroundColor: "#130f24",
+                  borderRadius: "14px",
+                  border: "1px solid rgba(139, 92, 246, 0.4)",
+                  boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.8), 0 0 15px rgba(139, 92, 246, 0.3)",
+                  color: "#ffffff",
+                }
+          }
+          itemStyle={{ color: isLight ? "#334155" : "#e2e8f0", fontSize: "12px" }}
+          labelStyle={{ color: isLight ? "#4338CA" : "#a78bfa", fontWeight: "bold", marginBottom: "4px" }}
         />
 
-        <Legend wrapperStyle={{ paddingTop: "8px", fontSize: "12px", color: "#c4b5fd" }} />
+        <Legend wrapperStyle={{ paddingTop: "8px", fontSize: "12px", color: isLight ? "#334155" : "#c4b5fd" }} />
 
         {/* Logins */}
         <Line

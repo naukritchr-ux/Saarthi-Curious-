@@ -11,11 +11,19 @@ import {
   X,
   RotateCcw,
   TrendingUp,
+  Layers,
+  Target,
+  GraduationCap,
+  Coins,
+  Flame,
 } from "lucide-react";
 import MainLayout from "../../layout/mainLayout";
 import { API_BASE } from "../../config/api";
+import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
+import { usePageTheme } from "../../utils/usePageTheme";
 import kpiGoldClean from "../../assets/medals/kpi_gold_clean.png";
 import kpiSilverClean from "../../assets/medals/kpi_silver_clean.png";
+import rewardsHeroLightAtelierImg from "../../assets/rewards-hero-light-atelier.jpg";
 
 const API_BASE_URL =
   import.meta.env?.VITE_API_URL ||
@@ -39,7 +47,7 @@ function resolveRewardsHeroImage() {
   );
   if (exact) return exact[1];
   const fallbackMatch = entries.find(([path]) =>
-    /trophy.*medals|rewards.*hero|vault.*banner/i.test(path)
+    /trophy.*medals|vault.*banner/i.test(path)
   );
   return fallbackMatch
     ? fallbackMatch[1]
@@ -58,7 +66,8 @@ function resolveMasterEmblemPng() {
 function resolveMedalPngForBadge(badge) {
   const entries = Object.entries(DISCOVERED_IMAGES).filter(
     ([path]) =>
-      !/golden.*trophy.*medal.*collection|trophy.*medals|morning.*light|rewards.*hero|vault.*banner/i.test(
+      /\/medals\//i.test(path) ||
+      !/golden.*trophy.*medal.*collection|trophy.*medals|morning.*light|rewards.*hero|curo-hero-banner|admin-hero|reports-hero|study|vault.*banner|celestial_bot|ai_avatar|saarthi/i.test(
         path
       )
   );
@@ -280,10 +289,33 @@ const REWARDS_BADGES = [
   },
 ];
 
+function CategoryGlyph({ category, className = "w-3.5 h-3.5" }) {
+  switch (category) {
+    case "Application":
+      return <Target className={className} />;
+    case "Completion":
+      return <GraduationCap className={className} />;
+    case "Curos":
+      return <Coins className={className} />;
+    case "Retention":
+      return <ShieldCheck className={className} />;
+    case "Streak":
+      return <Flame className={className} />;
+    default:
+      return <Layers className={className} />;
+  }
+}
+
 // ============================================================================
-// 3. BRIGHT, LUMINOUS PNG MEDAL RENDERER (ZERO DIMMING — FULL LIGHT PRESERVED)
+// 3. BRIGHT, LUMINOUS TRANSPARENT PNG MEDAL RENDERER (DUAL-THEME CALIBRATED)
 // ============================================================================
-function BrightShiningMedal({ badge, size = 100, delayIdx = 0, overrideSrc = null }) {
+function BrightShiningMedal({
+  badge,
+  size = 100,
+  delayIdx = 0,
+  overrideSrc = null,
+  isLight = false,
+}) {
   const resolvedBase = useMemo(() => resolveMedalPngForBadge(badge), [badge]);
   const resolved = overrideSrc
     ? { src: overrideSrc, isDedicatedTierAsset: true }
@@ -299,8 +331,31 @@ function BrightShiningMedal({ badge, size = 100, delayIdx = 0, overrideSrc = nul
       ? "radial-gradient(circle, rgba(255, 255, 255, 0.48) 0%, rgba(203, 213, 225, 0.24) 48%, transparent 72%)"
       : "radial-gradient(circle, rgba(254, 215, 170, 0.48) 0%, rgba(234, 88, 12, 0.24) 48%, transparent 72%)";
 
-  // Keep every uploaded medal bright and luminous (NEVER darken or desaturate locked medals)
   const imageFilter = useMemo(() => {
+    if (isLight) {
+      // Natural warm daylight gallery shadows — crisp cutouts with zero dark muddy blobs
+      const lightStudioShadow =
+        tier === "gold"
+          ? "drop-shadow(0 6px 11px rgba(108, 68, 14, 0.28))"
+          : tier === "silver"
+          ? "drop-shadow(0 6px 11px rgba(30, 41, 59, 0.26))"
+          : "drop-shadow(0 6px 11px rgba(108, 42, 14, 0.28))";
+
+      if (resolved.isDedicatedTierAsset) {
+        if (tier === "silver") {
+          return `${lightStudioShadow} brightness(0.96) contrast(1.18) saturate(0.96)`;
+        }
+        return `${lightStudioShadow} brightness(1.03) contrast(1.08) saturate(1.08)`;
+      }
+      if (tier === "silver") {
+        return `${lightStudioShadow} saturate(0.14) brightness(1.05) contrast(1.22)`;
+      }
+      if (tier === "bronze") {
+        return `${lightStudioShadow} hue-rotate(-20deg) saturate(1.12) brightness(1.02) contrast(1.08)`;
+      }
+      return `${lightStudioShadow} brightness(1.04) contrast(1.08) saturate(1.08)`;
+    }
+
     const rimLightShadow =
       tier === "gold"
         ? "drop-shadow(0 0 10px rgba(254, 240, 138, 0.42)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.72))"
@@ -318,7 +373,7 @@ function BrightShiningMedal({ badge, size = 100, delayIdx = 0, overrideSrc = nul
       return `${rimLightShadow} hue-rotate(-20deg) saturate(1.16) brightness(1.06) contrast(1.08)`;
     }
     return `${rimLightShadow} brightness(1.14) contrast(1.06) saturate(1.12)`;
-  }, [tier, resolved.isDedicatedTierAsset]);
+  }, [tier, resolved.isDedicatedTierAsset, isLight]);
 
   const sweepDelay = `${(delayIdx % 5) * -0.95}s`;
 
@@ -327,12 +382,14 @@ function BrightShiningMedal({ badge, size = 100, delayIdx = 0, overrideSrc = nul
       className="relative inline-flex items-center justify-center select-none shrink-0"
       style={{ width: size, height: size }}
     >
-      {/* Bright Jewelry-Case Spotlight Behind Medal so Light Art Pops */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -inset-2 rounded-full blur-lg opacity-90 group-hover:opacity-100 transition-opacity duration-300"
-        style={{ background: spotlightGlow }}
-      />
+      {/* Dark Mode only: Jewelry-case backdrop glow */}
+      {!isLight && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-2 rounded-full blur-lg opacity-90 group-hover:opacity-100 transition-opacity duration-300"
+          style={{ background: spotlightGlow }}
+        />
+      )}
 
       {!imgFailed ? (
         <div className="relative w-full h-full flex items-center justify-center z-10">
@@ -368,7 +425,11 @@ function BrightShiningMedal({ badge, size = 100, delayIdx = 0, overrideSrc = nul
       ) : (
         <svg
           viewBox="0 0 120 120"
-          className="w-full h-full relative z-10 drop-shadow-[0_10px_18px_rgba(0,0,0,0.85)]"
+          className={`w-full h-full relative z-10 ${
+            isLight
+              ? "drop-shadow-[0_6px_12px_rgba(68,42,14,0.25)]"
+              : "drop-shadow-[0_10px_18px_rgba(0,0,0,0.85)]"
+          }`}
         >
           <defs>
             <linearGradient id={`fb-${badge.id}`} x1="0" y1="0" x2="1" y2="1">
@@ -412,7 +473,14 @@ function BrightShiningMedal({ badge, size = 100, delayIdx = 0, overrideSrc = nul
             stroke="#FFFFFF"
             strokeWidth="2.5"
           />
-          <circle cx="60" cy="60" r="35" fill="#13101D" stroke="#FEF08A" strokeWidth="1.5" />
+          <circle
+            cx="60"
+            cy="60"
+            r="35"
+            fill={isLight ? "#2A1F14" : "#13101D"}
+            stroke="#FEF08A"
+            strokeWidth="1.5"
+          />
           <polygon
             points="60,34 66,50 84,50 70,60 75,77 60,67 45,77 50,60 36,50 54,50"
             fill={`url(#fb-${badge.id})`}
@@ -427,11 +495,11 @@ function BrightShiningMedal({ badge, size = 100, delayIdx = 0, overrideSrc = nul
 // 4. MAIN REWARDS COMPONENT
 // ============================================================================
 export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
+  const { isLight, toggleTheme } = usePageTheme();
   const [checking, setChecking] = useState(false);
   const [selectedBadge, setSelectedBadge] = useState(null);
   const [tierFilter, setTierFilter] = useState("all"); // 'all' | 'gold' | 'silver' | 'bronze'
   const [categoryFilter, setCategoryFilter] = useState("All");
-  const [lastSynced, setLastSynced] = useState(null);
   const [heroImgErr, setHeroImgErr] = useState(false);
 
   const [userMetrics, setUserMetrics] = useState({
@@ -552,7 +620,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
           streak: Number(matchedUser.streak_days || 0),
         });
       }
-      setLastSynced(new Date().toLocaleTimeString());
     } catch {
       // Keep current state
     } finally {
@@ -632,8 +699,17 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
   }, [enrichedBadges, mostPopularBadge]);
 
   return (
-    <MainLayout>
-      <div className="-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen bg-[#06060D] text-white font-sans space-y-6 overflow-x-hidden selection:bg-amber-400 selection:text-slate-950">
+    <MainLayout
+      dark={!isLight}
+      mainClassName={isLight ? "!bg-white" : "!bg-[#06060D]"}
+    >
+      <div
+        className={`-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen font-sans space-y-6 overflow-x-hidden transition-colors duration-300 ${
+          isLight
+            ? "rw-light-atelier-stage bg-white text-[#1C140C] selection:bg-amber-200 selection:text-[#1C140C]"
+            : "bg-[#06060D] text-white selection:bg-amber-400 selection:text-slate-950"
+        }`}
+      >
         <style>{`
           @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&display=swap');
 
@@ -642,7 +718,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
           }
 
           /* ===================================================================
-             SHARED LIVE RANDOM NON-CIRCULAR COORDINATES (INHERITABLE)
+             SHARED LIVE RANDOM NON-CIRCULAR COORDINATES (DARK MODE)
           =================================================================== */
           @property --rx1 { syntax: "<percentage>"; inherits: true; initial-value: 8%;  }
           @property --ry1 { syntax: "<percentage>"; inherits: true; initial-value: 8%;  }
@@ -713,9 +789,9 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             100% { --rx2: 88%; --ry2: 8%;  }
           }
 
-          /* ============================================================================
-             HERO BANNER: WARM STUDIO BRONZE & WALNUT BLEND + LIVE LIQUID-GOLD TITLE
-          ============================================================================ */
+          /* ===================================================================
+             HERO BANNER STYLES (DARK & LIGHT ATELIER)
+          =================================================================== */
           @keyframes heroTitleLiquidGold {
             0%   { background-position: 0% 50%; }
             50%  { background-position: 100% 50%; }
@@ -741,7 +817,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             100% { --rx2: 46%; --ry2: 92%; }
           }
 
-          /* Smooth Base Gradient Flow for Gold / Silver / Bronze KPI Cards */
           @keyframes kpiBaseFluid {
             0%   { background-position: 0% 50%,   0% 0%, 0% 0%, 0% 0%; }
             50%  { background-position: 100% 50%, 0% 0%, 0% 0%, 0% 0%; }
@@ -771,13 +846,12 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             animation: medalPngSheenGlide 4.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
           }
 
-          /* Color-matched to the warm taupe-bronze wall & walnut desk of the uploaded image */
+          /* Dark Mode Hero Shell (Preserved 100%) */
           .rw-hero-shell {
             position: relative;
             overflow: hidden;
             border-radius: 1.5rem;
             background:
-              /* Smooth dark-espresso left vignette so headline & balance pod stay crisp */
               linear-gradient(
                 90deg,
                 rgba(24, 12, 6, 0.96) 0%,
@@ -785,7 +859,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                 rgba(48, 26, 14, 0.42) 64%,
                 transparent 82%
               ),
-              /* Studio wall (upper 45%) + varnished walnut desk horizon (lower 55%) matching the photo */
               linear-gradient(
                 180deg,
                 #6E462D 0%,
@@ -801,7 +874,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               inset 0 1px 1px rgba(254, 240, 138, 0.25);
           }
 
-          /* Soft studio sun-glow breathing gently behind the headline */
           .rw-hero-studio-glow {
             position: absolute;
             top: -28%;
@@ -821,7 +893,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             animation: heroWarmAmbientDrift 11s ease-in-out infinite;
           }
 
-          /* Masked Live Golden Border — Travels Randomly Around Left Side Only */
           .rw-hero-border-mask {
             position: absolute;
             inset: 0;
@@ -861,7 +932,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               heroGoldPathB 15.2s ease-in-out infinite;
           }
 
-          /* Feathered Mask on the Right Photo so its Background Melts Into the Banner */
           .rw-hero-photo-blend {
             -webkit-mask-image: linear-gradient(
               90deg,
@@ -879,7 +949,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             );
           }
 
-          /* LIVE LIQUID-GOLD FLOWING COLOUR INSIDE THE HERO TITLE */
           .rw-hero-live-title {
             background-image: linear-gradient(
               105deg,
@@ -902,11 +971,104 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
           }
 
           /* ===================================================================
-             2. 4 DENSE LIVE-BORDER KPI CARDS
-                - Total: Normal Dark Base + Dense White/Platinum Live Border
-                - Gold: Smooth Live Random Gold Base + Dense Gold Live Border
-                - Silver: Smooth Live Random Silver Base + Dense Silver Live Border
-                - Bronze: Smooth Live Random Bronze Base + Dense Bronze Live Border
+             LIGHT MODE: SUNLIT ATELIER TROPHY HALL
+          =================================================================== */
+          .rw-light-atelier-stage {
+            background-color: #FFFFFF !important;
+            background-image: none !important;
+          }
+
+          .rw-hero-light-atelier {
+            position: relative;
+            overflow: hidden;
+            border-radius: 1.5rem;
+            border: 2px solid #9E855F;
+            background: linear-gradient(
+              180deg,
+              #FCF3EA 0%,
+              #FCF2E9 25%,
+              #F5E7DA 50%,
+              #F8E8D9 75%,
+              #FAF0E6 100%
+            );
+            box-shadow:
+              0 14px 34px rgba(84, 54, 22, 0.13),
+              inset 0 1px 0 rgba(255, 255, 255, 0.85);
+          }
+
+          .rw-hero-light-blend {
+            -webkit-mask-image: linear-gradient(
+              90deg,
+              transparent 0%,
+              rgba(0, 0, 0, 0.5) 14%,
+              #000 32%,
+              #000 100%
+            );
+            mask-image: linear-gradient(
+              90deg,
+              transparent 0%,
+              rgba(0, 0, 0, 0.5) 14%,
+              #000 32%,
+              #000 100%
+            );
+          }
+
+          .rw-btn-brass-light {
+            background: linear-gradient(180deg, #D99B26 0%, #B46E0B 100%);
+            border: 1.5px solid #8A5004;
+            color: #FFFDF8;
+            box-shadow:
+              0 6px 16px rgba(138, 80, 4, 0.25),
+              inset 0 1px 0 rgba(255, 248, 220, 0.45);
+            transition: transform 0.16s ease, filter 0.16s ease;
+          }
+          .rw-btn-brass-light:hover {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+          }
+
+          .rw-light-collector-card {
+            position: relative;
+            overflow: hidden;
+            border-radius: 1.35rem;
+            box-shadow:
+              inset 0 1px 0 rgba(255, 255, 255, 0.85),
+              inset 0 -1px 0 rgba(92, 64, 24, 0.10),
+              0 8px 22px rgba(72, 48, 18, 0.08);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+          }
+          .rw-light-collector-card:hover {
+            transform: translateY(-3px);
+            box-shadow:
+              inset 0 1px 0 rgba(255, 255, 255, 0.92),
+              0 14px 30px rgba(72, 48, 18, 0.13);
+          }
+
+          .rw-light-pedestal-dish {
+            box-shadow:
+              inset 0 2px 6px rgba(72, 48, 18, 0.10),
+              0 1px 0 rgba(255, 255, 255, 0.9);
+          }
+
+          .rw-light-bottom-glass {
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow:
+              0 14px 34px rgba(72, 48, 18, 0.09),
+              inset 0 1.5px 0 rgba(255, 255, 255, 0.92);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+          }
+          .rw-light-bottom-glass:hover {
+            transform: translateY(-3px);
+            box-shadow:
+              0 18px 40px rgba(72, 48, 18, 0.13),
+              inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+          }
+
+          /* ===================================================================
+             DARK MODE: 4 DENSE LIVE-BORDER KPI CARDS (PRESERVED 100%)
           =================================================================== */
           .rw-kpi-card {
             position: relative;
@@ -924,7 +1086,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             transform: translateY(-4px);
           }
 
-          /* KPI 1: TOTAL — Normal Dark Interior + Dense Live White/Platinum Border */
           .rw-kpi-total {
             background-image:
               linear-gradient(155deg, #10121F 0%, #090A13 56%, #05060C 100%),
@@ -943,7 +1104,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             box-shadow: 0 22px 44px rgba(0, 0, 0, 0.92), 0 0 34px -4px rgba(255, 255, 255, 0.58);
           }
 
-          /* KPI 2: GOLD — Smooth Random Live Gold Base + Dense Live 24K Gold Border */
           .rw-kpi-gold {
             background-image:
               linear-gradient(125deg, #4A3006 0%, #2B1B04 42%, #1C1203 72%, #593A08 100%),
@@ -974,7 +1134,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             box-shadow: 0 22px 44px rgba(0, 0, 0, 0.92), 0 0 38px -4px rgba(253, 224, 71, 0.68);
           }
 
-          /* KPI 3: SILVER — Smooth Random Live Silver Base + Dense Live Silver Border */
           .rw-kpi-silver {
             background-image:
               linear-gradient(125deg, #2D384B 0%, #1B2332 42%, #121824 72%, #39465C 100%),
@@ -1005,7 +1164,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             box-shadow: 0 22px 44px rgba(0, 0, 0, 0.92), 0 0 36px -4px rgba(226, 232, 240, 0.65);
           }
 
-          /* KPI 4: BRONZE — Smooth Random Live Bronze Base + Dense Live Bronze Border */
           .rw-kpi-bronze {
             background-image:
               linear-gradient(125deg, #4F230D 0%, #321508 42%, #220E05 72%, #632C11 100%),
@@ -1036,9 +1194,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             box-shadow: 0 22px 44px rgba(0, 0, 0, 0.92), 0 0 36px -4px rgba(251, 146, 60, 0.68);
           }
 
-          /* ===================================================================
-             3. 15 MEDAL TABS — NOTICEABLE LIVE TIER-MATCHED BORDERS
-          =================================================================== */
+          /* Dark Mode 15 Medal Tabs */
           .medal-tier-tab {
             position: relative;
             isolation: isolate;
@@ -1099,9 +1255,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             box-shadow: 0 18px 38px rgba(0, 0, 0, 0.9), 0 0 28px -4px rgba(251, 146, 60, 0.54);
           }
 
-          /* ===================================================================
-             4. GLASSY HORIZONTAL BOTTOM CARDS (FEATURED & AVERAGE / POPULAR)
-          =================================================================== */
           .glassy-vault-card {
             position: relative;
             overflow: hidden;
@@ -1159,106 +1312,77 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
         `}</style>
 
         {/* ===================================================================
-            1. PREMIUM HERO BANNER (COLOR-MATCHED STUDIO BACKGROUND + LIVE
-               LIQUID-GOLD TITLE + SEAMLESS RIGHT TROPHY & MEDALS SHOWCASE)
+            1. HERO BANNER
+               - LIGHT MODE: Sunlit Atelier Trophy Gallery (Bespoke Plinth Art)
+               - DARK MODE: Warm Studio Walnut & Liquid-Gold Vault
         =================================================================== */}
-        <header className="rw-hero-shell grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-[164px] lg:h-[178px]">
-          {/* Soft Warm Studio Lighting Behind Left Text */}
-          <div className="rw-hero-studio-glow" aria-hidden="true" />
+        {isLight ? (
+          <header className="rw-hero-light-atelier relative flex items-center min-h-[188px] lg:h-[214px]">
+            <img
+              src={rewardsHeroLightAtelierImg}
+              alt="Marble Pedestal Trophy and Medal Collection Banner"
+              className="rw-hero-light-blend pointer-events-none select-none absolute inset-y-0 right-0 h-full w-auto max-w-none object-contain object-right"
+            />
 
-          {/* Live Golden Shining Border — Strictly Masked Off the Right Photo */}
-          <div className="rw-hero-border-mask" aria-hidden="true">
-            <div className="rw-hero-live-gold-rim" />
-          </div>
+            {/* Soft alabaster veil behind left typography for clean readability */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FCF3EA]/80 via-[#F8ECE0]/35 to-transparent"
+            />
 
-          {/* LEFT 7 COLS: LIVE-COLOUR EDITORIAL TITLE + WARM GLASSY BALANCE POD */}
-          <div className="lg:col-span-7 px-5 py-3.5 sm:px-6 sm:py-4 flex flex-col justify-between space-y-2.5 relative z-20">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-[0.22em] bg-[#6B1222]/85 text-[#FEF08A] border border-amber-300/55 shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
-                  OFFICIAL ACHIEVEMENT VAULT
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-[#1E1109]/80 text-amber-100 border border-amber-300/35 inline-flex items-center gap-1.5 backdrop-blur-md">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full bg-emerald-400 ${
-                      checking ? "animate-ping" : ""
-                    }`}
-                  />
-                  <span>
-                    {lastSynced ? `Verified ${lastSynced}` : "Rule Engine Active"}
-                  </span>
-                </span>
-              </div>
-
-              {/* Title with Live Flowing Metallic Gold & Bronze Colour Inside */}
-              <h1 className="font-vault-serif rw-hero-live-title text-2xl sm:text-3xl lg:text-[36px] font-black tracking-tight leading-[1.08]">
+            <div className="relative z-10 w-full lg:w-[56%] px-6 py-5 sm:px-9 sm:py-6 flex flex-col justify-center space-y-2">
+              <h1 className="font-vault-serif text-3xl sm:text-[36px] lg:text-[42px] font-black tracking-tight leading-[1.05] text-[#22160A]">
                 Rewards
               </h1>
 
-              <p className="text-[11.5px] sm:text-xs text-[#F7ECE0] font-medium max-w-md leading-snug drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
+              <p className="text-[12.5px] sm:text-[13.5px] text-[#4E3B28] font-semibold max-w-md leading-relaxed">
+                Unlock gleaming Gold, Sterling Silver, and Burnished Bronze
+                medals automatically as you master modules, sustain streaks, and
+                grow your Curo treasury.
+              </p>
+            </div>
+          </header>
+        ) : (
+          <header className="rw-hero-shell grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-[172px] lg:h-[188px]">
+            <div className="rw-hero-studio-glow" aria-hidden="true" />
+            <div className="rw-hero-border-mask" aria-hidden="true">
+              <div className="rw-hero-live-gold-rim" />
+            </div>
+
+            <div className="lg:col-span-7 px-6 py-5 sm:px-9 sm:py-6 flex flex-col justify-center space-y-2 relative z-20">
+              <h1 className="font-vault-serif rw-hero-live-title text-2xl sm:text-3xl lg:text-[40px] font-black tracking-tight leading-[1.06]">
+                Rewards
+              </h1>
+
+              <p className="text-[12px] sm:text-[13px] text-[#F7ECE0] font-medium max-w-md leading-relaxed drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
                 Unlock luminous Gold, Silver, and Bronze medals automatically as
                 you master modules, sustain streaks, and grow your Curo treasury.
               </p>
             </div>
 
-            {/* Warm Mahogany-Glass Curo Balance Pod + Gold Sync Button */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="bg-[#1A0E07]/75 backdrop-blur-xl border border-amber-300/45 rounded-xl px-3.5 py-1.5 flex items-center gap-3.5 shadow-[0_8px_20px_rgba(0,0,0,0.5)]">
-                <div>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-amber-200/80 block">
-                    Curo Balance
-                  </span>
-                  <span className="text-sm font-black font-mono text-[#FEF08A]">
-                    {userMetrics.curos} Curos
-                  </span>
-                </div>
-                <div className="h-5 w-px bg-amber-300/25" />
-                <div>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-amber-200/80 block">
-                    Unlocked
-                  </span>
-                  <span className="text-sm font-black font-mono text-white">
-                    {kpiStats.total} / {REWARDS_BADGES.length}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={checkLiveUserBadges}
-                className="btn-vault-gold px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`}
+            <div className="lg:col-span-5 relative z-10 flex items-center justify-end overflow-hidden h-[168px] lg:h-full">
+              {!heroImgErr ? (
+                <img
+                  src={heroImageSrc}
+                  alt="Golden Trophy and Medal Collection"
+                  onError={() => setHeroImgErr(true)}
+                  className="rw-hero-photo-blend h-full w-auto max-w-full object-contain object-right ml-auto block select-none brightness-105 contrast-105"
                 />
-                <span>{checking ? "Verifying..." : "Check for New"}</span>
-              </button>
+              ) : (
+                <div className="w-full h-full flex items-center justify-center p-3">
+                  <BrightShiningMedal
+                    badge={REWARDS_BADGES[0]}
+                    size={110}
+                    delayIdx={0}
+                  />
+                </div>
+              )}
             </div>
-          </div>
-
-          {/* RIGHT 5 COLS: FULL UNCROPPED GOLDEN TROPHY & MEDALS STUDIO SCENE */}
-          <div className="lg:col-span-5 relative z-10 flex items-center justify-end overflow-hidden h-[168px] lg:h-full">
-            {!heroImgErr ? (
-              <img
-                src={heroImageSrc}
-                alt="Golden Trophy and Medal Collection"
-                onError={() => setHeroImgErr(true)}
-                className="rw-hero-photo-blend h-full w-auto max-w-full object-contain object-right ml-auto block select-none brightness-105 contrast-105"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center p-3">
-                <BrightShiningMedal
-                  badge={REWARDS_BADGES[0]}
-                  size={110}
-                  delayIdx={0}
-                />
-              </div>
-            )}
-          </div>
-        </header>
+          </header>
+        )}
 
         {/* ===================================================================
-            2. 4 DENSE LIVE-BORDER KPI CARDS (WHITE / GOLD / SILVER / BRONZE)
+            2. 4 KPI CARDS (COLLECTOR'S MINERAL PLAQUES IN LIGHT / LIVE METAL IN DARK)
         =================================================================== */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
@@ -1272,6 +1396,12 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               valCls: "text-white",
               barCls: "from-slate-300 via-white to-slate-200",
               barWidth: `${Math.max(8, Math.round((kpiStats.total / 15) * 100))}%`,
+              lightBox:
+                "bg-gradient-to-br from-white via-white to-[#EFF5FF] border-2 border-[#3B6DB3]",
+              lightLabel: "text-[#143C6E]",
+              lightVal: "text-[#0F1F38]",
+              lightSub: "text-[#1D4A82]",
+              lightChip: "bg-white text-[#143C6E] border-[#6089C4]",
               sampleBadge: REWARDS_BADGES[0],
               kpiSrc: kpiGoldClean,
             },
@@ -1285,6 +1415,12 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               valCls: "text-[#FEF08A]",
               barCls: "from-amber-400 via-yellow-200 to-white",
               barWidth: `${Math.max(8, Math.round((kpiStats.gold / 5) * 100))}%`,
+              lightBox:
+                "bg-gradient-to-br from-white via-white to-[#FFF7DB] border-2 border-[#C58B16]",
+              lightLabel: "text-[#7A4D04]",
+              lightVal: "text-[#2A1903]",
+              lightSub: "text-[#694307]",
+              lightChip: "bg-white text-[#7A4D04] border-[#D4A138]",
               sampleBadge: REWARDS_BADGES[4],
               kpiSrc: kpiGoldClean,
             },
@@ -1298,6 +1434,12 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               valCls: "text-white",
               barCls: "from-slate-300 via-slate-100 to-white",
               barWidth: `${Math.max(8, Math.round((kpiStats.silver / 5) * 100))}%`,
+              lightBox:
+                "bg-gradient-to-br from-white via-white to-[#F1F5F9] border-2 border-[#64748B]",
+              lightLabel: "text-[#29384D]",
+              lightVal: "text-[#111A27]",
+              lightSub: "text-[#475569]",
+              lightChip: "bg-white text-[#29384D] border-[#94A3B8]",
               sampleBadge: REWARDS_BADGES[5],
               kpiSrc: kpiSilverClean,
             },
@@ -1311,10 +1453,71 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               valCls: "text-orange-200",
               barCls: "from-orange-500 via-amber-300 to-orange-100",
               barWidth: `${Math.max(8, Math.round((kpiStats.bronze / 5) * 100))}%`,
+              lightBox:
+                "bg-gradient-to-br from-white via-white to-[#FFF0E4] border-2 border-[#C66126]",
+              lightLabel: "text-[#7D350A]",
+              lightVal: "text-[#2A1104]",
+              lightSub: "text-[#73320D]",
+              lightChip: "bg-white text-[#7D350A] border-[#D9824E]",
               sampleBadge: REWARDS_BADGES[10],
             },
           ].map((card, idx) => {
             const isSelected = tierFilter === card.id && card.id !== "all";
+
+            if (isLight) {
+              return (
+                <div
+                  key={card.id}
+                  onClick={() =>
+                    setTierFilter(tierFilter === card.id ? "all" : card.id)
+                  }
+                  className={`rw-light-collector-card ${card.lightBox} ${
+                    isSelected ? "ring-2 ring-offset-2 ring-[#2A1903]" : ""
+                  } cursor-pointer group p-4 sm:p-5 flex flex-col justify-between gap-3 select-none`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span
+                        className={`text-[11px] font-black uppercase tracking-[0.16em] block ${card.lightLabel}`}
+                      >
+                        {card.label}
+                      </span>
+                      <span
+                        className={`text-4xl font-black font-mono mt-1.5 block leading-none ${card.lightVal}`}
+                      >
+                        {card.value}
+                      </span>
+                    </div>
+
+                    <div className="shrink-0">
+                      <BrightShiningMedal
+                        badge={card.sampleBadge}
+                        overrideSrc={card.kpiSrc || null}
+                        size={68}
+                        delayIdx={idx}
+                        isLight={true}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className={`text-xs font-bold truncate ${card.lightSub}`}>
+                      {card.sub}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border shrink-0 ${card.lightChip}`}
+                    >
+                      {card.id === "all"
+                        ? "All Tiers"
+                        : isSelected
+                        ? "Filtered"
+                        : "Filter"}
+                    </span>
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div
                 key={card.id}
@@ -1348,6 +1551,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                       overrideSrc={card.kpiSrc || null}
                       size={66}
                       delayIdx={idx}
+                      isLight={false}
                     />
                   </div>
                 </div>
@@ -1369,42 +1573,97 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
         {earnedMedals.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center gap-2.5">
-              <Crown className="w-4 h-4 text-amber-300" />
-              <h2 className="text-base font-black text-white tracking-wide">
+              <Crown
+                className={`w-4 h-4 ${
+                  isLight ? "text-[#9B6306]" : "text-amber-300"
+                }`}
+              />
+              <h2
+                className={`text-base font-black tracking-wide ${
+                  isLight ? "text-[#1C140C]" : "text-white"
+                }`}
+              >
                 Earned Badges
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/20 text-emerald-200 border border-emerald-400/50">
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-black border ${
+                  isLight
+                    ? "bg-emerald-100 text-emerald-900 border-emerald-400"
+                    : "bg-emerald-500/20 text-emerald-200 border-emerald-400/50"
+                }`}
+              >
                 {earnedMedals.length} Unlocked
               </span>
             </div>
 
             <div className="flex items-center gap-3.5 overflow-x-auto pb-2 pt-1">
-              {earnedMedals.map((b, idx) => (
-                <div
-                  key={b.id}
-                  onClick={() => setSelectedBadge(b)}
-                  className={`medal-tier-tab ${
+              {earnedMedals.map((b, idx) => {
+                if (isLight) {
+                  const earnedBox =
                     b.tier === "gold"
-                      ? "medal-tab-gold"
+                      ? "bg-white border-[#D4A642]"
                       : b.tier === "silver"
-                      ? "medal-tab-silver"
-                      : "medal-tab-bronze"
-                  } group cursor-pointer shrink-0 flex items-center gap-3.5 px-4 py-3`}
-                >
-                  <BrightShiningMedal badge={b} size={58} delayIdx={idx} />
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-black text-white">
-                        {b.name}
-                      </span>
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      ? "bg-white border-[#94A3B8]"
+                      : "bg-white border-[#D4804E]";
+                  return (
+                    <div
+                      key={b.id}
+                      onClick={() => setSelectedBadge(b)}
+                      className={`rw-light-collector-card border-2 ${earnedBox} group cursor-pointer shrink-0 flex items-center gap-3.5 px-4 py-3`}
+                    >
+                      <BrightShiningMedal
+                        badge={b}
+                        size={58}
+                        delayIdx={idx}
+                        isLight={true}
+                      />
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-black text-[#1C140C]">
+                            {b.name}
+                          </span>
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                        </div>
+                        <span className="text-xs font-black text-[#8B5305] font-mono block mt-0.5">
+                          +{b.curos} Curos • Verified
+                        </span>
+                      </div>
                     </div>
-                    <span className="text-xs font-black text-amber-200 font-mono block mt-0.5">
-                      +{b.curos} Curos • Verified
-                    </span>
+                  );
+                }
+
+                return (
+                  <div
+                    key={b.id}
+                    onClick={() => setSelectedBadge(b)}
+                    className={`medal-tier-tab ${
+                      b.tier === "gold"
+                        ? "medal-tab-gold"
+                        : b.tier === "silver"
+                        ? "medal-tab-silver"
+                        : "medal-tab-bronze"
+                    } group cursor-pointer shrink-0 flex items-center gap-3.5 px-4 py-3`}
+                  >
+                    <BrightShiningMedal
+                      badge={b}
+                      size={58}
+                      delayIdx={idx}
+                      isLight={false}
+                    />
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-black text-white">
+                          {b.name}
+                        </span>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      </div>
+                      <span className="text-xs font-black text-amber-200 font-mono block mt-0.5">
+                        +{b.curos} Curos • Verified
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
@@ -1415,8 +1674,16 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Award className="w-5 h-5 text-amber-300" />
-              <h2 className="text-lg font-black text-white tracking-wide">
+              <Award
+                className={`w-5 h-5 ${
+                  isLight ? "text-[#9B6306]" : "text-amber-300"
+                }`}
+              />
+              <h2
+                className={`text-lg font-black tracking-wide ${
+                  isLight ? "text-[#1C140C]" : "text-white"
+                }`}
+              >
                 Available to Earn
               </h2>
             </div>
@@ -1436,7 +1703,11 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                   onClick={() => setCategoryFilter(cat)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                     categoryFilter === cat
-                      ? "bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(245,158,11,0.45)]"
+                      ? isLight
+                        ? "bg-gradient-to-b from-[#9A6008] to-[#744404] text-white border border-[#5D3302] shadow-xs"
+                        : "bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(245,158,11,0.45)]"
+                      : isLight
+                      ? "bg-[#FFFDF8] text-[#4E3B28] hover:text-[#1C140C] hover:bg-[#F5ECDB] border border-[#CBBBA0]"
                       : "bg-[#11101C] text-slate-100 hover:text-amber-200 border border-white/20"
                   }`}
                 >
@@ -1448,17 +1719,178 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                 <button
                   type="button"
                   onClick={() => setTierFilter("all")}
-                  className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-rose-500/25 text-rose-100 border border-rose-400/60 inline-flex items-center gap-1 cursor-pointer"
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer border ${
+                    isLight
+                      ? "bg-rose-100 text-rose-900 border-rose-400 hover:bg-rose-200"
+                      : "bg-rose-500/25 text-rose-100 border-rose-400/60"
+                  }`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Show All Tiers</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={checkLiveUserBadges}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer border ${
+                  isLight
+                    ? "bg-[#FFFDF8] text-[#7A4A05] hover:bg-[#F5ECDB] border-[#C6A266]"
+                    : "bg-[#11101C] text-amber-200 hover:bg-amber-400/15 border-amber-300/45"
+                }`}
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`}
+                />
+                <span>{checking ? "Verifying..." : "Sync Badges"}</span>
+              </button>
+
+              <ThemeToggleButton isLight={isLight} onToggle={toggleTheme} />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {filteredBadges.map((badge, idx) => {
+              if (isLight) {
+                const tierStyles =
+                  badge.tier === "gold"
+                    ? {
+                        card: "bg-white border-2 border-[#D4A642] hover:border-[#9A6008]",
+                        topBar: "from-[#FACC15] via-[#B45309] to-[#FDE047]",
+                        catChip: "text-[#6D4707]",
+                        tierChip:
+                          "bg-[#FFF9E6] text-[#7D4D06] border border-[#DFB656]",
+                        pedestal:
+                          "bg-[#FAFAFA] border border-[#EBDAA8]",
+                        title: "text-[#1E150B] group-hover:text-[#7D4D06]",
+                        track: "bg-[#F3EBD3] border-[#E0CE9B]",
+                        fill: "from-[#B45309] via-[#D97706] to-[#F59E0B]",
+                        curosPill:
+                          "bg-[#FFFDF5] text-[#7D4D06] border-[#D9B14C]",
+                        counter: "text-[#4E3B28]",
+                      }
+                    : badge.tier === "silver"
+                    ? {
+                        card: "bg-white border-2 border-[#94A3B8] hover:border-[#475569]",
+                        topBar: "from-[#CBD5E1] via-[#64748B] to-[#E2E8F0]",
+                        catChip: "text-[#3B4D66]",
+                        tierChip:
+                          "bg-[#F8FAFC] text-[#2F4158] border border-[#CBD5E1]",
+                        pedestal:
+                          "bg-[#F8FAFC] border border-[#CBD5E1]",
+                        title: "text-[#141E2B] group-hover:text-[#2A4365]",
+                        track: "bg-[#E2E8F0] border-[#CBD5E1]",
+                        fill: "from-[#475569] via-[#64748B] to-[#94A3B8]",
+                        curosPill:
+                          "bg-white text-[#2F4158] border-[#94A3B8]",
+                        counter: "text-[#3B4D66]",
+                      }
+                    : {
+                        card: "bg-white border-2 border-[#D4804E] hover:border-[#9A4010]",
+                        topBar: "from-[#FDBA74] via-[#C2410C] to-[#FB923C]",
+                        catChip: "text-[#6D2E0A]",
+                        tierChip:
+                          "bg-[#FFF5EE] text-[#7D360C] border border-[#E59E73]",
+                        pedestal:
+                          "bg-[#FAFAFA] border border-[#EDD0B9]",
+                        title: "text-[#291307] group-hover:text-[#7D360C]",
+                        track: "bg-[#F5E3D5] border-[#E3C2AA]",
+                        fill: "from-[#9A3412] via-[#C2410C] to-[#EA580C]",
+                        curosPill:
+                          "bg-[#FFFBF7] text-[#7D360C] border-[#D99062]",
+                        counter: "text-[#592910]",
+                      };
+
+                return (
+                  <div
+                    key={badge.id}
+                    onClick={() => setSelectedBadge(badge)}
+                    className={`rw-light-collector-card ${tierStyles.card} group cursor-pointer p-4 pt-4.5 flex flex-col items-center justify-between text-center min-h-[246px] select-none`}
+                  >
+                    {/* Top Metallic Accent Ribbon */}
+                    <div
+                      aria-hidden="true"
+                      className={`absolute top-0 inset-x-0 h-1 bg-gradient-to-r ${tierStyles.topBar}`}
+                    />
+
+                    {/* Category + Status Header */}
+                    <div className="w-full flex items-center justify-between gap-1 text-[10px] font-black uppercase tracking-wider">
+                      <span
+                        className={`inline-flex items-center gap-1 truncate ${tierStyles.catChip}`}
+                      >
+                        <CategoryGlyph
+                          category={badge.category}
+                          className="w-3 h-3 shrink-0"
+                        />
+                        <span>{badge.category}</span>
+                      </span>
+
+                      {badge.isEarned ? (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-400 inline-flex items-center gap-1 shrink-0">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>Unlocked</span>
+                        </span>
+                      ) : (
+                        <span
+                          className={`px-2 py-0.5 rounded-full shrink-0 ${tierStyles.tierChip}`}
+                        >
+                          {badge.tier}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Transparent Medal Centered on Soft Daylight Gallery Pedestal */}
+                    <div
+                      className={`rw-light-pedestal-dish my-2.5 w-[114px] h-[114px] rounded-full flex items-center justify-center p-2 ${tierStyles.pedestal}`}
+                    >
+                      <BrightShiningMedal
+                        badge={badge}
+                        size={96}
+                        delayIdx={idx}
+                        isLight={true}
+                      />
+                    </div>
+
+                    {/* Bottom Title, Progress & Reward */}
+                    <div className="w-full space-y-2">
+                      <h3
+                        className={`text-sm font-black transition truncate ${tierStyles.title}`}
+                      >
+                        {badge.name}
+                      </h3>
+
+                      <div
+                        className={`w-full h-1.5 rounded-full overflow-hidden border ${tierStyles.track}`}
+                      >
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 bg-gradient-to-r ${
+                            badge.isEarned
+                              ? "from-emerald-600 to-teal-500"
+                              : tierStyles.fill
+                          }`}
+                          style={{
+                            width: `${Math.max(8, badge.progressPct)}%`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10.5px] font-black font-mono border ${tierStyles.curosPill}`}
+                        >
+                          +{badge.curos} Curos
+                        </span>
+                        <span
+                          className={`text-[11px] font-extrabold font-mono ${tierStyles.counter}`}
+                        >
+                          {badge.currentProgress} / {badge.target}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
               const tabTierCls =
                 badge.tier === "gold"
                   ? "medal-tab-gold"
@@ -1486,7 +1918,6 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                   onClick={() => setSelectedBadge(badge)}
                   className={`medal-tier-tab ${tabTierCls} group cursor-pointer p-4 flex flex-col items-center justify-between text-center min-h-[240px] select-none`}
                 >
-                  {/* Top Row: Clear Category & Tier / Unlocked Badge */}
                   <div className="w-full flex items-center justify-between text-[10.5px] font-black uppercase tracking-wider relative z-10">
                     <span className="text-slate-200">{badge.category}</span>
                     {badge.isEarned ? (
@@ -1499,16 +1930,15 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                     )}
                   </div>
 
-                  {/* Bright, Luminous Medal Showcase */}
                   <div className="my-auto py-2 relative z-10">
                     <BrightShiningMedal
                       badge={badge}
                       size={104}
                       delayIdx={idx}
+                      isLight={false}
                     />
                   </div>
 
-                  {/* Bottom Details: Crisp White Title, Progress Track & Curos Reward */}
                   <div className="w-full mt-1 space-y-2.5 relative z-10">
                     <h3 className="text-sm font-black text-white group-hover:text-amber-200 transition truncate">
                       {badge.name}
@@ -1549,45 +1979,87 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
         </section>
 
         {/* ===================================================================
-            5. BOTTOM HORIZONTAL GLASSY ROW (BADGE GALLERY REMOVED)
+            5. BOTTOM EDITORIAL HIGHLIGHT ROW
                LEFT: FEATURED BADGE | RIGHT: AVERAGE PROGRESS & MOST POPULAR
         =================================================================== */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch pb-4">
-          {/* LEFT GLASSY CARD: FEATURED BADGE */}
+          {/* LEFT CARD: FEATURED BADGE */}
           <div
             onClick={() => setSelectedBadge(featuredBadge || enrichedBadges[0])}
-            className="glassy-vault-card cursor-pointer rounded-3xl p-6 flex items-center justify-between gap-4 group"
+            className={`cursor-pointer rounded-3xl p-6 flex items-center justify-between gap-4 group ${
+              isLight
+                ? "rw-light-bottom-glass bg-white border-2 border-[#D4A642]"
+                : "glassy-vault-card"
+            }`}
           >
             <div className="relative z-10 space-y-2 min-w-0">
-              <span className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-200 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-amber-300" />
+              <span
+                className={`text-[11px] font-black uppercase tracking-[0.2em] flex items-center gap-1.5 ${
+                  isLight ? "text-[#8A5A0C]" : "text-amber-200"
+                }`}
+              >
+                <ShieldCheck
+                  className={`w-4 h-4 ${
+                    isLight ? "text-[#A86A08]" : "text-amber-300"
+                  }`}
+                />
                 <span>Featured Badge</span>
               </span>
 
               {featuredBadge ? (
                 <>
-                  <h3 className="text-xl font-black text-white truncate">
+                  <h3
+                    className={`text-xl font-black truncate ${
+                      isLight ? "text-[#1C140C]" : "text-white"
+                    }`}
+                  >
                     {featuredBadge.name}
                   </h3>
-                  <p className="text-xs sm:text-sm text-emerald-200 font-bold">
+                  <p
+                    className={`text-xs sm:text-sm font-bold ${
+                      isLight ? "text-emerald-800" : "text-emerald-200"
+                    }`}
+                  >
                     Unlocked &amp; Verified in Your Profile
                   </p>
-                  <span className="inline-block px-3.5 py-1 rounded-full text-xs font-black font-mono bg-amber-400/20 text-amber-100 border border-amber-300/60">
+                  <span
+                    className={`inline-block px-3.5 py-1 rounded-full text-xs font-black font-mono border ${
+                      isLight
+                        ? "bg-[#FFF6DA] text-[#7A4A05] border-[#CEA042]"
+                        : "bg-amber-400/20 text-amber-100 border-amber-300/60"
+                    }`}
+                  >
                     +{featuredBadge.curos} Curos Reward
                   </span>
                 </>
               ) : (
                 <>
-                  <h3 className="text-xl font-black text-white truncate">
+                  <h3
+                    className={`text-xl font-black truncate ${
+                      isLight ? "text-[#1C140C]" : "text-white"
+                    }`}
+                  >
                     {nearestMilestone.name}
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-100 font-medium">
+                  <p
+                    className={`text-xs sm:text-sm font-medium ${
+                      isLight ? "text-[#4E3B28]" : "text-slate-100"
+                    }`}
+                  >
                     Next Featured Unlock • Need{" "}
-                    <strong className="text-amber-200">
+                    <strong
+                      className={isLight ? "text-[#8A4F05]" : "text-amber-200"}
+                    >
                       {nearestMilestone.remaining} {nearestMilestone.unit}
                     </strong>
                   </p>
-                  <span className="inline-block px-3.5 py-1 rounded-full text-xs font-black font-mono bg-amber-400/20 text-amber-100 border border-amber-300/60">
+                  <span
+                    className={`inline-block px-3.5 py-1 rounded-full text-xs font-black font-mono border ${
+                      isLight
+                        ? "bg-[#FFF6DA] text-[#7A4A05] border-[#CEA042]"
+                        : "bg-amber-400/20 text-amber-100 border-amber-300/60"
+                    }`}
+                  >
                     +{nearestMilestone.curos} Curos Reward
                   </span>
                 </>
@@ -1597,49 +2069,92 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             <div className="relative z-10 shrink-0">
               <BrightShiningMedal
                 badge={featuredBadge || nearestMilestone}
-                size={100}
+                size={104}
                 delayIdx={1}
+                isLight={isLight}
               />
             </div>
           </div>
 
-          {/* RIGHT GLASSY CARD: AVERAGE PROGRESS & MOST POPULAR */}
+          {/* RIGHT CARD: AVERAGE PROGRESS & MOST POPULAR */}
           <div
             onClick={() => setSelectedBadge(mostPopularBadge)}
-            className="glassy-vault-card cursor-pointer rounded-3xl p-6 flex items-center justify-between gap-4 group"
+            className={`cursor-pointer rounded-3xl p-6 flex items-center justify-between gap-4 group ${
+              isLight
+                ? "rw-light-bottom-glass bg-white border-2 border-[#94A3B8]"
+                : "glassy-vault-card"
+            }`}
           >
             <div className="relative z-10 space-y-2.5 flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-black uppercase tracking-[0.2em] text-cyan-200 flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-cyan-300" />
+                <span
+                  className={`text-[11px] font-black uppercase tracking-[0.2em] flex items-center gap-1.5 ${
+                    isLight ? "text-[#1D4E7C]" : "text-cyan-200"
+                  }`}
+                >
+                  <TrendingUp
+                    className={`w-4 h-4 ${
+                      isLight ? "text-[#185A94]" : "text-cyan-300"
+                    }`}
+                  />
                   <span>Vault Average &amp; Most Popular</span>
                 </span>
               </div>
 
-              <h3 className="text-xl font-black text-white truncate">
+              <h3
+                className={`text-xl font-black truncate ${
+                  isLight ? "text-[#141F2E]" : "text-white"
+                }`}
+              >
                 {mostPopularBadge.name}
               </h3>
 
               <div className="space-y-1.5 max-w-xs">
                 <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-slate-200">Average Medal Progress</span>
-                  <span className="text-amber-200 font-mono font-black">
+                  <span className={isLight ? "text-[#384D66]" : "text-slate-200"}>
+                    Average Medal Progress
+                  </span>
+                  <span
+                    className={`font-mono font-black ${
+                      isLight ? "text-[#185A94]" : "text-amber-200"
+                    }`}
+                  >
                     {kpiStats.avgProgress}%
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-black/65 border border-white/15 overflow-hidden">
+                <div
+                  className={`w-full h-2 rounded-full overflow-hidden border ${
+                    isLight
+                      ? "bg-[#D5E1EE] border-[#AEBFD3]"
+                      : "bg-black/65 border-white/15"
+                  }`}
+                >
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-300 to-yellow-200 transition-all duration-500"
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      isLight
+                        ? "bg-gradient-to-r from-[#1E5B94] via-[#3A7DBB] to-[#C27D0E]"
+                        : "bg-gradient-to-r from-cyan-400 via-amber-300 to-yellow-200"
+                    }`}
                     style={{ width: `${Math.max(8, kpiStats.avgProgress)}%` }}
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <span className="px-3 py-1 rounded-full text-xs font-black font-mono bg-amber-400/20 text-amber-100 border border-amber-300/60">
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-black font-mono border ${
+                    isLight
+                      ? "bg-[#FFF6DA] text-[#7A4A05] border-[#CEA042]"
+                      : "bg-amber-400/20 text-amber-100 border-amber-300/60"
+                  }`}
+                >
                   +{mostPopularBadge.curos} Curos
                 </span>
-                <span className="text-xs font-bold text-slate-200">
+                <span
+                  className={`text-xs font-bold ${
+                    isLight ? "text-[#384D66]" : "text-slate-200"
+                  }`}
+                >
                   Target: {mostPopularBadge.target} {mostPopularBadge.unit}
                 </span>
               </div>
@@ -1648,8 +2163,9 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             <div className="relative z-10 shrink-0">
               <BrightShiningMedal
                 badge={mostPopularBadge}
-                size={100}
+                size={104}
                 delayIdx={3}
+                isLight={isLight}
               />
             </div>
           </div>
@@ -1661,59 +2177,136 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
         {selectedBadge && (
           <div
             onClick={() => setSelectedBadge(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+            className={`fixed inset-0 z-50 flex items-center justify-center backdrop-blur-md p-4 ${
+              isLight ? "bg-[#2C2014]/50" : "bg-black/85"
+            }`}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-md bg-[#0C0A15] border-2 border-amber-300/75 rounded-3xl p-6 text-center shadow-[0_0_85px_rgba(245,158,11,0.35)] overflow-hidden"
+              className={`relative w-full max-w-md rounded-3xl p-6 text-center overflow-hidden border-2 ${
+                isLight
+                  ? "bg-white border-[#C8A14F] text-[#1C140C] shadow-[0_24px_64px_rgba(30,20,10,0.22)]"
+                  : "bg-[#0C0A15] border-amber-300/75 text-white shadow-[0_0_85px_rgba(245,158,11,0.35)]"
+              }`}
             >
               <button
                 type="button"
                 onClick={() => setSelectedBadge(null)}
-                className="absolute top-4 right-4 w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition"
+                className={`absolute top-4 right-4 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition ${
+                  isLight
+                    ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    : "bg-white/10 hover:bg-white/20 text-white"
+                }`}
               >
                 <X className="w-4 h-4" />
               </button>
 
               <div className="my-4 flex justify-center">
-                <BrightShiningMedal
-                  badge={selectedBadge}
-                  size={170}
-                  delayIdx={0}
-                />
+                <div
+                  className={
+                    isLight
+                      ? "rw-light-pedestal-dish w-[186px] h-[186px] rounded-full bg-[#FAFAFA] border border-slate-200 flex items-center justify-center p-2"
+                      : ""
+                  }
+                >
+                  <BrightShiningMedal
+                    badge={selectedBadge}
+                    size={168}
+                    delayIdx={0}
+                    isLight={isLight}
+                  />
+                </div>
               </div>
 
-              <h2 className="font-vault-serif text-2xl font-black text-white tracking-tight">
+              <h2
+                className={`font-vault-serif text-2xl font-black tracking-tight ${
+                  isLight ? "text-[#1C140C]" : "text-white"
+                }`}
+              >
                 {selectedBadge.name}
               </h2>
-              <span className="inline-block mt-1.5 px-3.5 py-0.5 rounded-full text-xs font-black font-mono bg-amber-400/20 text-amber-100 border border-amber-300/60">
+              <span
+                className={`inline-block mt-1.5 px-3.5 py-0.5 rounded-full text-xs font-black font-mono border ${
+                  isLight
+                    ? "bg-[#FFF6DA] text-[#7A4A05] border-[#CEA042]"
+                    : "bg-amber-400/20 text-amber-100 border-amber-300/60"
+                }`}
+              >
                 +{selectedBadge.curos} Curos Reward
               </span>
 
-              <p className="text-xs sm:text-sm text-slate-100 mt-3 leading-relaxed font-medium">
+              <p
+                className={`text-xs sm:text-sm mt-3 leading-relaxed font-medium ${
+                  isLight ? "text-[#4E3B28]" : "text-slate-100"
+                }`}
+              >
                 {selectedBadge.ruleText}
               </p>
 
               <div className="grid grid-cols-3 gap-2 my-4 text-xs">
-                <div className="p-2.5 rounded-xl bg-[#07060C] border border-white/20">
-                  <span className="text-[10px] text-slate-300 block">
+                <div
+                  className={`p-2.5 rounded-xl border ${
+                    isLight
+                      ? "bg-[#F7F1E5] border-[#DAC9AC]"
+                      : "bg-[#07060C] border-white/20"
+                  }`}
+                >
+                  <span
+                    className={`text-[10px] block ${
+                      isLight ? "text-[#6D563B]" : "text-slate-300"
+                    }`}
+                  >
                     Category
                   </span>
-                  <span className="font-extrabold text-white">
+                  <span
+                    className={`font-extrabold ${
+                      isLight ? "text-[#1C140C]" : "text-white"
+                    }`}
+                  >
                     {selectedBadge.category}
                   </span>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#07060C] border border-white/20">
-                  <span className="text-[10px] text-slate-300 block">Tier</span>
-                  <span className="font-extrabold text-amber-200 uppercase">
+                <div
+                  className={`p-2.5 rounded-xl border ${
+                    isLight
+                      ? "bg-[#F7F1E5] border-[#DAC9AC]"
+                      : "bg-[#07060C] border-white/20"
+                  }`}
+                >
+                  <span
+                    className={`text-[10px] block ${
+                      isLight ? "text-[#6D563B]" : "text-slate-300"
+                    }`}
+                  >
+                    Tier
+                  </span>
+                  <span
+                    className={`font-extrabold uppercase ${
+                      isLight ? "text-[#8A5306]" : "text-amber-200"
+                    }`}
+                  >
                     {selectedBadge.tier}
                   </span>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#07060C] border border-white/20">
-                  <span className="text-[10px] text-slate-300 block">
+                <div
+                  className={`p-2.5 rounded-xl border ${
+                    isLight
+                      ? "bg-[#F7F1E5] border-[#DAC9AC]"
+                      : "bg-[#07060C] border-white/20"
+                  }`}
+                >
+                  <span
+                    className={`text-[10px] block ${
+                      isLight ? "text-[#6D563B]" : "text-slate-300"
+                    }`}
+                  >
                     Progress
                   </span>
-                  <span className="font-extrabold text-cyan-200 font-mono">
+                  <span
+                    className={`font-extrabold font-mono ${
+                      isLight ? "text-[#1D4E7C]" : "text-cyan-200"
+                    }`}
+                  >
                     {selectedBadge.currentProgress} / {selectedBadge.target}
                   </span>
                 </div>
@@ -1722,18 +2315,30 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               <div
                 className={`p-3 rounded-2xl border text-xs font-bold mb-5 flex items-center justify-center gap-2 ${
                   selectedBadge.isEarned
-                    ? "bg-emerald-500/18 border-emerald-400/55 text-emerald-100"
+                    ? isLight
+                      ? "bg-emerald-50 border-emerald-400 text-emerald-900"
+                      : "bg-emerald-500/18 border-emerald-400/55 text-emerald-100"
+                    : isLight
+                    ? "bg-[#FFF6DA] border-[#D6AA49] text-[#724606]"
                     : "bg-amber-500/15 border-amber-300/50 text-amber-100"
                 }`}
               >
                 {selectedBadge.isEarned ? (
                   <>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                    <CheckCircle2
+                      className={`w-4 h-4 shrink-0 ${
+                        isLight ? "text-emerald-700" : "text-emerald-300"
+                      }`}
+                    />
                     <span>Milestone Completed! Medal Unlocked.</span>
                   </>
                 ) : (
                   <>
-                    <Lock className="w-4 h-4 text-amber-300 shrink-0" />
+                    <Lock
+                      className={`w-4 h-4 shrink-0 ${
+                        isLight ? "text-[#9A6008]" : "text-amber-300"
+                      }`}
+                    />
                     <span>
                       Complete {selectedBadge.remaining} more{" "}
                       {selectedBadge.unit} to unlock automatically.
@@ -1745,7 +2350,9 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               <button
                 type="button"
                 onClick={() => setSelectedBadge(null)}
-                className="btn-vault-gold w-full py-2.5 rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer"
+                className={`w-full py-2.5 rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer ${
+                  isLight ? "rw-btn-brass-light" : "btn-vault-gold"
+                }`}
               >
                 Close View
               </button>

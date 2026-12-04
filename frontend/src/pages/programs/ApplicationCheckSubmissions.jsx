@@ -3,6 +3,8 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../utils/axios";
 import MainLayout from "../../layout/mainLayout";
+import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
+import { usePageTheme } from "../../utils/usePageTheme";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -27,6 +29,7 @@ function SubmissionReviewModal({
   onClose,
   onDecision,
   processingId,
+  isLight = false,
 }) {
   const [feedback, setFeedback] = useState("");
 
@@ -46,30 +49,64 @@ function SubmissionReviewModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 overflow-y-auto animate-fadeIn"
+      className={`fixed inset-0 z-50 flex items-center justify-center backdrop-blur-md p-4 overflow-y-auto animate-fadeIn ${
+        isLight ? "bg-slate-900/55" : "bg-black/85"
+      }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-3xl p-6 sm:p-7 bg-[#050918] border-[2.5px] border-[#00F5FF] shadow-[0_0_50px_rgba(0,245,255,0.45),inset_0_0_25px_rgba(0,245,255,0.12)] text-slate-100 space-y-5 my-auto relative"
+        className={
+          isLight
+            ? "w-full max-w-2xl rounded-3xl p-6 sm:p-7 bg-[#F5F6FB] border border-[#A5B4FC] shadow-[0_24px_50px_-12px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.95)] text-slate-900 space-y-5 my-auto relative"
+            : "w-full max-w-2xl rounded-3xl p-6 sm:p-7 bg-[#050918] border-[2.5px] border-[#00F5FF] shadow-[0_0_50px_rgba(0,245,255,0.45),inset_0_0_25px_rgba(0,245,255,0.12)] text-slate-100 space-y-5 my-auto relative"
+        }
       >
         {/* Modal Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/15 pb-4">
+        <div
+          className={`flex items-start justify-between gap-3 pb-4 ${
+            isLight ? "border-b border-indigo-200/90" : "border-b border-white/15"
+          }`}
+        >
           <div>
-            <span className="text-[10.5px] font-black uppercase tracking-[0.22em] text-[#00F5FF] block drop-shadow-[0_0_8px_rgba(0,245,255,0.6)]">
+            <span
+              className={`text-[10.5px] font-black uppercase tracking-[0.22em] block ${
+                isLight
+                  ? "text-[#4338CA]"
+                  : "text-[#00F5FF] drop-shadow-[0_0_8px_rgba(0,245,255,0.6)]"
+              }`}
+            >
               SUBMISSION INSPECTION
             </span>
-            <h3 className="text-xl sm:text-2xl font-black text-white mt-0.5">
+            <h3
+              className={`text-xl sm:text-2xl font-black mt-0.5 ${
+                isLight ? "text-slate-900" : "text-white"
+              }`}
+            >
               {submission.learner_name}
             </h3>
-            <p className="text-xs text-slate-300 font-semibold mt-1">
+            <p
+              className={`text-xs font-semibold mt-1 ${
+                isLight ? "text-slate-600" : "text-slate-300"
+              }`}
+            >
               {submission.email && `${submission.email} • `}
-              <span className="text-[#C084FC] font-black">
+              <span
+                className={`font-black ${
+                  isLight ? "text-[#6D28D9]" : "text-[#C084FC]"
+                }`}
+              >
                 {submission.program_name}
               </span>{" "}
               • Check #{submission.check_number} •{" "}
               <span
                 className={`font-black ${
-                  submission.status === "Approved"
+                  isLight
+                    ? submission.status === "Approved"
+                      ? "text-emerald-700"
+                      : submission.status === "Rejected"
+                      ? "text-rose-700"
+                      : "text-amber-700"
+                    : submission.status === "Approved"
                     ? "text-[#10F5A0]"
                     : submission.status === "Rejected"
                     ? "text-[#FF2A85]"
@@ -83,7 +120,11 @@ function SubmissionReviewModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-[#091126] border-2 border-[#00F5FF]/60 hover:border-[#00F5FF] text-white flex items-center justify-center cursor-pointer transition shadow-[0_0_12px_rgba(0,245,255,0.3)]"
+            className={
+              isLight
+                ? "w-9 h-9 rounded-xl bg-white border-2 border-indigo-300 hover:border-indigo-600 text-slate-700 flex items-center justify-center cursor-pointer transition shadow-2xs"
+                : "w-9 h-9 rounded-xl bg-[#091126] border-2 border-[#00F5FF]/60 hover:border-[#00F5FF] text-white flex items-center justify-center cursor-pointer transition shadow-[0_0_12px_rgba(0,245,255,0.3)]"
+            }
           >
             <X size={16} />
           </button>
@@ -92,14 +133,36 @@ function SubmissionReviewModal({
         {/* Submitted Q&A Responses */}
         <div className="space-y-3.5 max-h-80 overflow-y-auto pr-1">
           {detailLoading ? (
-            <div className="p-8 rounded-2xl bg-[#02050E] border-2 border-white/15 text-center space-y-2">
-              <Loader2 className="w-8 h-8 animate-spin text-[#00F5FF] mx-auto shadow-[0_0_14px_rgba(0,245,255,0.6)]" />
-              <p className="text-xs font-bold text-slate-300">
+            <div
+              className={`p-8 rounded-2xl border-2 text-center space-y-2 ${
+                isLight
+                  ? "bg-white border-indigo-200"
+                  : "bg-[#02050E] border-white/15"
+              }`}
+            >
+              <Loader2
+                className={`w-8 h-8 animate-spin mx-auto ${
+                  isLight
+                    ? "text-indigo-700"
+                    : "text-[#00F5FF] shadow-[0_0_14px_rgba(0,245,255,0.6)]"
+                }`}
+              />
+              <p
+                className={`text-xs font-bold ${
+                  isLight ? "text-slate-600" : "text-slate-300"
+                }`}
+              >
                 Loading learner's written responses...
               </p>
             </div>
           ) : (submission.answers || []).length === 0 ? (
-            <div className="p-6 rounded-2xl bg-[#02050E] border-2 border-white/15 text-xs text-slate-300 text-center font-semibold">
+            <div
+              className={`p-6 rounded-2xl border-2 text-xs text-center font-semibold ${
+                isLight
+                  ? "bg-white border-slate-200 text-slate-600"
+                  : "bg-[#02050E] border-white/15 text-slate-300"
+              }`}
+            >
               No written responses recorded for this submission.
             </div>
           ) : (
@@ -112,16 +175,36 @@ function SubmissionReviewModal({
               return (
                 <div
                   key={ans.question_id ?? idx}
-                  className="p-4 rounded-2xl bg-[#0A0518] border-[2px] border-[#D946EF]/80 shadow-[0_0_18px_rgba(217,70,239,0.3)] space-y-2"
+                  className={
+                    isLight
+                      ? "p-4 rounded-2xl bg-[#EDE9FE] border-2 border-[#C4B5FD] space-y-2 shadow-2xs"
+                      : "p-4 rounded-2xl bg-[#0A0518] border-[2px] border-[#D946EF]/80 shadow-[0_0_18px_rgba(217,70,239,0.3)] space-y-2"
+                  }
                 >
-                  <span className="text-[11px] font-black uppercase tracking-wider text-[#F0ABFC] block">
+                  <span
+                    className={`text-[11px] font-black uppercase tracking-wider block ${
+                      isLight ? "text-[#4C1D95]" : "text-[#F0ABFC]"
+                    }`}
+                  >
                     Q{idx + 1}: {qText}
                   </span>
-                  <div className="text-sm text-white font-medium bg-[#020308] rounded-xl p-3.5 border border-white/15 leading-relaxed whitespace-pre-wrap">
+                  <div
+                    className={
+                      isLight
+                        ? "text-sm text-slate-900 font-medium bg-white rounded-xl p-3.5 border border-indigo-200 leading-relaxed whitespace-pre-wrap"
+                        : "text-sm text-white font-medium bg-[#020308] rounded-xl p-3.5 border border-white/15 leading-relaxed whitespace-pre-wrap"
+                    }
+                  >
                     {ans.answer ? (
                       ans.answer
                     ) : (
-                      <span className="italic text-rose-300">Empty response</span>
+                      <span
+                        className={`italic ${
+                          isLight ? "text-rose-600" : "text-rose-300"
+                        }`}
+                      >
+                        Empty response
+                      </span>
                     )}
                   </div>
                 </div>
@@ -132,7 +215,13 @@ function SubmissionReviewModal({
 
         {/* Optional Reviewer Note */}
         <div>
-          <label className="text-[11px] font-black uppercase tracking-wider text-[#FFE600] block mb-1.5 drop-shadow-[0_0_6px_rgba(255,230,0,0.5)]">
+          <label
+            className={`text-[11px] font-black uppercase tracking-wider block mb-1.5 ${
+              isLight
+                ? "text-amber-900"
+                : "text-[#FFE600] drop-shadow-[0_0_6px_rgba(255,230,0,0.5)]"
+            }`}
+          >
             Reviewer Feedback / Comments
           </label>
           <textarea
@@ -145,16 +234,28 @@ function SubmissionReviewModal({
                 ? "Add an optional review comment for the learner..."
                 : "No reviewer feedback entered."
             }
-            className="w-full rounded-xl bg-[#020308] border-[2px] border-[#FFE600]/60 focus:border-[#FFE600] px-3.5 py-2.5 text-xs font-semibold text-white placeholder-slate-400 outline-none resize-none disabled:opacity-60 shadow-inner"
+            className={
+              isLight
+                ? "w-full rounded-xl bg-white border-2 border-amber-300 focus:border-amber-600 px-3.5 py-2.5 text-xs font-semibold text-slate-900 placeholder-slate-400 outline-none resize-none disabled:opacity-60"
+                : "w-full rounded-xl bg-[#020308] border-[2px] border-[#FFE600]/60 focus:border-[#FFE600] px-3.5 py-2.5 text-xs font-semibold text-white placeholder-slate-400 outline-none resize-none disabled:opacity-60 shadow-inner"
+            }
           />
         </div>
 
-        {/* Bright Decision Buttons */}
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-white/15">
+        {/* Decision Buttons */}
+        <div
+          className={`flex flex-wrap items-center justify-end gap-3 pt-2 ${
+            isLight ? "border-t border-indigo-200/80" : "border-t border-white/15"
+          }`}
+        >
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl bg-[#091126] border-2 border-slate-500 text-white text-xs font-black cursor-pointer hover:border-white transition"
+            className={
+              isLight
+                ? "px-4 py-2.5 rounded-xl bg-white border-2 border-slate-300 text-slate-700 hover:border-slate-500 text-xs font-black cursor-pointer transition"
+                : "px-4 py-2.5 rounded-xl bg-[#091126] border-2 border-slate-500 text-white text-xs font-black cursor-pointer hover:border-white transition"
+            }
           >
             Close
           </button>
@@ -165,7 +266,11 @@ function SubmissionReviewModal({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onDecision(submission, "Rejected", feedback)}
-                className="px-5 py-2.5 rounded-xl bg-[#FF2A85] hover:bg-[#FF55A0] text-white text-xs font-black shadow-[0_0_24px_rgba(255,42,133,0.6)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                className={
+                  isLight
+                    ? "px-5 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-black shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                    : "px-5 py-2.5 rounded-xl bg-[#FF2A85] hover:bg-[#FF55A0] text-white text-xs font-black shadow-[0_0_24px_rgba(255,42,133,0.6)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                }
               >
                 {isBusy ? <Loader2 size={15} className="animate-spin" /> : <XCircle size={15} />}
                 <span>Reject</span>
@@ -175,7 +280,11 @@ function SubmissionReviewModal({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onDecision(submission, "Approved", feedback)}
-                className="px-5 py-2.5 rounded-xl bg-[#10F5A0] hover:bg-[#5CFAC0] text-slate-950 text-xs font-black shadow-[0_0_24px_rgba(16,245,160,0.65)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                className={
+                  isLight
+                    ? "px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                    : "px-5 py-2.5 rounded-xl bg-[#10F5A0] hover:bg-[#5CFAC0] text-slate-950 text-xs font-black shadow-[0_0_24px_rgba(16,245,160,0.65)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                }
               >
                 {isBusy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
                 <span>Approve Submission</span>
@@ -193,12 +302,13 @@ function SubmissionReviewModal({
 // ============================================================================
 export default function ApplicationCheckSubmissions() {
   const navigate = useNavigate();
+  const { isLight, toggleTheme } = usePageTheme();
 
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [processingId, setProcessingId] = useState(null);
-  const [activeFilter, setActiveFilter] = useState("Pending"); // 'Pending' | 'Approved' | 'Rejected' | 'All'
+  const [activeFilter, setActiveFilter] = useState(null); // null | 'Pending' | 'Approved' | 'Rejected' | 'All'
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubmission, setSelectedSubmission] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -406,7 +516,8 @@ export default function ApplicationCheckSubmissions() {
 
   const filteredSubmissions = useMemo(() => {
     return submissions.filter((s) => {
-      if (activeFilter !== "All" && s.status !== activeFilter) return false;
+      if (activeFilter && activeFilter !== "All" && s.status !== activeFilter)
+        return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
@@ -419,14 +530,41 @@ export default function ApplicationCheckSubmissions() {
     });
   }, [submissions, activeFilter, searchQuery]);
 
-  // Submission tab style based on candidate attrition classes
+  // Submission tab style based on theme & status
   const getSubmissionTabClass = (status) => {
+    if (isLight) {
+      if (status === "Approved") {
+        return "app-light-textured bg-gradient-to-br from-[#F0FBF5] via-[#E1F6EC] to-[#D2EFE0] border border-[#6EE7B7] hover:border-[#10B981] shadow-[0_6px_16px_-6px_rgba(5,150,105,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] transition-all hover:-translate-y-0.5";
+      }
+      if (status === "Rejected") {
+        return "app-light-textured bg-gradient-to-br from-[#FFF1F4] via-[#FCE2E8] to-[#F8D0DA] border border-[#FDA4AF] hover:border-[#F43F5E] shadow-[0_6px_16px_-6px_rgba(225,29,72,0.15),inset_0_1px_0_rgba(255,255,255,0.9)] transition-all hover:-translate-y-0.5";
+      }
+      return "app-light-textured bg-gradient-to-br from-[#FFF9EB] via-[#FDF0D4] to-[#FAE4B8] border border-[#FCD34D] hover:border-[#D97706] shadow-[0_6px_16px_-6px_rgba(217,119,6,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] transition-all hover:-translate-y-0.5";
+    }
     if (status === "Approved") return "perm-user-tab-emerald";
     if (status === "Rejected") return "perm-user-tab-rose";
     return "perm-user-tab-amber";
   };
 
   const getStatusPill = (status) => {
+    if (isLight) {
+      if (status === "Approved") {
+        return {
+          pill: "bg-emerald-700 text-white font-extrabold border border-emerald-800 shadow-2xs",
+          accent: "text-emerald-800 font-extrabold",
+        };
+      }
+      if (status === "Rejected") {
+        return {
+          pill: "bg-rose-700 text-white font-extrabold border border-rose-800 shadow-2xs",
+          accent: "text-rose-800 font-extrabold",
+        };
+      }
+      return {
+        pill: "bg-amber-700 text-white font-extrabold border border-amber-800 shadow-2xs",
+        accent: "text-amber-800 font-extrabold",
+      };
+    }
     if (status === "Approved") {
       return {
         pill: "bg-[#10F5A0] text-slate-950 font-black shadow-[0_0_16px_rgba(16,245,160,0.65)]",
@@ -446,8 +584,15 @@ export default function ApplicationCheckSubmissions() {
   };
 
   return (
-    <MainLayout>
-      <div className="-m-4 sm:-m-6 min-h-screen bg-[#020308] text-slate-100 p-5 sm:p-7 space-y-6">
+    <MainLayout dark={!isLight} mainClassName={isLight ? "!bg-[#EAE2D3]" : ""}>
+      <div
+        style={{ colorScheme: isLight ? "light" : "dark" }}
+        className={`-m-4 sm:-m-6 min-h-screen p-5 sm:p-7 space-y-6 ${
+          isLight
+            ? "app-light-canvas text-slate-900"
+            : "bg-[#020308] text-slate-100"
+        }`}
+      >
         {/* ===================================================================
             ENHANCED BRIGHT 2.5px BORDERS & NOTICEABLE FAST LIVE ACCENT SHIFT (4.5s)
         =================================================================== */}
@@ -704,37 +849,105 @@ export default function ApplicationCheckSubmissions() {
           .app-kpi-rich-purple .kpi-living-wave-b {
             background: radial-gradient(circle, rgba(168, 85, 247, 0.52) 0%, rgba(99, 102, 241, 0.25) 48%, transparent 72%);
           }
+
+          /* Light Mode: Warm Architectural Linen Canvas + Crisp Woven Tab Texture */
+          .app-light-canvas {
+            background-color: #EAE2D3;
+            background-image:
+              radial-gradient(circle at 12% 14%, rgba(255, 253, 248, 0.55) 0%, transparent 44%),
+              radial-gradient(circle at 88% 82%, rgba(208, 192, 166, 0.45) 0%, transparent 48%),
+              radial-gradient(rgba(120, 102, 76, 0.14) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 18px 18px;
+          }
+
+          .app-light-textured {
+            position: relative;
+            overflow: hidden;
+          }
+          .app-light-textured::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background-image: repeating-linear-gradient(
+              135deg,
+              rgba(255, 255, 255, 0.28) 0px,
+              rgba(255, 255, 255, 0.28) 1px,
+              transparent 1px,
+              transparent 7px
+            );
+            opacity: 0.45;
+          }
         `}</style>
 
         {toast && (
-          <div className="fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl bg-[#050C1F] border-[2.2px] border-[#00F5FF] shadow-[0_0_30px_rgba(0,245,255,0.6)] text-white text-xs font-black flex items-center gap-2.5 animate-fadeIn">
-            <Sparkles size={16} className="text-[#FFE600] drop-shadow-[0_0_6px_rgba(255,230,0,0.8)]" />
+          <div
+            className={
+              isLight
+                ? "fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl bg-white border-2 border-indigo-400 shadow-lg text-slate-900 text-xs font-black flex items-center gap-2.5 animate-fadeIn"
+                : "fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl bg-[#050C1F] border-[2.2px] border-[#00F5FF] shadow-[0_0_30px_rgba(0,245,255,0.6)] text-white text-xs font-black flex items-center gap-2.5 animate-fadeIn"
+            }
+          >
+            <Sparkles
+              size={16}
+              className={
+                isLight
+                  ? "text-amber-600"
+                  : "text-[#FFE600] drop-shadow-[0_0_6px_rgba(255,230,0,0.8)]"
+              }
+            />
             <span>{toast}</span>
           </div>
         )}
 
         {/* ===================================================================
-            1. HEADER WITH BRIGHT BORDER & REFRESH (ULTRA DARK VOID)
+            1. HEADER: EDITORIAL GRADING DESK (LIGHT) / ULTRA DARK VOID
         =================================================================== */}
-        <header className="rounded-3xl p-6 sm:p-7 bg-[#060414] border-[2.5px] border-[#B026FF] shadow-[0_0_36px_rgba(176,38,255,0.45),inset_0_0_24px_rgba(176,38,255,0.14)] flex flex-wrap items-center justify-between gap-4">
+        <header
+          className={
+            isLight
+              ? "rounded-3xl p-6 sm:p-7 app-light-textured bg-gradient-to-br from-[#EDF1FF] via-[#E5E9FA] to-[#DCE4FA] border border-[#A5B4FC] shadow-[0_10px_26px_-10px_rgba(49,46,129,0.16),inset_0_1px_0_rgba(255,255,255,0.92)] flex flex-wrap items-center justify-between gap-4"
+              : "rounded-3xl p-6 sm:p-7 bg-[#060414] border-[2.5px] border-[#B026FF] shadow-[0_0_36px_rgba(176,38,255,0.45),inset_0_0_24px_rgba(176,38,255,0.14)] flex flex-wrap items-center justify-between gap-4"
+          }
+        >
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="w-12 h-12 rounded-2xl bg-[#02050E] border-2 border-[#00F5FF] text-[#00F5FF] hover:bg-[#00F5FF] hover:text-slate-950 flex items-center justify-center transition cursor-pointer shrink-0 shadow-[0_0_18px_rgba(0,245,255,0.4)]"
+              className={
+                isLight
+                  ? "w-12 h-12 rounded-2xl bg-white/95 border border-[#A5B4FC] text-[#3730A3] hover:bg-[#312E81] hover:text-white flex items-center justify-center transition cursor-pointer shrink-0 shadow-2xs"
+                  : "w-12 h-12 rounded-2xl bg-[#02050E] border-2 border-[#00F5FF] text-[#00F5FF] hover:bg-[#00F5FF] hover:text-slate-950 flex items-center justify-center transition cursor-pointer shrink-0 shadow-[0_0_18px_rgba(0,245,255,0.4)]"
+              }
               title="Go Back"
             >
               <ArrowLeft size={18} className="stroke-[2.5]" />
             </button>
 
             <div>
-              <span className="text-[10px] font-black uppercase tracking-[0.22em] text-[#C084FC] block drop-shadow-[0_0_8px_rgba(192,132,252,0.6)]">
+              <span
+                className={`text-[10px] font-black uppercase tracking-[0.22em] block ${
+                  isLight
+                    ? "text-[#4338CA]"
+                    : "text-[#C084FC] drop-shadow-[0_0_8px_rgba(192,132,252,0.6)]"
+                }`}
+              >
                 ADMIN REVIEW CONSOLE
               </span>
-              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mt-0.5 drop-shadow-[0_2px_12px_rgba(255,255,255,0.2)]">
+              <h1
+                className={`text-2xl sm:text-3xl font-black tracking-tight mt-0.5 ${
+                  isLight
+                    ? "text-slate-900"
+                    : "text-white drop-shadow-[0_2px_12px_rgba(255,255,255,0.2)]"
+                }`}
+              >
                 Application Check Submissions
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 font-semibold mt-0.5">
+              <p
+                className={`text-xs sm:text-sm font-semibold mt-0.5 ${
+                  isLight ? "text-slate-600" : "text-slate-300"
+                }`}
+              >
                 Review learner application check submissions and approve or
                 reject them with immediate effect.
               </p>
@@ -742,14 +955,20 @@ export default function ApplicationCheckSubmissions() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 ml-auto">
-            {/* Bright Refresh Button */}
+            <ThemeToggleButton isLight={isLight} onToggle={toggleTheme} />
+
+            {/* Refresh Button */}
             <button
               type="button"
               onClick={() => {
                 fetchSubmissions(true);
                 showToast("↻ Refreshed application check submissions!");
               }}
-              className="px-5 py-3.5 rounded-2xl bg-[#00F5FF] hover:bg-[#67E8F9] text-slate-950 font-black text-xs uppercase tracking-wider shadow-[0_0_24px_rgba(0,245,255,0.65)] flex items-center gap-2 cursor-pointer transition hover:scale-105 active:scale-95"
+              className={
+                isLight
+                  ? "px-5 py-3 rounded-2xl bg-[#312E81] hover:bg-[#1E1B4B] text-white font-black text-xs uppercase tracking-wider shadow-sm flex items-center gap-2 cursor-pointer transition"
+                  : "px-5 py-3.5 rounded-2xl bg-[#00F5FF] hover:bg-[#67E8F9] text-slate-950 font-black text-xs uppercase tracking-wider shadow-[0_0_24px_rgba(0,245,255,0.65)] flex items-center gap-2 cursor-pointer transition hover:scale-105 active:scale-95"
+              }
             >
               <RefreshCw
                 size={16}
@@ -761,8 +980,7 @@ export default function ApplicationCheckSubmissions() {
         </header>
 
         {/* ===================================================================
-            2. 4 RICH BASE-COLOUR KPI CARDS WITH GENTLE LIVE FADING MOVEMENT
-               (MATCHING CERTIFICATE MANAGEMENT SPECIFICATION)
+            2. 4 KPI CARDS (JEWEL PASTEL MINERAL BASES LIGHT / LIVING WAVES DARK)
         =================================================================== */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 relative z-10">
           {[
@@ -772,6 +990,17 @@ export default function ApplicationCheckSubmissions() {
               value: counts.pending,
               sub: counts.pending > 0 ? "Awaiting Decision" : "Queue 100% Cleared",
               cardCls: "app-kpi-rich-gold",
+              lightCardCls:
+                "app-light-textured bg-gradient-to-br from-[#FDF2DA] to-[#F7E0B0] border border-[#F59E0B] shadow-[0_8px_20px_-8px_rgba(180,83,9,0.18),inset_0_1px_0_rgba(255,255,255,0.9)] hover:-translate-y-0.5 transition-all",
+              lightActiveCls:
+                "!border-2 !border-[#B45309] ring-4 ring-[#F59E0B]/30 shadow-[0_14px_28px_-8px_rgba(180,83,9,0.28)] -translate-y-0.5",
+              darkActiveCls:
+                "ring-2 ring-[#FFE600] shadow-[0_0_28px_rgba(255,230,0,0.55)]",
+              lightLabel: "text-amber-900",
+              lightVal: "text-amber-950",
+              lightSub: "text-amber-900/90",
+              lightTrack: "bg-amber-300/70",
+              lightIconBox: "bg-[#B45309] text-white border border-amber-200 shadow-xs",
               valCls: "text-white",
               iconBox:
                 "bg-[#FACC15] text-slate-950 border-2 border-[#FEFCE8] shadow-[0_4px_14px_rgba(0,0,0,0.45)]",
@@ -785,6 +1014,17 @@ export default function ApplicationCheckSubmissions() {
               value: counts.approved,
               sub: `${counts.approved} Submissions Verified`,
               cardCls: "app-kpi-rich-emerald",
+              lightCardCls:
+                "app-light-textured bg-gradient-to-br from-[#E2F8EE] to-[#C8EEDF] border border-[#34D399] shadow-[0_8px_20px_-8px_rgba(4,120,87,0.18),inset_0_1px_0_rgba(255,255,255,0.9)] hover:-translate-y-0.5 transition-all",
+              lightActiveCls:
+                "!border-2 !border-[#047857] ring-4 ring-[#10B981]/30 shadow-[0_14px_28px_-8px_rgba(4,120,87,0.28)] -translate-y-0.5",
+              darkActiveCls:
+                "ring-2 ring-[#10F5A0] shadow-[0_0_28px_rgba(16,245,160,0.55)]",
+              lightLabel: "text-emerald-900",
+              lightVal: "text-emerald-950",
+              lightSub: "text-emerald-900/90",
+              lightTrack: "bg-emerald-300/70",
+              lightIconBox: "bg-[#047857] text-white border border-emerald-200 shadow-xs",
               valCls: "text-white",
               iconBox:
                 "bg-[#34D399] text-slate-950 border-2 border-[#ECFDF5] shadow-[0_4px_14px_rgba(0,0,0,0.45)]",
@@ -798,6 +1038,17 @@ export default function ApplicationCheckSubmissions() {
               value: counts.rejected,
               sub: "Actioned & Closed",
               cardCls: "app-kpi-rich-rose",
+              lightCardCls:
+                "app-light-textured bg-gradient-to-br from-[#FEEBF0] to-[#FBD5DF] border border-[#FB7185] shadow-[0_8px_20px_-8px_rgba(190,18,60,0.18),inset_0_1px_0_rgba(255,255,255,0.9)] hover:-translate-y-0.5 transition-all",
+              lightActiveCls:
+                "!border-2 !border-[#BE123C] ring-4 ring-[#F43F5E]/30 shadow-[0_14px_28px_-8px_rgba(190,18,60,0.28)] -translate-y-0.5",
+              darkActiveCls:
+                "ring-2 ring-[#FF2A85] shadow-[0_0_28px_rgba(255,42,133,0.55)]",
+              lightLabel: "text-rose-900",
+              lightVal: "text-rose-950",
+              lightSub: "text-rose-900/90",
+              lightTrack: "bg-rose-300/70",
+              lightIconBox: "bg-[#BE123C] text-white border border-rose-200 shadow-xs",
               valCls: "text-white",
               iconBox:
                 "bg-[#FF2A85] text-white border-2 border-[#FFE4E6] shadow-[0_4px_14px_rgba(0,0,0,0.45)]",
@@ -811,6 +1062,17 @@ export default function ApplicationCheckSubmissions() {
               value: counts.all,
               sub: "All Learner Check Attempts",
               cardCls: "app-kpi-rich-purple",
+              lightCardCls:
+                "app-light-textured bg-gradient-to-br from-[#EFEBFD] to-[#E1D8FA] border border-[#A78BFA] shadow-[0_8px_20px_-8px_rgba(109,40,217,0.18),inset_0_1px_0_rgba(255,255,255,0.9)] hover:-translate-y-0.5 transition-all",
+              lightActiveCls:
+                "!border-2 !border-[#5B21B6] ring-4 ring-[#8B5CF6]/30 shadow-[0_14px_28px_-8px_rgba(91,33,182,0.28)] -translate-y-0.5",
+              darkActiveCls:
+                "ring-2 ring-[#E879F9] shadow-[0_0_28px_rgba(232,121,249,0.55)]",
+              lightLabel: "text-violet-900",
+              lightVal: "text-violet-950",
+              lightSub: "text-violet-900/90",
+              lightTrack: "bg-violet-300/70",
+              lightIconBox: "bg-[#6D28D9] text-white border border-violet-200 shadow-xs",
               valCls: "text-white",
               iconBox:
                 "bg-[#E879F9] text-slate-950 border-2 border-[#FDF4FF] shadow-[0_4px_14px_rgba(0,0,0,0.45)]",
@@ -823,34 +1085,52 @@ export default function ApplicationCheckSubmissions() {
             return (
               <div
                 key={card.key}
-                onClick={() => setActiveFilter(card.key)}
-                className={`cursor-pointer rounded-3xl p-5 flex flex-col justify-between space-y-4 select-none app-kpi-rich ${
-                  card.cardCls
-                } ${isActive ? "ring-2 ring-white" : ""}`}
+                onClick={() => setActiveFilter(isActive ? null : card.key)}
+                className={
+                  isLight
+                    ? `cursor-pointer rounded-3xl p-5 flex flex-col justify-between space-y-4 select-none ${
+                        card.lightCardCls
+                      } ${isActive ? card.lightActiveCls : ""}`
+                    : `cursor-pointer rounded-3xl p-5 flex flex-col justify-between space-y-4 select-none app-kpi-rich ${
+                        card.cardCls
+                      } ${isActive ? card.darkActiveCls : ""}`
+                }
               >
-                {/* Gentle Fading & Moving Base Colour Waves */}
-                <div
-                  className="kpi-living-wave-a"
-                  style={{ animationDelay: card.delayA }}
-                />
-                <div
-                  className="kpi-living-wave-b"
-                  style={{ animationDelay: card.delayB }}
-                />
+                {/* Gentle Fading & Moving Base Colour Waves (Dark Mode Only) */}
+                {!isLight && (
+                  <>
+                    <div
+                      className="kpi-living-wave-a"
+                      style={{ animationDelay: card.delayA }}
+                    />
+                    <div
+                      className="kpi-living-wave-b"
+                      style={{ animationDelay: card.delayB }}
+                    />
+                  </>
+                )}
 
                 <div className="flex items-start justify-between gap-3 relative z-10">
                   <div className="flex items-center gap-3.5">
                     <div
-                      className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${card.iconBox}`}
+                      className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
+                        isLight ? card.lightIconBox : card.iconBox
+                      }`}
                     >
                       {card.icon}
                     </div>
                     <div>
-                      <span className="text-[11px] font-black uppercase tracking-[0.14em] text-white/90 block">
+                      <span
+                        className={`text-[11px] font-black uppercase tracking-[0.14em] block ${
+                          isLight ? card.lightLabel : "text-white/90"
+                        }`}
+                      >
                         {card.label}
                       </span>
                       <span
-                        className={`text-3xl sm:text-4xl font-black leading-tight mt-0.5 block ${card.valCls}`}
+                        className={`text-3xl sm:text-4xl font-black leading-tight mt-0.5 block ${
+                          isLight ? card.lightVal : card.valCls
+                        }`}
                       >
                         {card.value}
                       </span>
@@ -859,12 +1139,17 @@ export default function ApplicationCheckSubmissions() {
                 </div>
 
                 <div className="space-y-3 relative z-10">
-                  <div className="w-full h-1.5 rounded-full bg-black/55 overflow-hidden" />
-                  <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-white">
+                  <div
+                    className={`w-full h-1.5 rounded-full overflow-hidden ${
+                      isLight ? card.lightTrack : "bg-black/55"
+                    }`}
+                  />
+                  <div
+                    className={`flex items-center justify-between gap-2 text-xs font-extrabold ${
+                      isLight ? card.lightSub : "text-white"
+                    }`}
+                  >
                     <span className="truncate">{card.sub}</span>
-                    <span className="px-3 py-1 rounded-full text-[10.5px] font-black bg-[#090B12] border border-white/30 text-white shrink-0">
-                      {isActive ? "• Filter Active" : "Filter →"}
-                    </span>
                   </div>
                 </div>
               </div>
@@ -873,9 +1158,15 @@ export default function ApplicationCheckSubmissions() {
         </section>
 
         {/* ===================================================================
-            3. FILTER TABS & SEARCH BAR (NOTICEABLE 2.5px CYAN BORDER)
+            3. FILTER TABS & SEARCH BAR
         =================================================================== */}
-        <section className="rounded-3xl p-4 sm:p-5 bg-[#030814] border-[2.5px] border-[#00F5FF] shadow-[0_0_32px_rgba(0,245,255,0.4),inset_0_0_20px_rgba(0,245,255,0.12)] flex flex-wrap items-center justify-between gap-3">
+        <section
+          className={
+            isLight
+              ? "rounded-3xl p-4 sm:p-5 app-light-textured bg-gradient-to-r from-[#EBF5FF] via-[#F2F8FF] to-[#E2F0FE] border border-[#7DD3FC] shadow-[0_8px_20px_-8px_rgba(2,132,199,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] flex flex-wrap items-center justify-between gap-3"
+              : "rounded-3xl p-4 sm:p-5 bg-[#030814] border-[2.5px] border-[#00F5FF] shadow-[0_0_32px_rgba(0,245,255,0.4),inset_0_0_20px_rgba(0,245,255,0.12)] flex flex-wrap items-center justify-between gap-3"
+          }
+        >
           <div className="flex flex-wrap items-center gap-2">
             {[
               {
@@ -883,34 +1174,48 @@ export default function ApplicationCheckSubmissions() {
                 label: `Pending Review (${counts.pending})`,
                 activeCls:
                   "bg-[#FFE600] text-slate-950 border-[#FFE600] shadow-[0_0_20px_rgba(255,230,0,0.7)]",
+                lightActive:
+                  "bg-amber-700 text-white border-amber-800 shadow-xs",
               },
               {
                 id: "Approved",
                 label: `Approved (${counts.approved})`,
                 activeCls:
                   "bg-[#10F5A0] text-slate-950 border-[#10F5A0] shadow-[0_0_20px_rgba(16,245,160,0.7)]",
+                lightActive:
+                  "bg-emerald-700 text-white border-emerald-800 shadow-xs",
               },
               {
                 id: "Rejected",
                 label: `Rejected (${counts.rejected})`,
                 activeCls:
                   "bg-[#FF2A85] text-white border-[#FF2A85] shadow-[0_0_20px_rgba(255,42,133,0.7)]",
+                lightActive:
+                  "bg-rose-700 text-white border-rose-800 shadow-xs",
               },
               {
                 id: "All",
                 label: `All (${counts.all})`,
                 activeCls:
                   "bg-[#00F5FF] text-slate-950 border-[#00F5FF] shadow-[0_0_20px_rgba(0,245,255,0.7)]",
+                lightActive:
+                  "bg-indigo-700 text-white border-indigo-800 shadow-xs",
               },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveFilter(tab.id)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black border-2 transition cursor-pointer ${
-                  activeFilter === tab.id
-                    ? tab.activeCls
-                    : "bg-[#02050E] text-slate-200 border-white/25 hover:border-white/70"
+                onClick={() =>
+                  setActiveFilter(activeFilter === tab.id ? null : tab.id)
+                }
+                className={`px-4 py-2.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                  isLight
+                    ? activeFilter === tab.id
+                      ? `border ${tab.lightActive}`
+                      : "border bg-white/95 text-slate-700 border-sky-200 hover:border-sky-400"
+                    : activeFilter === tab.id
+                    ? `border-2 ${tab.activeCls}`
+                    : "border-2 bg-[#02050E] text-slate-200 border-white/25 hover:border-white/70"
                 }`}
               >
                 {tab.label}
@@ -921,27 +1226,52 @@ export default function ApplicationCheckSubmissions() {
           <div className="relative w-full sm:w-80">
             <Search
               size={17}
-              className="text-[#00F5FF] absolute left-3.5 top-3 stroke-[2.5]"
+              className={`absolute left-3.5 top-3 stroke-[2.5] ${
+                isLight ? "text-sky-700" : "text-[#00F5FF]"
+              }`}
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name, email, or program..."
-              className="w-full rounded-xl bg-[#020409] border-[2px] border-[#00F5FF]/60 focus:border-[#00F5FF] pl-10 pr-4 py-2.5 text-xs font-bold text-white placeholder-slate-400 outline-none transition shadow-inner"
+              className={
+                isLight
+                  ? "w-full rounded-xl bg-white border border-sky-300 focus:border-sky-600 pl-10 pr-4 py-2.5 text-xs font-bold text-slate-900 placeholder-slate-400 outline-none transition"
+                  : "w-full rounded-xl bg-[#020409] border-[2px] border-[#00F5FF]/60 focus:border-[#00F5FF] pl-10 pr-4 py-2.5 text-xs font-bold text-white placeholder-slate-400 outline-none transition shadow-inner"
+              }
             />
           </div>
         </section>
 
         {/* ===================================================================
-            4. SUBMISSIONS LIST CONTAINER WITH ATTRITION-THEMED TABS
+            4. SUBMISSIONS LIST CONTAINER WITH STATUS-TINTED TABS
         =================================================================== */}
-        <section className="rounded-3xl p-6 sm:p-7 bg-[#060414] border-[2.5px] border-[#C084FC] shadow-[0_0_36px_rgba(192,132,252,0.4),inset_0_0_22px_rgba(192,132,252,0.12)] space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+        <section
+          className={
+            isLight
+              ? "rounded-3xl p-6 sm:p-7 app-light-textured bg-gradient-to-br from-[#F4F1FC] via-[#EFEBFB] to-[#E6E0F7] border border-[#C4B5FD] shadow-[0_12px_28px_-10px_rgba(91,33,182,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] space-y-5"
+              : "rounded-3xl p-6 sm:p-7 bg-[#060414] border-[2.5px] border-[#C084FC] shadow-[0_0_36px_rgba(192,132,252,0.4),inset_0_0_22px_rgba(192,132,252,0.12)] space-y-5"
+          }
+        >
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 pb-4 ${
+              isLight ? "border-b border-indigo-200/80" : "border-b border-white/10"
+            }`}
+          >
             <div className="flex items-center gap-2.5">
-              <FileText size={20} className="text-[#C084FC] stroke-[2.5]" />
-              <h2 className="text-xl font-black text-white">
-                {activeFilter === "All"
+              <FileText
+                size={20}
+                className={`stroke-[2.5] ${
+                  isLight ? "text-[#6D28D9]" : "text-[#C084FC]"
+                }`}
+              />
+              <h2
+                className={`text-xl font-black ${
+                  isLight ? "text-slate-900" : "text-white"
+                }`}
+              >
+                {!activeFilter || activeFilter === "All"
                   ? "All Submissions"
                   : `${activeFilter} Submissions`}{" "}
                 ({filteredSubmissions.length})
@@ -951,22 +1281,51 @@ export default function ApplicationCheckSubmissions() {
 
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-3">
-              <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#00F5FF]/30 border-t-[#00F5FF] shadow-[0_0_20px_rgba(0,245,255,0.6)]" />
-              <p className="text-xs font-bold text-slate-300">
+              <div
+                className={`animate-spin rounded-full h-12 w-12 border-4 ${
+                  isLight
+                    ? "border-indigo-200 border-t-indigo-700"
+                    : "border-[#00F5FF]/30 border-t-[#00F5FF] shadow-[0_0_20px_rgba(0,245,255,0.6)]"
+                }`}
+              />
+              <p
+                className={`text-xs font-bold ${
+                  isLight ? "text-slate-600" : "text-slate-300"
+                }`}
+              >
                 Loading application check submissions...
               </p>
             </div>
           ) : filteredSubmissions.length === 0 ? (
-            <div className="py-14 rounded-2xl bg-[#020308] border-2 border-dashed border-white/20 text-center space-y-2">
+            <div
+              className={`py-14 rounded-2xl border-2 border-dashed text-center space-y-2 ${
+                isLight
+                  ? "bg-white/80 border-indigo-300"
+                  : "bg-[#020308] border-white/20"
+              }`}
+            >
               <ClipboardCheck
                 size={38}
-                className="text-[#00F5FF] mx-auto opacity-80"
+                className={`mx-auto opacity-80 ${
+                  isLight ? "text-indigo-700" : "text-[#00F5FF]"
+                }`}
               />
-              <p className="text-base font-black text-white">
-                No {activeFilter !== "All" ? activeFilter.toLowerCase() : ""}{" "}
+              <p
+                className={`text-base font-black ${
+                  isLight ? "text-slate-900" : "text-white"
+                }`}
+              >
+                No{" "}
+                {activeFilter && activeFilter !== "All"
+                  ? activeFilter.toLowerCase()
+                  : ""}{" "}
                 submissions found
               </p>
-              <p className="text-xs text-slate-400 font-medium">
+              <p
+                className={`text-xs font-medium ${
+                  isLight ? "text-slate-600" : "text-slate-400"
+                }`}
+              >
                 {searchQuery
                   ? "Try clearing your search filter."
                   : "New learner application check attempts will appear here automatically."}
@@ -988,7 +1347,11 @@ export default function ApplicationCheckSubmissions() {
                     {/* Left: Learner Info + Program & Check Number */}
                     <div className="space-y-1.5 min-w-[220px]">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <h3 className="text-base sm:text-lg font-black text-white">
+                        <h3
+                          className={`text-base sm:text-lg font-black ${
+                            isLight ? "text-slate-900" : "text-white"
+                          }`}
+                        >
                           {sub.learner_name}
                         </h3>
                         <span
@@ -998,18 +1361,26 @@ export default function ApplicationCheckSubmissions() {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-300">
+                      <div
+                        className={`flex flex-wrap items-center gap-2 text-xs font-semibold ${
+                          isLight ? "text-slate-700" : "text-slate-300"
+                        }`}
+                      >
                         {sub.email && <span>{sub.email}</span>}
                         <span className={pillMeta.accent}>
                           • {sub.program_name}
                         </span>
-                        <span className="text-slate-400">
+                        <span
+                          className={
+                            isLight ? "text-slate-500" : "text-slate-400"
+                          }
+                        >
                           • Check #{sub.check_number} • {sub.submitted_at}
                         </span>
                       </div>
                     </div>
 
-                    {/* Right: Bright Action Buttons */}
+                    {/* Right: Action Buttons */}
                     <div
                       onClick={(e) => e.stopPropagation()}
                       className="flex flex-wrap items-center gap-2.5 ml-auto"
@@ -1017,7 +1388,11 @@ export default function ApplicationCheckSubmissions() {
                       <button
                         type="button"
                         onClick={() => handleOpenReview(sub)}
-                        className="px-4 py-2.5 rounded-xl bg-[#00F5FF] hover:bg-[#67E8F9] text-slate-950 font-black text-xs shadow-[0_0_18px_rgba(0,245,255,0.6)] flex items-center gap-1.5 cursor-pointer transition hover:scale-105 active:scale-95"
+                        className={
+                          isLight
+                            ? "px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-black text-xs shadow-xs flex items-center gap-1.5 cursor-pointer transition"
+                            : "px-4 py-2.5 rounded-xl bg-[#00F5FF] hover:bg-[#67E8F9] text-slate-950 font-black text-xs shadow-[0_0_18px_rgba(0,245,255,0.6)] flex items-center gap-1.5 cursor-pointer transition hover:scale-105 active:scale-95"
+                        }
                       >
                         <Eye size={14} className="stroke-[2.5]" />
                         <span>Review</span>
@@ -1029,7 +1404,11 @@ export default function ApplicationCheckSubmissions() {
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleDecision(sub, "Approved")}
-                            className="px-4 py-2.5 rounded-xl bg-[#10F5A0] hover:bg-[#6EE7B7] text-slate-950 font-black text-xs shadow-[0_0_18px_rgba(16,245,160,0.6)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition hover:scale-105 active:scale-95"
+                            className={
+                              isLight
+                                ? "px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                                : "px-4 py-2.5 rounded-xl bg-[#10F5A0] hover:bg-[#6EE7B7] text-slate-950 font-black text-xs shadow-[0_0_18px_rgba(16,245,160,0.6)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition hover:scale-105 active:scale-95"
+                            }
                           >
                             <CheckCircle2 size={14} className="stroke-[2.5]" />
                             <span>Approve</span>
@@ -1039,7 +1418,11 @@ export default function ApplicationCheckSubmissions() {
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleDecision(sub, "Rejected")}
-                            className="px-4 py-2.5 rounded-xl bg-[#FF2A85] hover:bg-[#FF66B2] text-white font-black text-xs shadow-[0_0_18px_rgba(255,42,133,0.6)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition hover:scale-105 active:scale-95"
+                            className={
+                              isLight
+                                ? "px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-black text-xs shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                                : "px-4 py-2.5 rounded-xl bg-[#FF2A85] hover:bg-[#FF66B2] text-white font-black text-xs shadow-[0_0_18px_rgba(255,42,133,0.6)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition hover:scale-105 active:scale-95"
+                            }
                           >
                             <XCircle size={14} className="stroke-[2.5]" />
                             <span>Reject</span>
@@ -1060,6 +1443,7 @@ export default function ApplicationCheckSubmissions() {
           onClose={() => setSelectedSubmission(null)}
           onDecision={handleDecision}
           processingId={processingId}
+          isLight={isLight}
         />
       </div>
     </MainLayout>
