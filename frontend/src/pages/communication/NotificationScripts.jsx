@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import axios from "axios";
 import MainLayout from "../../layout/mainLayout";
 import { API_BASE } from "../../config/api";
+import saarthiRobotImg from "../../assets/saarthi-robot.png";
 
 const API_BASE_URL =
   import.meta.env?.VITE_API_URL ||
@@ -12,6 +13,14 @@ const API_BASE_URL =
 
 const STORAGE_KEY_SCRIPTS = "saarthi_notification_scripts_v8";
 const STORAGE_KEY_CALENDAR_TASKS = "saarthi_calendar_events_v1";
+
+function getNotifAuthHeaders() {
+  const token =
+    typeof window !== "undefined"
+      ? localStorage.getItem("access_token") || localStorage.getItem("token")
+      : null;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 const WEEKDAYS = [
   { key: "Mon", short: "M", label: "Monday" },
@@ -60,7 +69,7 @@ function GlowingSLogo({ size = "md" }) {
 // 1B. SMALL ANIMATED AI COMPANION AVATAR (NOTIFICATION SCRIPTS TAB)
 // ============================================================================
 function NotifAiAvatar({ size = "md" }) {
-  const dim = size === "sm" ? "w-9 h-9" : "w-11 h-11";
+  const dim = size === "sm" ? "w-10 h-10" : "w-12 h-12";
   return (
     <div
       className={`relative ${dim} flex items-center justify-center shrink-0 select-none`}
@@ -69,68 +78,21 @@ function NotifAiAvatar({ size = "md" }) {
       <style>{`
         @keyframes notifBotFloat {
           0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
-          50%      { transform: translateY(-3.5px) rotate(1.5deg); }
-        }
-        @keyframes notifEyeBlink {
-          0%, 44%, 48%, 100% { transform: scaleY(1); }
-          46%                 { transform: scaleY(0.12); }
-        }
-        @keyframes notifBeaconPing {
-          0%, 100% { opacity: 0.7; transform: scale(1); }
-          50%      { opacity: 1; transform: scale(1.3); }
+          50%      { transform: translateY(-3px) rotate(1.5deg); }
         }
         .notif-bot-rig {
           animation: notifBotFloat 3.2s ease-in-out infinite;
         }
-        .notif-bot-eye {
-          transform-origin: center;
-          transform-box: fill-box;
-          animation: notifEyeBlink 4.6s ease-in-out infinite;
-        }
-        .notif-bot-beacon {
-          transform-origin: center;
-          transform-box: fill-box;
-          animation: notifBeaconPing 1.8s ease-in-out infinite;
-        }
         @media (prefers-reduced-motion: reduce) {
-          .notif-bot-rig, .notif-bot-eye, .notif-bot-beacon { animation: none !important; }
+          .notif-bot-rig { animation: none !important; }
         }
       `}</style>
-      <div className="pointer-events-none absolute inset-0 rounded-full bg-amber-300/35 blur-md" />
-      <svg
-        viewBox="0 0 64 64"
-        className="w-full h-full relative z-10 notif-bot-rig drop-shadow-[0_4px_10px_rgba(180,83,9,0.28)]"
-      >
-        <defs>
-          <linearGradient id="nbShell" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FFFBEB" />
-            <stop offset="55%" stopColor="#FDE68A" />
-            <stop offset="100%" stopColor="#D97706" />
-          </linearGradient>
-          <linearGradient id="nbVisor" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#1E1B4B" />
-            <stop offset="100%" stopColor="#0F172A" />
-          </linearGradient>
-        </defs>
-        {/* Antenna & Pulsing Signal Beacon */}
-        <line x1="32" y1="13" x2="32" y2="6" stroke="#B45309" strokeWidth="2.4" strokeLinecap="round" />
-        <circle cx="32" cy="5.5" r="3.2" fill="#F59E0B" className="notif-bot-beacon" />
-        {/* Side EarPods */}
-        <rect x="8" y="26" width="5.5" height="12" rx="2.75" fill="#B45309" />
-        <rect x="50.5" y="26" width="5.5" height="12" rx="2.75" fill="#B45309" />
-        {/* Sculpted Head Dome */}
-        <rect x="13" y="13" width="38" height="33" rx="14" fill="url(#nbShell)" stroke="#92400E" strokeWidth="1.5" />
-        {/* Dark Glossy Face Visor */}
-        <rect x="18" y="20" width="28" height="18" rx="8" fill="url(#nbVisor)" />
-        {/* Expressive Blinking Eyes */}
-        <ellipse cx="26.5" cy="28" rx="2.7" ry="3.2" fill="#38BDF8" className="notif-bot-eye" />
-        <ellipse cx="37.5" cy="28" rx="2.7" ry="3.2" fill="#38BDF8" className="notif-bot-eye" />
-        {/* Friendly Smile Wave */}
-        <path d="M27.5 33.5 Q32 36.2 36.5 33.5" fill="none" stroke="#FDE047" strokeWidth="1.8" strokeLinecap="round" />
-        {/* Compact Hover Torso / Shoulder Collar */}
-        <path d="M21 48 C21 44.5 43 44.5 43 48 L40 56 C38 58 26 58 24 56 Z" fill="url(#nbShell)" stroke="#92400E" strokeWidth="1.4" />
-        <circle cx="32" cy="51.5" r="2.2" fill="#0EA5E9" />
-      </svg>
+      <div className="pointer-events-none absolute inset-0 rounded-full bg-amber-300/40 blur-md" />
+      <img
+        src={saarthiRobotImg}
+        alt="Saarthi Notification AI Avatar"
+        className="w-full h-full object-contain relative z-10 notif-bot-rig drop-shadow-[0_4px_10px_rgba(180,83,9,0.28)]"
+      />
     </div>
   );
 }
@@ -366,7 +328,8 @@ function SimpleAiAssistancePanel({
               goal || "Suggest 2 simple, friendly learning nudges.",
             learner: mode === "one_to_one" ? selectedLearner : null,
             telemetry: telemetrySummary,
-          }
+          },
+          { headers: getNotifAuthHeaders() }
         );
         if (
           Array.isArray(res.data?.suggestions) &&
@@ -914,10 +877,14 @@ function SmtpConfigModal({
 
     setSaving(true);
     try {
-      const res = await axios.post(`${API_BASE_URL}/notifications/configure-smtp`, {
-        sender_email: cleanEmail,
-        app_password: cleanPass,
-      });
+      const res = await axios.post(
+        `${API_BASE_URL}/notifications/configure-smtp`,
+        {
+          sender_email: cleanEmail,
+          app_password: cleanPass,
+        },
+        { headers: getNotifAuthHeaders() }
+      );
 
       setSuccessMsg(res.data?.message || "Connected to Gmail SMTP successfully!");
       if (onConfigSaved) {
@@ -1077,179 +1044,34 @@ function SmtpConfigModal({
 export default function NotificationScripts() {
   const [activeTab, setActiveTab] = useState("universal");
 
-  const [scripts, setScripts] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_SCRIPTS);
-      return saved
-        ? JSON.parse(saved)
-        : [
-            {
-              id: "m_1",
-              slot: "morning",
-              title: "Trial Notification",
-              message: "Just a trial message to see functioning",
-              audience: "2 selected",
-              createdAt: "Sep 17, 2026, 08:00 AM",
-              scheduledDate: "Sep 17, 2026 at",
-              scheduledTime: "02:10 PM",
-              active: true,
-            },
-            {
-              id: "e_1",
-              slot: "evening",
-              title: "Greetings from Saarthi Curious",
-              message: "Hello Users!",
-              audience: "All Users",
-              createdAt: "Aug 28, 2026, 10:49 PM",
-              scheduledDate: "Aug 28, 2026 at",
-              scheduledTime: "10:50 PM",
-              active: true,
-            },
-            {
-              id: "e_2",
-              slot: "evening",
-              title: "Complete the Course (Trial Notification)",
-              message: "Complete 1 course video today",
-              audience: "Head Office Staff",
-              createdAt: "Sep 21, 2026, 09:38 AM",
-              scheduledDate: "Sep 21, 2026 at",
-              scheduledTime: "04:08 PM",
-              active: true,
-            },
-            {
-              id: "e_3",
-              slot: "evening",
-              title: "Complete the course",
-              message: "Trial notification",
-              audience: "All Users",
-              createdAt: "Sep 21, 2026, 09:39 AM",
-              scheduledDate: "Sep 21, 2026 at",
-              scheduledTime: "04:10 PM",
-              active: true,
-            },
-          ];
-    } catch {
-      return [];
-    }
-  });
+  const [scripts, setScripts] = useState([]);
 
   const [calendarTasks, setCalendarTasks] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_CALENDAR_TASKS);
-      return saved
-        ? JSON.parse(saved)
-        : [
-            {
-              id: "ct_1",
-              date: "2026-11-06",
-              title: "Greetings from Saarthi Curious",
-              message: "Complete 1 course video today to protect your streak!",
-              slot: "evening",
-              time: "06:30 PM",
-              recipientName: "All Users",
-              recipientEmail: "all",
-            },
-          ];
+      return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
     }
   });
 
-  const [learners, setLearners] = useState([
-    {
-      id: 1,
-      name: "Anuj Jadhav 2",
-      email: "anujjadhv3551@gmail.com",
-      role: "Franchise Employee",
-      program_name: "Client Relationships",
-      curos: 0,
-      completion_pct: 0,
-      streak_days: 0,
-    },
-    {
-      id: 2,
-      name: "Sneha Jaiswal",
-      email: "sneha.jaiswal@talentcorner.in",
-      role: "Franchise Partner",
-      program_name: "Client Relationships",
-      curos: 0,
-      completion_pct: 0,
-      streak_days: 0,
-    },
-    {
-      id: 3,
-      name: "Mousume Barick",
-      email: "mousumebaricktalentcorner@gmail.com",
-      role: "Master Admin",
-      program_name: "Client Relationships",
-      curos: 0,
-      completion_pct: 0,
-      streak_days: 0,
-    },
-    {
-      id: 4,
-      name: "Parna Ghosh",
-      email: "parna.ghosh@talentcorner.in",
-      role: "Team Leader",
-      program_name: "Client Relationships",
-      curos: 0,
-      completion_pct: 0,
-      streak_days: 0,
-    },
-    {
-      id: 5,
-      name: "Anuj Jadhav",
-      email: "2025ad16f@sigce.edu.in",
-      role: "Franchise Developer",
-      program_name: "Client Relationships",
-      curos: 0,
-      completion_pct: 0,
-      streak_days: 0,
-    },
-    {
-      id: 6,
-      name: "Atharva Lohar",
-      email: "atharvalohar33@gmail.com",
-      role: "Curo Champion",
-      program_name: "Client Relationships",
-      curos: 365,
-      completion_pct: 100,
-      streak_days: 2,
-    },
-  ]);
+  const [learners, setLearners] = useState([]);
 
   const [selectedLearnerIdx, setSelectedLearnerIdx] = useState(0);
   const [learnerSearch, setLearnerSearch] = useState("");
-  const [mailsSentCount, setMailsSentCount] = useState(37);
+  const [mailsSentCount, setMailsSentCount] = useState(0);
   const [sendingMail, setSendingMail] = useState(false);
 
-  // SMTP Configuration State
+  // SMTP Configuration State (synced from backend /notifications/smtp-status)
   const [smtpStatus, setSmtpStatus] = useState({
-    configured: true,
-    sender_email: "anujjadhv3558@gmail.com",
-    has_password: true,
-    masked_password: "dp••••••••my",
+    configured: false,
+    sender_email: "",
+    has_password: false,
+    masked_password: "",
   });
   const [showSmtpModal, setShowSmtpModal] = useState(false);
 
-  const [dispatchHistory, setDispatchHistory] = useState([
-    {
-      id: "d_1",
-      recipient: "anujjadhv3551@gmail.com",
-      subject: "Personal Learning Milestone & Curos Bonus",
-      time: "Today, 01:15 PM",
-      status: "Delivered to Gmail",
-      success: true,
-    },
-    {
-      id: "d_2",
-      recipient: "All Users",
-      subject: "Morning Kickstart: Client Relationships",
-      time: "Today, 09:00 AM",
-      status: "Delivered to Gmail",
-      success: true,
-    },
-  ]);
+  const [dispatchHistory, setDispatchHistory] = useState([]);
 
   // Universal Composer State
   const [uniTitle, setUniTitle] = useState("");
@@ -1276,15 +1098,49 @@ export default function NotificationScripts() {
   useEffect(() => {
     const fetchSmtpStatus = async () => {
       try {
-        const res = await axios.get(`${API_BASE_URL}/notifications/smtp-status`);
+        const res = await axios.get(`${API_BASE_URL}/notifications/smtp-status`, {
+          headers: getNotifAuthHeaders(),
+        });
         if (res.data) {
           setSmtpStatus(res.data);
         }
       } catch {
-        // Fallback default
+        // Leave unconfigured status if unreachable
       }
     };
     fetchSmtpStatus();
+  }, []);
+
+  // Load saved notification scripts from backend DB
+  useEffect(() => {
+    const fetchScriptsFromDb = async () => {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/notification-scripts`, {
+          headers: getNotifAuthHeaders(),
+        });
+        if (Array.isArray(res.data)) {
+          setScripts(
+            res.data.map((s) => ({
+              id: s.id,
+              slot:
+                String(s.notification_type || "").toLowerCase().includes("evening")
+                  ? "evening"
+                  : "morning",
+              title: s.title,
+              message: s.message,
+              audience: s.audience || "All Users",
+              createdAt: s.created_at_time || "",
+              scheduledDate: s.schedule_date || "Daily",
+              scheduledTime: s.schedule_time || "",
+              active: Boolean(s.is_active),
+            }))
+          );
+        }
+      } catch {
+        // Fall back to empty list if unauthorized/offline
+      }
+    };
+    fetchScriptsFromDb();
   }, []);
 
   useEffect(() => {
@@ -1311,6 +1167,7 @@ export default function NotificationScripts() {
       try {
         const res = await axios.get(`${API_BASE_URL}/analytics/leaderboards`, {
           params: { _t: Date.now() },
+          headers: getNotifAuthHeaders(),
         });
         const list = res.data?.competitors || [];
         if (Array.isArray(list) && list.length > 0) {
@@ -1318,9 +1175,9 @@ export default function NotificationScripts() {
             list.map((u, i) => ({
               id: u.id ?? i + 1,
               name: u.name || `User #${i + 1}`,
-              email: u.email || "anujjadhv3551@gmail.com",
+              email: u.email || "",
               role: u.role || "Learner",
-              program_name: u.program_name || "Client Relationships",
+              program_name: u.program_name || "Unassigned Track",
               curos: Number(u.curos ?? 0),
               completion_pct: Number(u.completion_pct ?? 0),
               streak_days: Number(u.streak_days ?? 0),
@@ -1328,7 +1185,7 @@ export default function NotificationScripts() {
           );
         }
       } catch {
-        // Keep initial learners
+        // Keep empty list if offline
       }
     };
     fetchLiveUsers();
@@ -1393,7 +1250,9 @@ export default function NotificationScripts() {
 
     for (const url of mailEndpoints) {
       try {
-        const res = await axios.post(url, payload);
+        const res = await axios.post(url, payload, {
+          headers: getNotifAuthHeaders(),
+        });
         if (res.status >= 200 && res.status < 300) {
           delivered = true;
           break;
@@ -1447,7 +1306,7 @@ export default function NotificationScripts() {
     }
   };
 
-  const handleSaveUniversalScript = (e, sendNow = false) => {
+  const handleSaveUniversalScript = async (e, sendNow = false) => {
     if (e) e.preventDefault();
     if (!uniTitle.trim() || !uniMessage.trim()) return;
 
@@ -1457,8 +1316,30 @@ export default function NotificationScripts() {
       year: "numeric",
     });
 
+    let savedId = `scr_${Date.now()}`;
+    try {
+      const apiRes = await axios.post(
+        `${API_BASE_URL}/notification-scripts`,
+        {
+          title: uniTitle.trim(),
+          message: uniMessage.trim(),
+          notification_type: uniSlot === "evening" ? "Evening" : "Morning",
+          audience: uniAudience || "All Users",
+          recipients: [],
+          schedule_type: "daily",
+          trigger_type: "scheduled",
+          schedule_time: uniTime || "09:00 AM",
+          schedule_date: null,
+        },
+        { headers: getNotifAuthHeaders() }
+      );
+      if (apiRes.data?.id) savedId = apiRes.data.id;
+    } catch {
+      // Non-blocking fallback to local list if backend validation rejects
+    }
+
     const newScript = {
-      id: `scr_${Date.now()}`,
+      id: savedId,
       slot: uniSlot,
       title: uniTitle,
       message: uniMessage,
@@ -1881,15 +1762,26 @@ export default function NotificationScripts() {
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
-                                  onClick={() =>
+                                  onClick={async () => {
+                                    if (typeof scr.id === "number") {
+                                      try {
+                                        await axios.put(
+                                          `${API_BASE_URL}/notification-scripts/${scr.id}/status`,
+                                          {},
+                                          { headers: getNotifAuthHeaders() }
+                                        );
+                                      } catch {
+                                        // Continue local state toggle
+                                      }
+                                    }
                                     setScripts((prev) =>
                                       prev.map((x) =>
                                         x.id === scr.id
                                           ? { ...x, active: !x.active }
                                           : x
                                       )
-                                    )
-                                  }
+                                    );
+                                  }}
                                   className={`w-9 h-5 rounded-full p-0.5 transition-colors cursor-pointer ${
                                     scr.active
                                       ? "bg-emerald-600"
@@ -1907,11 +1799,21 @@ export default function NotificationScripts() {
 
                                 <button
                                   type="button"
-                                  onClick={() =>
+                                  onClick={async () => {
+                                    if (typeof scr.id === "number") {
+                                      try {
+                                        await axios.delete(
+                                          `${API_BASE_URL}/notification-scripts/${scr.id}`,
+                                          { headers: getNotifAuthHeaders() }
+                                        );
+                                      } catch {
+                                        // Continue local removal
+                                      }
+                                    }
                                     setScripts((prev) =>
                                       prev.filter((x) => x.id !== scr.id)
-                                    )
-                                  }
+                                    );
+                                  }}
                                   className="glass-btn-light w-8 h-8 rounded-xl text-rose-700 flex items-center justify-center cursor-pointer"
                                 >
                                   <Icon name="trash" className="w-3.5 h-3.5" />

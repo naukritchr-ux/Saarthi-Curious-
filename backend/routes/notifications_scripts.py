@@ -1,6 +1,8 @@
-from fastapi import APIRouter, HTTPException
-from database import SessionLocal
-from models import NotificationScript, NotificationScriptRecipient
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from auth import get_current_user
+from database import get_db
+from models import NotificationScript, NotificationScriptRecipient, User
 from schemas import (
     NotificationScriptCreate,
     NotificationScriptResponse
@@ -12,52 +14,63 @@ router = APIRouter(
 )
 
 
+def _require_admin_user(db: Session, user_id: int) -> None:
+    """Backend RBAC: only Master Admin (1) and Admin (2) may manage notification scripts."""
+    user = db.query(User).filter(User.user_id == user_id).first()
+    if not user or user.role_id not in (1, 2):
+        raise HTTPException(
+            status_code=403,
+            detail="Admin or Master Admin privileges required for notification scripts.",
+        )
+
+
 # Get all scripts
 @router.get("", response_model=list[NotificationScriptResponse])
-def get_notification_scripts():
-    db = SessionLocal()
+def get_notification_scripts(
+    current_user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_admin_user(db, current_user_id)
+    scripts = db.query(NotificationScript).all()
 
-    try:
-        scripts = db.query(NotificationScript).all()
+    result = []
 
-        result = []
+    for script in scripts:
+        result.append({
+            "id": script.id,
+            "title": script.title,
+            "message": script.message,
+            "notification_type": script.notification_type,
+            "audience": script.audience,
+            "recipients": [
+                {
+                    "type": recipient.recipient_type,
+                    "value": (
+                        int(recipient.recipient_value)
+                        if recipient.recipient_type == "user"
+                        else recipient.recipient_value
+                    )
+                }
+                for recipient in script.recipients
+            ],
+            "schedule_type": script.schedule_type,
+            "trigger_type": script.trigger_type,
+            "schedule_time": script.schedule_time,
+            "schedule_date": script.schedule_date,
+            "is_active": script.is_active,
+            "created_at_time": script.created_at_time
+        })
 
-        for script in scripts:
-            result.append({
-                "id": script.id,
-                "title": script.title,
-                "message": script.message,
-                "notification_type": script.notification_type,
-                "audience": script.audience,
-                "recipients": [
-                    {
-                        "type": recipient.recipient_type,
-                        "value": (
-                            int(recipient.recipient_value)
-                            if recipient.recipient_type == "user"
-                            else recipient.recipient_value
-                        )
-                    }
-                    for recipient in script.recipients
-                ],
-                "schedule_type": script.schedule_type,
-                "trigger_type": script.trigger_type,
-                "schedule_time": script.schedule_time,
-                "schedule_date": script.schedule_date,
-                "is_active": script.is_active,
-                "created_at_time": script.created_at_time
-            })
-
-        return result
-
-    finally:
-        db.close()
+    return result
 
 # Create script
 @router.post("")
-def create_notification_script(script: NotificationScriptCreate):
-    db = SessionLocal()
-
+def create_notification_script(
+    script: NotificationScriptCreate,
+    current_user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_admin_user(db, current_user_id)
     try:
         if not script.schedule_time:
             raise HTTPException(
@@ -107,57 +120,57 @@ def create_notification_script(script: NotificationScriptCreate):
         print(f"ERROR: {e}")
         raise
 
-    finally:
-        db.close()
-
 # Delete script
 @router.delete("/{script_id}")
-def delete_notification_script(script_id: int):
-    db = SessionLocal()
-    try:
-        script = db.query(NotificationScript).filter(NotificationScript.id == script_id).first()
+def delete_notification_script(
+    script_id: int,
+    current_user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_admin_user(db, current_user_id)
+    script = db.query(NotificationScript).filter(NotificationScript.id == script_id).first()
 
-        if not script:
-            raise HTTPException(status_code=404, detail="Script not found")
+    if not script:
+        raise HTTPException(status_code=404, detail="Script not found")
 
-        db.delete(script)
-        db.commit()
+    db.delete(script)
+    db.commit()
 
-        return {"message": "Script deleted successfully"}
-    finally:
-        db.close()
+    return {"message": "Script deleted successfully"}
 
 
 # Toggle active/inactive
 @router.put("/{script_id}/status")
-def toggle_notification_script_status(script_id: int):
-    db = SessionLocal()
-    try:
-        script = db.query(NotificationScript).filter(NotificationScript.id == script_id).first()
+def toggle_notification_script_status(
+    script_id: int,
+    current_user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_admin_user(db, current_user_id)
+    script = db.query(NotificationScript).filter(NotificationScript.id == script_id).first()
 
-        if not script:
-            raise HTTPException(status_code=404, detail="Script not found")
+    if not script:
+        raise HTTPException(status_code=404, detail="Script not found")
 
-        script.is_active = not script.is_active
-        db.commit()
-        db.refresh(script)
+    script.is_active = not script.is_active
+    db.commit()
+    db.refresh(script)
 
-        return {
-            "message": "Status updated",
-            "is_active": script.is_active
-        }
-    finally:
-        db.close()
+    return {
+        "message": "Status updated",
+        "is_active": script.is_active
+    }
 
 
 # Update script
 @router.put("/{script_id}")
 def update_notification_script(
     script_id: int,
-    script: NotificationScriptCreate
+    script: NotificationScriptCreate,
+    current_user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-    db = SessionLocal()
-
+    _require_admin_user(db, current_user_id)
     try:
         if not script.schedule_time:
             raise HTTPException(
@@ -216,6 +229,3 @@ def update_notification_script(
         db.rollback()
         print(f"ERROR: {e}")
         raise
-
-    finally:
-        db.close()

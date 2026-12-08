@@ -61,6 +61,7 @@ const NotificationBell = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [expandedId, setExpandedId] = useState(null);
 
   const navigate = useNavigate();
 
@@ -110,11 +111,13 @@ const NotificationBell = () => {
 
   const markRead = async (id) => {
     try {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
+      );
       await api.put(`/notifications/${id}/read`, {});
-
-      fetchNotifications();
     } catch (err) {
       console.error(err);
+      fetchNotifications();
     }
   };
 
@@ -124,81 +127,70 @@ const NotificationBell = () => {
         .filter((n) => !n.is_read)
         .map((n) => n.id);
 
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
       await Promise.all(
         unreadIds.map((id) => api.put(`/notifications/${id}/read`, {})),
       );
-
-      fetchNotifications();
     } catch (err) {
       console.error(err);
+      fetchNotifications();
     }
+  };
+
+  const getNotificationTarget = (item) => {
+    const userId = Number(localStorage.getItem("user_id"));
+
+    if (
+      item.title === "Retention Quiz Reattempt Required" &&
+      item.retention_quiz_id
+    ) {
+      return {
+        path: `/retention-quiz/${item.retention_quiz_id}?user_id=${userId}`,
+        label: "Reattempt Quiz",
+      };
+    }
+
+    if (item.title === "Retention Quiz Passed" && item.retention_quiz_id) {
+      return {
+        path: `/retention-quiz/${item.retention_quiz_id}/result?user_id=${userId}`,
+        label: "View Quiz Result",
+      };
+    }
+
+    if (item.title === "Application Check Submitted") {
+      return {
+        path: "/application-check-submissions",
+        label: "View Submissions",
+      };
+    }
+
+    if (
+      item.title === "Application Check Rejected" &&
+      item.application_check_id
+    ) {
+      return {
+        path: `/application-check/${item.application_check_id}`,
+        label: "Reattempt Check",
+      };
+    }
+
+    if (item.program_id) {
+      const isProgramAdmin = item.role_id === 1 || item.role_id === 2;
+      return {
+        path: `/${isProgramAdmin ? "programs" : "program"}/${item.program_id}`,
+        label: "Open Program",
+      };
+    }
+
+    return null;
   };
 
   const handleNotificationClick = async (item) => {
     try {
+      setExpandedId((prev) => (prev === item.id ? null : item.id));
+
       if (!item.is_read) {
         await markRead(item.id);
-      }
-
-      setOpen(false);
-
-      const userId = Number(localStorage.getItem("user_id"));
-
-      // Retention Quiz FAILED → Open quiz for reattempt
-      if (
-        item.title === "Retention Quiz Reattempt Required" &&
-        item.retention_quiz_id
-      ) {
-        navigate(`/retention-quiz/${item.retention_quiz_id}?user_id=${userId}`);
-        return;
-      }
-
-      // Retention Quiz PASSED → Open result
-      if (item.title === "Retention Quiz Passed" && item.retention_quiz_id) {
-        navigate(
-          `/retention-quiz/${item.retention_quiz_id}/result?user_id=${userId}`,
-        );
-        return;
-      }
-
-      // Application Check Rejected → Open Application Check for reattempt
-      // Admin → Application Check Submitted
-      if (item.title === "Application Check Submitted") {
-        navigate("/application-check-submissions");
-        return;
-      }
-
-// Application Check Rejected → Open Application Check for reattempt
-// Admin → Application Check Submitted
-if (item.title === "Application Check Submitted") {
-  navigate("/application-check-submissions");
-  return;
-}
-
-// Application Check Rejected → Open Application Check for reattempt
-if (
-  item.title === "Application Check Rejected" &&
-  item.application_check_id
-) {
-  navigate(`/application-check/${item.application_check_id}`);
-  return;
-}
-
-// Normal program notification
-if (item.program_id) {
-  if (item.role_id === 1 || item.role_id === 2) {
-    navigate(`/programs/${item.program_id}`);
-  } else {
-    navigate(`/program/${item.program_id}`);
-  }
-}
-
-      // Normal program notification
-      if (item.program_id) {
-        const isProgramAdmin = item.role_id === 1 || item.role_id === 2;
-        navigate(
-          `/${isProgramAdmin ? "programs" : "program"}/${item.program_id}`,
-        );
       }
     } catch (err) {
       console.error("Notification click error:", err);
@@ -290,19 +282,19 @@ if (item.program_id) {
 
       {/* Dropdown */}
       {open && (
-        <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-[#2F264D] rounded-2xl shadow-2xl border border-[#7B6A9A]/30 z-50 overflow-hidden animate-slideDown">
+        <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-[#FBF4E4] rounded-2xl shadow-[0_20px_50px_-12px_rgba(44,32,16,0.28)] border border-[#DFD2B8] z-50 overflow-hidden animate-slideDown">
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-4 border-b border-[#7B6A9A]/20 bg-[#1E1B4B]/30">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#DFD2B8] bg-[#F4E9D2]/90">
             <div className="flex items-center gap-3">
-              <div className="p-1.5 rounded-lg bg-[#1E1B4B]">
-                <Bell className="w-4 h-4 text-[#B8A7D6]" />
+              <div className="p-1.5 rounded-lg bg-[#EADBC0] border border-[#D4C09E]">
+                <Bell className="w-4 h-4 text-[#7C4A0A]" />
               </div>
               <div>
-                <h3 className="text-[#F1ECF7] text-sm font-semibold">
+                <h3 className="text-[#1C1917] text-sm font-bold">
                   Notifications
                 </h3>
                 {unread > 0 && (
-                  <span className="text-[10px] font-medium text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold text-[#065F46] bg-[#D1FAE5] border border-[#6EE7B7] px-2 py-0.5 rounded-full">
                     {unread} new
                   </span>
                 )}
@@ -312,7 +304,7 @@ if (item.program_id) {
               {notifications.length > 0 && unread > 0 && (
                 <button
                   onClick={markAllRead}
-                  className="px-3 py-1.5 text-[10px] font-medium text-[#B8A7D6] hover:text-[#F1ECF7] hover:bg-[#1E1B4B] rounded-lg transition-all duration-200 flex items-center gap-1"
+                  className="px-3 py-1.5 text-[10px] font-semibold text-[#575045] hover:text-[#1C1917] hover:bg-[#EADBC0]/70 rounded-lg transition-all duration-200 flex items-center gap-1 cursor-pointer"
                 >
                   <Check className="w-3 h-3" />
                   Mark all read
@@ -321,7 +313,7 @@ if (item.program_id) {
               {notifications.length > 0 && (
                 <button
                   onClick={clearAll}
-                  className="px-3 py-1.5 text-[10px] font-medium text-[#B8A7D6] hover:text-red-400 hover:bg-[#1E1B4B] rounded-lg transition-all duration-200 flex items-center gap-1"
+                  className="px-3 py-1.5 text-[10px] font-semibold text-[#575045] hover:text-rose-700 hover:bg-rose-100/70 rounded-lg transition-all duration-200 flex items-center gap-1 cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                   Clear all
@@ -331,38 +323,46 @@ if (item.program_id) {
           </div>
 
           {/* Notification List */}
-          <div className="max-h-[420px] overflow-y-auto custom-scroll divide-y divide-[#7B6A9A]/10">
+          <div className="max-h-[420px] overflow-y-auto custom-scroll divide-y divide-[#DFD2B8]/80 bg-[#FBF4E4]">
             {loading ? (
               <div className="flex flex-col items-center justify-center py-16 px-4">
-                <div className="w-12 h-12 rounded-full bg-[#1E1B4B] flex items-center justify-center mb-3">
-                  <div className="w-6 h-6 border-2 border-[#693C83] border-t-transparent rounded-full animate-spin" />
+                <div className="w-12 h-12 rounded-full bg-[#F2E7D0] flex items-center justify-center mb-3">
+                  <div className="w-6 h-6 border-2 border-[#8B5A12] border-t-transparent rounded-full animate-spin" />
                 </div>
-                <p className="text-[#B8A7D6] text-sm">
+                <p className="text-[#575045] text-sm font-medium">
                   Loading notifications...
                 </p>
               </div>
             ) : notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 px-4">
-                <div className="w-20 h-20 rounded-full bg-[#1E1B4B] flex items-center justify-center mb-4 relative">
-                  <Bell className="w-10 h-10 text-[#7B6A9A]" />
+                <div className="w-20 h-20 rounded-full bg-[#F2E7D0] flex items-center justify-center mb-4 relative">
+                  <Bell className="w-10 h-10 text-[#8C7A5B]" />
                   <span className="absolute top-0 right-0 w-4 h-4 rounded-full bg-[#10B981] flex items-center justify-center">
                     <Check className="w-2.5 h-2.5 text-white" />
                   </span>
                 </div>
-                <p className="text-[#F1ECF7] text-sm font-medium">
+                <p className="text-[#1C1917] text-sm font-semibold">
                   All caught up!
                 </p>
-                <p className="text-[#7B6A9A] text-xs mt-1">
+                <p className="text-[#78716C] text-xs mt-1">
                   No new notifications
                 </p>
               </div>
             ) : (
-              notifications.map((item, index) => (
+              notifications.map((item, index) => {
+                const isExpanded = expandedId === item.id;
+                const target = isExpanded ? getNotificationTarget(item) : null;
+                return (
                 <div
                   key={item.id}
                   onClick={() => handleNotificationClick(item)}
-                  className={`group flex items-start gap-3 px-5 py-3.5 cursor-pointer transition-all duration-300 hover:bg-[#1E1B4B] hover:pl-6 ${
-                    !item.is_read ? "bg-[#693C83]/5" : ""
+                  aria-expanded={isExpanded}
+                  className={`group flex items-start gap-3 px-5 py-3.5 cursor-pointer transition-all duration-300 ${
+                    isExpanded
+                      ? "bg-[#F0E3C6]"
+                      : !item.is_read
+                      ? "bg-[#F6ECD6] hover:bg-[#EFE2C6] hover:pl-6"
+                      : "bg-[#FBF4E4] hover:bg-[#F3E8D0] hover:pl-6"
                   }`}
                   style={{
                     animationDelay: `${index * 30}ms`,
@@ -370,9 +370,9 @@ if (item.program_id) {
                 >
                   {/* Icon with gradient */}
                   <div
-                    className={`w-11 h-11 rounded-xl bg-gradient-to-br ${getTypeColor(item.type)} p-[2px] flex-shrink-0 shadow-lg shadow-${getTypeColor(item.type)}/20`}
+                    className={`w-11 h-11 rounded-xl bg-gradient-to-br ${getTypeColor(item.type)} p-[2px] flex-shrink-0 shadow-sm`}
                   >
-                    <div className="w-full h-full rounded-xl bg-[#1E1B4B] flex items-center justify-center text-lg">
+                    <div className="w-full h-full rounded-xl bg-[#FFFDF9] flex items-center justify-center text-lg">
                       {getTypeIcon(item.type)}
                     </div>
                   </div>
@@ -381,21 +381,45 @@ if (item.program_id) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <h4
-                        className={`text-sm font-medium ${
-                          !item.is_read ? "text-[#F1ECF7]" : "text-[#B8A7D6]"
+                        className={`text-sm break-words ${
+                          !item.is_read
+                            ? "font-bold text-[#1C1917]"
+                            : "font-medium text-[#4A4337]"
                         }`}
                       >
                         {item.title}
                       </h4>
                       {!item.is_read && (
-                        <span className="w-2 h-2 rounded-full bg-[#693C83] flex-shrink-0 mt-2 animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-[#9A5B13] flex-shrink-0 mt-2 animate-pulse" />
                       )}
                     </div>
-                    <p className="text-xs text-[#B8A7D6] mt-0.5 line-clamp-2 leading-relaxed">
+                    <p
+                      className={`text-xs mt-1 leading-relaxed break-words ${
+                        isExpanded
+                          ? "text-[#292524] whitespace-pre-line font-medium"
+                          : "text-[#575045] line-clamp-2"
+                      }`}
+                    >
                       {item.message}
                     </p>
+                    {isExpanded && target && (
+                      <div className="mt-2.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpen(false);
+                            navigate(target.path);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E8D5B5] hover:bg-[#DEC396] border border-[#C8AA76] text-[11px] font-bold text-[#4A2E05] transition-colors cursor-pointer"
+                        >
+                          {target.label}
+                          <ChevronRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
                     <div className="flex items-center gap-3 mt-2">
-                      <span className="text-[10px] text-[#7B6A9A] flex items-center gap-1">
+                      <span className="text-[10px] text-[#78716C] flex items-center gap-1">
                         <Clock className="w-3 h-3" />
                         {formatNotificationTime(item.sent_at)}
                       </span>
@@ -405,7 +429,7 @@ if (item.program_id) {
                             e.stopPropagation();
                             markRead(item.id);
                           }}
-                          className="text-[10px] font-medium text-[#693C83] hover:text-[#8B5CF6] transition-colors duration-200 flex items-center gap-1"
+                          className="text-[10px] font-bold text-[#8B5305] hover:text-[#663C02] transition-colors duration-200 flex items-center gap-1 cursor-pointer"
                         >
                           <Check className="w-3 h-3" />
                           Mark read
@@ -416,26 +440,33 @@ if (item.program_id) {
                           e.stopPropagation();
                           deleteNotification(item.id);
                         }}
-                        className="text-[10px] font-medium text-red-400/50 hover:text-red-400 transition-colors duration-200 flex items-center gap-1 ml-auto"
+                        className="text-[10px] font-medium text-rose-600/60 hover:text-rose-700 transition-colors duration-200 flex items-center gap-1 ml-auto cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Arrow indicator */}
-                  <ChevronRight className="w-4 h-4 text-[#7B6A9A] opacity-0 group-hover:opacity-100 transition-all duration-300 group-hover:translate-x-1" />
+                  {/* Expand / Arrow indicator */}
+                  <ChevronRight
+                    className={`w-4 h-4 text-[#8C7A5B] transition-all duration-300 shrink-0 mt-0.5 ${
+                      isExpanded
+                        ? "rotate-90 opacity-100 text-[#663C02]"
+                        : "opacity-0 group-hover:opacity-100 group-hover:translate-x-1"
+                    }`}
+                  />
                 </div>
-              ))
+                );
+              })
             )}
           </div>
 
           {/* Footer */}
           {notifications.length > 0 && (
-            <div className="px-5 py-3 border-t border-[#7B6A9A]/20 bg-[#1E1B4B]/30">
+            <div className="px-5 py-3 border-t border-[#DFD2B8] bg-[#F4E9D2]/90">
               <button
                 onClick={() => setOpen(false)}
-                className="w-full flex items-center justify-center gap-2 text-xs font-medium text-[#B8A7D6] hover:text-[#F1ECF7] transition-all duration-200 py-1.5 rounded-lg hover:bg-[#2F264D]"
+                className="w-full flex items-center justify-center gap-2 text-xs font-semibold text-[#4A4337] hover:text-[#1C1917] transition-all duration-200 py-1.5 rounded-lg hover:bg-[#EADBC0] cursor-pointer"
               >
                 Close
                 <X className="w-3.5 h-3.5" />
@@ -502,11 +533,11 @@ if (item.program_id) {
           margin: 8px 0;
         }
         .custom-scroll::-webkit-scrollbar-thumb {
-          background: #7b6a9a;
+          background: #cbb692;
           border-radius: 4px;
         }
         .custom-scroll::-webkit-scrollbar-thumb:hover {
-          background: #8b7aab;
+          background: #b19972;
         }
       `}</style>
     </div>

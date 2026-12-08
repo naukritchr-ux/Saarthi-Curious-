@@ -333,17 +333,17 @@ function BrightShiningMedal({
 
   const imageFilter = useMemo(() => {
     if (isLight) {
-      // Natural warm daylight gallery shadows — crisp cutouts with zero dark muddy blobs
+      // Natural warm daylight gallery shadows calibrated for cream circular pedestals
       const lightStudioShadow =
         tier === "gold"
-          ? "drop-shadow(0 6px 11px rgba(108, 68, 14, 0.28))"
+          ? "drop-shadow(0 6px 11px rgba(108, 68, 14, 0.26))"
           : tier === "silver"
-          ? "drop-shadow(0 6px 11px rgba(30, 41, 59, 0.26))"
-          : "drop-shadow(0 6px 11px rgba(108, 42, 14, 0.28))";
+          ? "drop-shadow(0 6px 11px rgba(30, 41, 59, 0.24))"
+          : "drop-shadow(0 6px 11px rgba(108, 42, 14, 0.26))";
 
       if (resolved.isDedicatedTierAsset) {
         if (tier === "silver") {
-          return `${lightStudioShadow} brightness(0.96) contrast(1.18) saturate(0.96)`;
+          return `${lightStudioShadow} brightness(0.98) contrast(1.16) saturate(0.96)`;
         }
         return `${lightStudioShadow} brightness(1.03) contrast(1.08) saturate(1.08)`;
       }
@@ -701,12 +701,12 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
   return (
     <MainLayout
       dark={!isLight}
-      mainClassName={isLight ? "!bg-white" : "!bg-[#06060D]"}
+      mainClassName={isLight ? "!bg-[#FAF3E3]" : "!bg-[#06060D]"}
     >
       <div
         className={`-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen font-sans space-y-6 overflow-x-hidden transition-colors duration-300 ${
           isLight
-            ? "rw-light-atelier-stage bg-white text-[#1C140C] selection:bg-amber-200 selection:text-[#1C140C]"
+            ? "rw-light-atelier-stage bg-[#FAF3E3] text-[#1C140C] selection:bg-amber-200 selection:text-[#1C140C]"
             : "bg-[#06060D] text-white selection:bg-amber-400 selection:text-slate-950"
         }`}
       >
@@ -974,7 +974,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
              LIGHT MODE: SUNLIT ATELIER TROPHY HALL
           =================================================================== */
           .rw-light-atelier-stage {
-            background-color: #FFFFFF !important;
+            background-color: #FAF3E3 !important;
             background-image: none !important;
           }
 
@@ -1045,9 +1045,10 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
           }
 
           .rw-light-pedestal-dish {
+            background: radial-gradient(circle at 35% 28%, #FFFDF8 0%, #F7EEDB 66%, #EFE0C1 100%);
             box-shadow:
-              inset 0 2px 6px rgba(72, 48, 18, 0.10),
-              0 1px 0 rgba(255, 255, 255, 0.9);
+              inset 0 2px 6px rgba(92, 64, 24, 0.10),
+              0 1px 0 rgba(255, 255, 255, 0.85);
           }
 
           .rw-light-bottom-glass {
@@ -1397,11 +1398,12 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               barCls: "from-slate-300 via-white to-slate-200",
               barWidth: `${Math.max(8, Math.round((kpiStats.total / 15) * 100))}%`,
               lightBox:
-                "bg-gradient-to-br from-white via-white to-[#EFF5FF] border-2 border-[#3B6DB3]",
-              lightLabel: "text-[#143C6E]",
-              lightVal: "text-[#0F1F38]",
-              lightSub: "text-[#1D4A82]",
-              lightChip: "bg-white text-[#143C6E] border-[#6089C4]",
+                "bg-gradient-to-br from-[#FFFDF7] via-[#FBF3E0] to-[#F3E6C8] border-2 border-[#8B7344]",
+              lightLabel: "text-[#5B4316]",
+              lightVal: "text-[#1C140C]",
+              lightSub: "text-[#6D5632]",
+              lightChip: "bg-[#FFFDF8] text-[#5B4316] border-[#C9AF7A]",
+              lightDishBorder: "border border-[#DFC896]",
               sampleBadge: REWARDS_BADGES[0],
               kpiSrc: kpiGoldClean,
             },
@@ -1416,11 +1418,12 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               barCls: "from-amber-400 via-yellow-200 to-white",
               barWidth: `${Math.max(8, Math.round((kpiStats.gold / 5) * 100))}%`,
               lightBox:
-                "bg-gradient-to-br from-white via-white to-[#FFF7DB] border-2 border-[#C58B16]",
+                "bg-gradient-to-br from-[#FFFBF0] via-[#FAF0D6] to-[#F4E3BC] border-2 border-[#C58B16]",
               lightLabel: "text-[#7A4D04]",
               lightVal: "text-[#2A1903]",
               lightSub: "text-[#694307]",
-              lightChip: "bg-white text-[#7A4D04] border-[#D4A138]",
+              lightChip: "bg-[#FFFDF8] text-[#7A4D04] border-[#D4A138]",
+              lightDishBorder: "border border-[#DFBE70]",
               sampleBadge: REWARDS_BADGES[4],
               kpiSrc: kpiGoldClean,
             },
@@ -1435,11 +1438,12 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               barCls: "from-slate-300 via-slate-100 to-white",
               barWidth: `${Math.max(8, Math.round((kpiStats.silver / 5) * 100))}%`,
               lightBox:
-                "bg-gradient-to-br from-white via-white to-[#F1F5F9] border-2 border-[#64748B]",
+                "bg-gradient-to-br from-[#FCFCFD] via-[#F2F4F8] to-[#E6EAF0] border-2 border-[#64748B]",
               lightLabel: "text-[#29384D]",
               lightVal: "text-[#111A27]",
               lightSub: "text-[#475569]",
-              lightChip: "bg-white text-[#29384D] border-[#94A3B8]",
+              lightChip: "bg-[#FFFDF8] text-[#29384D] border-[#94A3B8]",
+              lightDishBorder: "border border-[#CBD5E1]",
               sampleBadge: REWARDS_BADGES[5],
               kpiSrc: kpiSilverClean,
             },
@@ -1454,11 +1458,12 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               barCls: "from-orange-500 via-amber-300 to-orange-100",
               barWidth: `${Math.max(8, Math.round((kpiStats.bronze / 5) * 100))}%`,
               lightBox:
-                "bg-gradient-to-br from-white via-white to-[#FFF0E4] border-2 border-[#C66126]",
+                "bg-gradient-to-br from-[#FDF8EF] via-[#F7EBDC] to-[#EEDBC3] border-2 border-[#C66126]",
               lightLabel: "text-[#7D350A]",
               lightVal: "text-[#2A1104]",
               lightSub: "text-[#73320D]",
-              lightChip: "bg-white text-[#7D350A] border-[#D9824E]",
+              lightChip: "bg-[#FFFDF8] text-[#7D350A] border-[#D9824E]",
+              lightDishBorder: "border border-[#E4BA98]",
               sampleBadge: REWARDS_BADGES[10],
             },
           ].map((card, idx) => {
@@ -1489,11 +1494,13 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                       </span>
                     </div>
 
-                    <div className="shrink-0">
+                    <div
+                      className={`shrink-0 w-[76px] h-[76px] rounded-full rw-light-pedestal-dish flex items-center justify-center p-1.5 ${card.lightDishBorder}`}
+                    >
                       <BrightShiningMedal
                         badge={card.sampleBadge}
                         overrideSrc={card.kpiSrc || null}
-                        size={68}
+                        size={60}
                         delayIdx={idx}
                         isLight={true}
                       />
@@ -1601,22 +1608,24 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                 if (isLight) {
                   const earnedBox =
                     b.tier === "gold"
-                      ? "bg-white border-[#D4A642]"
+                      ? "bg-gradient-to-br from-[#FFFBF0] to-[#F4E3BC] border-[#D4A642]"
                       : b.tier === "silver"
-                      ? "bg-white border-[#94A3B8]"
-                      : "bg-white border-[#D4804E]";
+                      ? "bg-gradient-to-br from-[#FCFCFD] to-[#E6EAF0] border-[#94A3B8]"
+                      : "bg-gradient-to-br from-[#FDF8EF] to-[#EEDBC3] border-[#D4804E]";
                   return (
                     <div
                       key={b.id}
                       onClick={() => setSelectedBadge(b)}
                       className={`rw-light-collector-card border-2 ${earnedBox} group cursor-pointer shrink-0 flex items-center gap-3.5 px-4 py-3`}
                     >
-                      <BrightShiningMedal
-                        badge={b}
-                        size={58}
-                        delayIdx={idx}
-                        isLight={true}
-                      />
+                      <div className="w-[64px] h-[64px] rounded-full rw-light-pedestal-dish border border-[#DFC896] flex items-center justify-center p-1.5 shrink-0">
+                        <BrightShiningMedal
+                          badge={b}
+                          size={50}
+                          delayIdx={idx}
+                          isLight={true}
+                        />
+                      </div>
                       <div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-black text-[#1C140C]">
@@ -1755,15 +1764,15 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                 const tierStyles =
                   badge.tier === "gold"
                     ? {
-                        card: "bg-white border-2 border-[#D4A642] hover:border-[#9A6008]",
+                        card: "bg-gradient-to-br from-[#FFFDF5] via-[#FAF0D6] to-[#F3E2BA] border-2 border-[#D4A642] hover:border-[#9A6008]",
                         topBar: "from-[#FACC15] via-[#B45309] to-[#FDE047]",
                         catChip: "text-[#6D4707]",
                         tierChip:
                           "bg-[#FFF9E6] text-[#7D4D06] border border-[#DFB656]",
                         pedestal:
-                          "bg-[#FAFAFA] border border-[#EBDAA8]",
+                          "border border-[#E4C98B]",
                         title: "text-[#1E150B] group-hover:text-[#7D4D06]",
-                        track: "bg-[#F3EBD3] border-[#E0CE9B]",
+                        track: "bg-[#EADAB3] border-[#D4BD85]",
                         fill: "from-[#B45309] via-[#D97706] to-[#F59E0B]",
                         curosPill:
                           "bg-[#FFFDF5] text-[#7D4D06] border-[#D9B14C]",
@@ -1771,30 +1780,30 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                       }
                     : badge.tier === "silver"
                     ? {
-                        card: "bg-white border-2 border-[#94A3B8] hover:border-[#475569]",
+                        card: "bg-gradient-to-br from-[#FCFCFD] via-[#F2F4F8] to-[#E6E9F0] border-2 border-[#94A3B8] hover:border-[#475569]",
                         topBar: "from-[#CBD5E1] via-[#64748B] to-[#E2E8F0]",
                         catChip: "text-[#3B4D66]",
                         tierChip:
                           "bg-[#F8FAFC] text-[#2F4158] border border-[#CBD5E1]",
                         pedestal:
-                          "bg-[#F8FAFC] border border-[#CBD5E1]",
+                          "border border-[#D5DBE5]",
                         title: "text-[#141E2B] group-hover:text-[#2A4365]",
-                        track: "bg-[#E2E8F0] border-[#CBD5E1]",
+                        track: "bg-[#DDE3EC] border-[#C5CEDB]",
                         fill: "from-[#475569] via-[#64748B] to-[#94A3B8]",
                         curosPill:
-                          "bg-white text-[#2F4158] border-[#94A3B8]",
+                          "bg-[#FFFDF8] text-[#2F4158] border-[#94A3B8]",
                         counter: "text-[#3B4D66]",
                       }
                     : {
-                        card: "bg-white border-2 border-[#D4804E] hover:border-[#9A4010]",
+                        card: "bg-gradient-to-br from-[#FDF8EF] via-[#F7EBDC] to-[#EEDCC5] border-2 border-[#D4804E] hover:border-[#9A4010]",
                         topBar: "from-[#FDBA74] via-[#C2410C] to-[#FB923C]",
                         catChip: "text-[#6D2E0A]",
                         tierChip:
-                          "bg-[#FFF5EE] text-[#7D360C] border border-[#E59E73]",
+                          "bg-[#FFF7EE] text-[#7D360C] border border-[#E59E73]",
                         pedestal:
-                          "bg-[#FAFAFA] border border-[#EDD0B9]",
+                          "border border-[#E5BE9E]",
                         title: "text-[#291307] group-hover:text-[#7D360C]",
-                        track: "bg-[#F5E3D5] border-[#E3C2AA]",
+                        track: "bg-[#EAD5C2] border-[#D7B395]",
                         fill: "from-[#9A3412] via-[#C2410C] to-[#EA580C]",
                         curosPill:
                           "bg-[#FFFBF7] text-[#7D360C] border-[#D99062]",
@@ -1839,13 +1848,13 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                       )}
                     </div>
 
-                    {/* Transparent Medal Centered on Soft Daylight Gallery Pedestal */}
+                    {/* Uniform Cream Circular Pedestal Behind Each Medal */}
                     <div
-                      className={`rw-light-pedestal-dish my-2.5 w-[114px] h-[114px] rounded-full flex items-center justify-center p-2 ${tierStyles.pedestal}`}
+                      className={`rw-light-pedestal-dish my-2.5 w-[116px] h-[116px] rounded-full flex items-center justify-center p-2.5 shrink-0 ${tierStyles.pedestal}`}
                     >
                       <BrightShiningMedal
                         badge={badge}
-                        size={96}
+                        size={94}
                         delayIdx={idx}
                         isLight={true}
                       />
@@ -1931,12 +1940,14 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                   </div>
 
                   <div className="my-auto py-2 relative z-10">
-                    <BrightShiningMedal
-                      badge={badge}
-                      size={104}
-                      delayIdx={idx}
-                      isLight={false}
-                    />
+                    <div className="w-[116px] h-[116px] rounded-full bg-white/[0.04] border border-white/15 flex items-center justify-center p-2.5">
+                      <BrightShiningMedal
+                        badge={badge}
+                        size={94}
+                        delayIdx={idx}
+                        isLight={false}
+                      />
+                    </div>
                   </div>
 
                   <div className="w-full mt-1 space-y-2.5 relative z-10">
@@ -1988,7 +1999,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             onClick={() => setSelectedBadge(featuredBadge || enrichedBadges[0])}
             className={`cursor-pointer rounded-3xl p-6 flex items-center justify-between gap-4 group ${
               isLight
-                ? "rw-light-bottom-glass bg-white border-2 border-[#D4A642]"
+                ? "rw-light-bottom-glass bg-gradient-to-br from-[#FFFDF7] via-[#FAF1DE] to-[#F3E5CA] border-2 border-[#D4A642]"
                 : "glassy-vault-card"
             }`}
           >
@@ -2067,12 +2078,20 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             </div>
 
             <div className="relative z-10 shrink-0">
-              <BrightShiningMedal
-                badge={featuredBadge || nearestMilestone}
-                size={104}
-                delayIdx={1}
-                isLight={isLight}
-              />
+              <div
+                className={
+                  isLight
+                    ? "w-[114px] h-[114px] rounded-full rw-light-pedestal-dish border border-[#DFC896] flex items-center justify-center p-2.5"
+                    : "w-[114px] h-[114px] rounded-full bg-white/[0.04] border border-white/15 flex items-center justify-center p-2.5"
+                }
+              >
+                <BrightShiningMedal
+                  badge={featuredBadge || nearestMilestone}
+                  size={92}
+                  delayIdx={1}
+                  isLight={isLight}
+                />
+              </div>
             </div>
           </div>
 
@@ -2081,7 +2100,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             onClick={() => setSelectedBadge(mostPopularBadge)}
             className={`cursor-pointer rounded-3xl p-6 flex items-center justify-between gap-4 group ${
               isLight
-                ? "rw-light-bottom-glass bg-white border-2 border-[#94A3B8]"
+                ? "rw-light-bottom-glass bg-gradient-to-br from-[#FCFCFD] via-[#F2F4F8] to-[#E6EAF0] border-2 border-[#94A3B8]"
                 : "glassy-vault-card"
             }`}
           >
@@ -2161,12 +2180,20 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
             </div>
 
             <div className="relative z-10 shrink-0">
-              <BrightShiningMedal
-                badge={mostPopularBadge}
-                size={104}
-                delayIdx={3}
-                isLight={isLight}
-              />
+              <div
+                className={
+                  isLight
+                    ? "w-[114px] h-[114px] rounded-full rw-light-pedestal-dish border border-[#CBD5E1] flex items-center justify-center p-2.5"
+                    : "w-[114px] h-[114px] rounded-full bg-white/[0.04] border border-white/15 flex items-center justify-center p-2.5"
+                }
+              >
+                <BrightShiningMedal
+                  badge={mostPopularBadge}
+                  size={92}
+                  delayIdx={3}
+                  isLight={isLight}
+                />
+              </div>
             </div>
           </div>
         </section>
@@ -2185,7 +2212,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
               onClick={(e) => e.stopPropagation()}
               className={`relative w-full max-w-md rounded-3xl p-6 text-center overflow-hidden border-2 ${
                 isLight
-                  ? "bg-white border-[#C8A14F] text-[#1C140C] shadow-[0_24px_64px_rgba(30,20,10,0.22)]"
+                  ? "bg-gradient-to-br from-[#FFFDF7] to-[#F5EBD6] border-[#C8A14F] text-[#1C140C] shadow-[0_24px_64px_rgba(30,20,10,0.22)]"
                   : "bg-[#0C0A15] border-amber-300/75 text-white shadow-[0_0_85px_rgba(245,158,11,0.35)]"
               }`}
             >
@@ -2194,7 +2221,7 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                 onClick={() => setSelectedBadge(null)}
                 className={`absolute top-4 right-4 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition ${
                   isLight
-                    ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    ? "bg-[#EADBC0] hover:bg-[#DFCBA6] text-[#4E3B28]"
                     : "bg-white/10 hover:bg-white/20 text-white"
                 }`}
               >
@@ -2205,13 +2232,13 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                 <div
                   className={
                     isLight
-                      ? "rw-light-pedestal-dish w-[186px] h-[186px] rounded-full bg-[#FAFAFA] border border-slate-200 flex items-center justify-center p-2"
-                      : ""
+                      ? "rw-light-pedestal-dish w-[186px] h-[186px] rounded-full border border-[#DFC896] flex items-center justify-center p-3"
+                      : "w-[186px] h-[186px] rounded-full bg-white/[0.04] border border-amber-300/40 flex items-center justify-center p-3"
                   }
                 >
                   <BrightShiningMedal
                     badge={selectedBadge}
-                    size={168}
+                    size={156}
                     delayIdx={0}
                     isLight={isLight}
                   />

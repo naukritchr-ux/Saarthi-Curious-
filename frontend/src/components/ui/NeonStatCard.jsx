@@ -45,15 +45,34 @@ const NeonStatCard = ({
   icon: Icon,
   index = 0,
   isLight = false,
+  onClick,
+  hint,
 }) => {
   const gid = `ng${title.replace(/\W/g, "")}${isLight ? "L" : "D"}`;
   const data = spark.map((v, i) => ({ i, v }));
+  const isInteractive = typeof onClick === "function";
+  const interactiveProps = isInteractive
+    ? {
+        onClick,
+        role: "button",
+        tabIndex: 0,
+        onKeyDown: (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick();
+          }
+        },
+      }
+    : {};
 
   if (isLight) {
     const pal = LIGHT_PALETTES[index % LIGHT_PALETTES.length];
     return (
       <div
-        className={`rounded-2xl p-4 flex items-center gap-3.5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.16)] transition-all hover:-translate-y-0.5 ${pal.card}`}
+        {...interactiveProps}
+        className={`rounded-2xl p-4 flex items-center gap-3.5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.16)] transition-all hover:-translate-y-0.5 ${
+          isInteractive ? "cursor-pointer hover:shadow-lg" : ""
+        } ${pal.card}`}
       >
         <div
           className={`w-12 h-12 shrink-0 rounded-xl border flex items-center justify-center ${pal.iconBox}`}
@@ -78,6 +97,11 @@ const NeonStatCard = ({
               </span>
             )}
           </div>
+          {hint && (
+            <p className="text-[10px] font-semibold text-[#475569] mt-1 truncate">
+              {hint}
+            </p>
+          )}
         </div>
 
         <div className="w-20 h-10 shrink-0">
@@ -107,7 +131,10 @@ const NeonStatCard = ({
 
   return (
     <div
-      className="admin-kpi-glow p-4 flex items-center gap-4"
+      {...interactiveProps}
+      className={`admin-kpi-glow p-4 flex items-center gap-4 ${
+        isInteractive ? "cursor-pointer transition-transform hover:-translate-y-0.5" : ""
+      }`}
       style={{
         animationDelay: `${index * 0.9}s`,
         "--kpi-glow": color,
@@ -151,6 +178,11 @@ const NeonStatCard = ({
             </span>
           )}
         </div>
+        {hint && (
+          <p className="text-[10px] text-purple-200/65 mt-0.5 truncate">
+            {hint}
+          </p>
+        )}
       </div>
 
       <div className="w-24 h-10 shrink-0 opacity-95">

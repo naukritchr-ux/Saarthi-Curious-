@@ -19,6 +19,10 @@ from schemas import (
     NotificationCountResponse,
 )
 from auth import get_current_user
+from routes.notification_helpers import (
+    resolve_user_notification_context,
+    render_notification_placeholders,
+)
 from services.ai.model_router import async_httpx_groq_with_failover
 
 load_dotenv()
@@ -112,23 +116,42 @@ def get_notifications(
         .all()
     )
 
-    return [
-        {
-            "id": notif.id,
-            "user_id": notif.user_id,
-            "script_id": notif.script_id,
-            "program_id": notif.program_id,
-            "retention_quiz_id": notif.retention_quiz_id,
-            "application_check_id": notif.application_check_id,
-            "title": notif.title,
-            "message": notif.message,
-            "notification_type": notif.notification_type,
-            "is_read": bool(notif.is_read),
-            "sent_at": notif.sent_at,
-            "role_id": user.role_id,
-        }
-        for notif in notifications
-    ]
+    base_ctx = resolve_user_notification_context(user, db)
+    program_ids = {n.program_id for n in notifications if n.program_id}
+    programs_map = {}
+    if program_ids:
+        from models import Program
+        for p in db.query(Program).filter(Program.id.in_(program_ids)).all():
+            programs_map[p.id] = p.name
+
+    rendered = []
+    for notif in notifications:
+        ctx = base_ctx
+        if notif.program_id and notif.program_id in programs_map:
+            ctx = {
+                **base_ctx,
+                "program": programs_map[notif.program_id],
+                "program_name": programs_map[notif.program_id],
+                "programname": programs_map[notif.program_id],
+            }
+        rendered.append(
+            {
+                "id": notif.id,
+                "user_id": notif.user_id,
+                "script_id": notif.script_id,
+                "program_id": notif.program_id,
+                "retention_quiz_id": notif.retention_quiz_id,
+                "application_check_id": notif.application_check_id,
+                "title": render_notification_placeholders(notif.title, ctx),
+                "message": render_notification_placeholders(notif.message, ctx),
+                "notification_type": notif.notification_type,
+                "is_read": bool(notif.is_read),
+                "sent_at": notif.sent_at,
+                "role_id": user.role_id,
+            }
+        )
+
+    return rendered
 
 
 @router.get(
@@ -270,6 +293,8 @@ async def generate_ai_assistance_suggestions(payload: GroqSuggestRequest):
     system_prompt = (
         "You are Saarthi Curious AI Assistance. "
         f"Admin Instruction: {payload.model_instructions}\n"
+        "IMPORTANT: Never output literal placeholder brackets like {{name}}, {{streak}}, or {{program}}. "
+        "Use the actual learner/program names from context, or clean natural copy.\n"
         'Return ONLY a valid JSON object matching this exact schema: '
         '{"suggestions": ['
         '{"id": "1", "slot": "morning", "title": "...", "message": "..."}, '
@@ -313,7 +338,25 @@ async def generate_ai_assistance_suggestions(payload: GroqSuggestRequest):
     if match:
         clean = match.group(0)
     parsed = json.loads(clean)
-    return {"suggestions": parsed.get("suggestions", [])}
+    suggestions = parsed.get("suggestions", [])
+    learner_obj = payload.learner or {}
+    telem_obj = payload.telemetry or {}
+    fallback_name = (learner_obj.get("name") or "Learner").strip()
+    ctx = {
+        "name": fallback_name,
+        "full_name": fallback_name,
+        "first_name": fallback_name.split()[0] if fallback_name else "Learner",
+        "streak": str(learner_obj.get("streak_days") or 0),
+        "streak_days": str(learner_obj.get("streak_days") or 0),
+        "program": learner_obj.get("program_name") or telem_obj.get("topProgram") or "your active program",
+        "program_name": learner_obj.get("program_name") or telem_obj.get("topProgram") or "your active program",
+        "curos": str(learner_obj.get("curos") or 0),
+    }
+    for s in suggestions:
+        if isinstance(s, dict):
+            s["title"] = render_notification_placeholders(s.get("title"), ctx)
+            s["message"] = render_notification_placeholders(s.get("message"), ctx)
+    return {"suggestions": suggestions}
 
 
 # ============================================================================
@@ -434,8 +477,9 @@ def send_notification_mail(payload: SendMailRequest, db: Session = Depends(get_d
     """
     sender_email, app_password, host, port = _get_active_smtp_config()
 
-    # In-app notification creation for matched learners
+    # In-app notification creation + personalized message cache per recipient
     in_app_count = 0
+    recipient_content: Dict[str, tuple[str, str]] = {}
     if db:
         for email_addr in payload.recipient_emails:
             if not email_addr or "@" not in email_addr:
@@ -443,11 +487,15 @@ def send_notification_mail(payload: SendMailRequest, db: Session = Depends(get_d
             clean_email = email_addr.strip().lower()
             u = db.query(User).filter(func.lower(User.email) == clean_email).first()
             if u:
+                ctx = resolve_user_notification_context(u, db)
+                rendered_subject = render_notification_placeholders(payload.subject, ctx)
+                rendered_message = render_notification_placeholders(payload.message, ctx)
+                recipient_content[clean_email] = (rendered_subject, rendered_message)
                 try:
                     notif = UserNotification(
                         user_id=u.user_id,
-                        title=payload.subject,
-                        message=payload.message,
+                        title=rendered_subject,
+                        message=rendered_message,
                         is_read=False,
                         sent_at=datetime.utcnow()
                     )
@@ -455,6 +503,17 @@ def send_notification_mail(payload: SendMailRequest, db: Session = Depends(get_d
                     in_app_count += 1
                 except Exception as ex:
                     print(f"Error recording UserNotification for {u.user_id}: {ex}")
+            else:
+                fallback_ctx = {
+                    "name": payload.recipient_name or "Learner",
+                    "first_name": (payload.recipient_name or "Learner").split()[0],
+                    "streak": "0",
+                    "program": "your active program",
+                }
+                recipient_content[clean_email] = (
+                    render_notification_placeholders(payload.subject, fallback_ctx),
+                    render_notification_placeholders(payload.message, fallback_ctx),
+                )
 
         try:
             db.commit()
@@ -486,20 +545,25 @@ def send_notification_mail(payload: SendMailRequest, db: Session = Depends(get_d
                 if not email_addr or "@" not in email_addr:
                     continue
 
+                clean_email = email_addr.strip().lower()
+                subj_out, msg_out = recipient_content.get(
+                    clean_email, (payload.subject, payload.message)
+                )
+
                 msg = EmailMessage()
-                msg["Subject"] = payload.subject
+                msg["Subject"] = subj_out
                 msg["From"] = f"Saarthi Curious <{effective_sender}>"
                 msg["To"] = email_addr
-                msg.set_content(payload.message)
+                msg.set_content(msg_out)
                 msg.add_alternative(
                     f"""
                     <div style="font-family:sans-serif; background:#F8F4EA; padding:26px; border-radius:16px; color:#1C1917; border:1px solid #E5DEC9;">
                       <div style="font-size:11px; font-weight:800; letter-spacing:0.15em; color:#0284C7; text-transform:uppercase;">
                         Saarthi Curious • Learning Nudge
                       </div>
-                      <h2 style="margin:10px 0 12px 0; color:#1C1917;">{payload.subject}</h2>
+                      <h2 style="margin:10px 0 12px 0; color:#1C1917;">{subj_out}</h2>
                       <p style="font-size:14px; line-height:1.6; color:#3F3A32; background:#FFFDF9; padding:16px; border-radius:12px; border:1px solid #E5DEC9;">
-                        {payload.message}
+                        {msg_out}
                       </p>
                       <a href="http://localhost:5173" style="display:inline-block; margin-top:14px; padding:10px 20px; background:#0284C7; color:#FFFFFF; text-decoration:none; font-weight:800; font-size:12px; border-radius:10px;">
                         Continue Learning →

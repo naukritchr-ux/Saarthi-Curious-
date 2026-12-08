@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import sys
+import uuid
 from pathlib import Path
 
 # Ensure backend/ is importable regardless of working directory
@@ -59,6 +60,7 @@ def run_all_tests() -> None:
     learner_headers = {"Authorization": f"Bearer {learner_token}"}
 
     prev_cron_secret = os.environ.get("CRON_SECRET")
+    synthetic_learner_id = f"test-learner-{uuid.uuid4().hex[:8]}"
     app = build_test_app()
 
     try:
@@ -86,13 +88,13 @@ def run_all_tests() -> None:
         # 3. Tier 2: Cooldown-Capped Nudge (1st runs, 2nd skips within 72h)
         gate = SafetyGate(supabase=None)
         first = gate.run_tier2_nudge(
-            target_user_id="test-learner-99",
+            target_user_id=synthetic_learner_id,
             target_name="Test Learner",
             message="Finish Module 1 today!",
             engine_source="deterministic_backup",
         )
         second = gate.run_tier2_nudge(
-            target_user_id="test-learner-99",
+            target_user_id=synthetic_learner_id,
             target_name="Test Learner",
             message="Duplicate nudge should be blocked",
             engine_source="deterministic_backup",
@@ -236,8 +238,8 @@ def run_all_tests() -> None:
         # Clean up synthetic test rows created during test run
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM coaching_meetings WHERE created_at >= :ts"), {"ts": test_start_ts})
-            conn.execute(text("DELETE FROM agent_audit_log WHERE created_at >= :ts"), {"ts": test_start_ts})
-            conn.execute(text("DELETE FROM agent_notifications WHERE created_at >= :ts"), {"ts": test_start_ts})
+            conn.execute(text("DELETE FROM agent_audit_log WHERE created_at >= :ts OR target_user_id = :sid"), {"ts": test_start_ts, "sid": synthetic_learner_id})
+            conn.execute(text("DELETE FROM agent_notifications WHERE created_at >= :ts OR user_id = :sid"), {"ts": test_start_ts, "sid": synthetic_learner_id})
             conn.execute(text("DELETE FROM agent_action_queue WHERE created_at >= :ts"), {"ts": test_start_ts})
 
 

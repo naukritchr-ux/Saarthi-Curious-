@@ -1248,7 +1248,7 @@ export default function UserAccessControl() {
     });
   };
 
-  const [dbUsers, setDbUsers] = useState(INITIAL_DB_USERS);
+  const [dbUsers, setDbUsers] = useState([]);
   const [syncing, setSyncing] = useState(false);
 
   // Persisted Audit Overrides (Deactivation Reasons, Expiry, Status History)
@@ -1303,54 +1303,51 @@ export default function UserAccessControl() {
       `${API_BASE_URL}/api/users`,
     ];
 
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("access_token") || localStorage.getItem("token")
+        : null;
+    const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+
     for (const url of endpoints) {
       try {
-        const res = await axios.get(url, { params: { _t: Date.now() } });
+        const res = await axios.get(url, {
+          params: { _t: Date.now() },
+          headers: authHeaders,
+        });
         const list =
           res.data?.users ||
           res.data?.data ||
           (Array.isArray(res.data) ? res.data : null);
 
-        if (Array.isArray(list) && list.length > 0) {
+        if (Array.isArray(list)) {
           setDbUsers(
-            list.map((u, idx) => {
-              const fallback = INITIAL_DB_USERS[idx % INITIAL_DB_USERS.length];
-              return {
-                id: u.id ?? u.user_id ?? idx + 1,
-                name: u.name || u.full_name || u.username || fallback.name,
-                email: u.email || fallback.email,
-                role: u.role || u.role_name || fallback.role,
-                reporting_manager:
-                  u.reporting_manager ||
-                  u.manager_name ||
-                  fallback.reporting_manager,
-                franchise:
-                  u.franchise ||
-                  u.location ||
-                  u.branch ||
-                  fallback.franchise,
-                last_login:
-                  u.last_login !== undefined ? u.last_login : fallback.last_login,
-                login_count_30d:
-                  u.login_count_30d !== undefined
-                    ? Number(u.login_count_30d)
-                    : fallback.login_count_30d,
-                is_active:
-                  u.is_active !== undefined
-                    ? Boolean(u.is_active)
-                    : u.status
-                    ? String(u.status).toLowerCase() === "active"
-                    : fallback.is_active,
-                status_override: u.status || fallback.status_override,
-                deactivated_by: u.deactivated_by || fallback.deactivated_by,
-                deactivated_on: u.deactivated_on || fallback.deactivated_on,
-                deactivated_reason:
-                  u.deactivated_reason || fallback.deactivated_reason,
-                access_expiry: u.access_expiry || fallback.access_expiry,
-                reactivation_requested:
-                  u.reactivation_requested ?? fallback.reactivation_requested,
-              };
-            })
+            list.map((u, idx) => ({
+              id: u.id ?? u.user_id ?? idx + 1,
+              name: u.name || u.full_name || u.username || "User",
+              email: u.email || "",
+              role: u.role || u.role_name || "Learner",
+              reporting_manager:
+                u.reporting_manager || u.manager_name || "—",
+              franchise:
+                u.franchise || u.location || u.branch || "Head Office",
+              last_login:
+                u.last_login !== undefined ? u.last_login : null,
+              login_count_30d:
+                u.login_count_30d !== undefined ? Number(u.login_count_30d) : 0,
+              is_active:
+                u.is_active !== undefined
+                  ? Boolean(u.is_active)
+                  : u.status
+                  ? String(u.status).toLowerCase() === "active"
+                  : true,
+              status_override: u.status || null,
+              deactivated_by: u.deactivated_by || null,
+              deactivated_on: u.deactivated_on || null,
+              deactivated_reason: u.deactivated_reason || null,
+              access_expiry: u.access_expiry || null,
+              reactivation_requested: Boolean(u.reactivation_requested),
+            }))
           );
           setSyncing(false);
           return;

@@ -11,6 +11,8 @@ import TodayMeetingsWidget from "../../components/admin/TodayMeetingsWidget";
 import { fetchAdminDashboard, DEFAULT_ADMIN_SNAPSHOT } from "../../services/dashboardService";
 import { leaderboardService } from "../../services/leaderboardService";
 import AuditLogsModal from "./auditLogsModal";
+import DashboardUsersModal from "../../components/admin/DashboardUsersModal";
+import DashboardProgramsModal from "../../components/admin/DashboardProgramsModal";
 import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
 import usePageTheme from "../../utils/usePageTheme";
 import MasterAdminDashboardLight from "./MasterAdminDashboardLight";
@@ -539,6 +541,8 @@ const MasterAdminDashboardDark = ({ isLight, onToggleTheme }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showAuditLogs, setShowAuditLogs] = useState(false);
+  const [usersModalMode, setUsersModalMode] = useState(null);
+  const [showProgramsModal, setShowProgramsModal] = useState(false);
   const [leaderboardData, setLeaderboardData] = useState([]);
   const [tickerIndex, setTickerIndex] = useState(0);
   const [tickerVisible, setTickerVisible] = useState(true);
@@ -966,6 +970,8 @@ const MasterAdminDashboardDark = ({ isLight, onToggleTheme }) => {
           spark={series("logins")}
           color="#a78bfa"
           icon={UsersEmblem}
+          hint="Click to view all users"
+          onClick={() => setUsersModalMode("total")}
         />
         <NeonStatCard
           index={1}
@@ -975,6 +981,8 @@ const MasterAdminDashboardDark = ({ isLight, onToggleTheme }) => {
           spark={series("videos")}
           color="#14b8a6"
           icon={LearnerEmblem}
+          hint="Click to view active learners"
+          onClick={() => setUsersModalMode("active")}
         />
         <NeonStatCard
           index={2}
@@ -984,6 +992,8 @@ const MasterAdminDashboardDark = ({ isLight, onToggleTheme }) => {
           spark={series("retention")}
           color="#3b82f6"
           icon={ProgramEmblem}
+          hint="Click to view programs"
+          onClick={() => setShowProgramsModal(true)}
         />
         <NeonStatCard
           index={3}
@@ -1213,6 +1223,18 @@ const MasterAdminDashboardDark = ({ isLight, onToggleTheme }) => {
         <AuditLogsModal
           isOpen={showAuditLogs}
           onClose={() => setShowAuditLogs(false)}
+        />
+        <DashboardUsersModal
+          isOpen={Boolean(usersModalMode)}
+          mode={usersModalMode || "total"}
+          onModeChange={setUsersModalMode}
+          onClose={() => setUsersModalMode(null)}
+          isLight={false}
+        />
+        <DashboardProgramsModal
+          isOpen={showProgramsModal}
+          onClose={() => setShowProgramsModal(false)}
+          isLight={false}
         />
       </div>
 

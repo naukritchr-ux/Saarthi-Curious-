@@ -4,6 +4,10 @@ import time
 
 from database import SessionLocal
 from email_service import send_notification_email
+from routes.notification_helpers import (
+    resolve_user_notification_context,
+    render_notification_placeholders,
+)
 from models import (
     User,
     NotificationScript,
@@ -280,11 +284,15 @@ def send_scheduled_notifications():
                     user.user_id
                 )
 
+                ctx = resolve_user_notification_context(user, db)
+                resolved_title = render_notification_placeholders(script.title, ctx)
+                resolved_message = render_notification_placeholders(script.message, ctx)
+
                 notification = UserNotification(
                     user_id=user.user_id,
                     script_id=script.id,
-                    title=script.title,
-                    message=script.message,
+                    title=resolved_title,
+                    message=resolved_message,
                     sent_at=now
                 )
 
@@ -296,8 +304,8 @@ def send_scheduled_notifications():
 
                     emails_to_send.append({
                         "email": user.email,
-                        "title": script.title,
-                        "message": script.message
+                        "title": resolved_title,
+                        "message": resolved_message
                     })
 
                     print(

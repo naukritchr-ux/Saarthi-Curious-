@@ -2240,7 +2240,7 @@ function UserTreasuryModal({ user, onClose, onAdjustCuros, isLight = false }) {
 // ============================================================================
 export default function CuroManagement() {
   const { isLight, toggleTheme } = usePageTheme();
-  const [rawUsers, setRawUsers] = useState(INITIAL_USERS);
+  const [rawUsers, setRawUsers] = useState([]);
   const [syncing, setSyncing] = useState(false);
 
   // Editable Curo Config (Tab 1)
@@ -2316,18 +2316,21 @@ export default function CuroManagement() {
     setTimeout(() => setToast(null), 3200);
   };
 
-  // Sync live backend telemetry if available
+  // Sync live backend telemetry
   const fetchLiveEconomy = useCallback(async (isRefresh = false) => {
     if (isRefresh) setSyncing(true);
-    const endpoints = [
-      `${API_BASE_URL}/curo/programs`,
-      `${API_BASE_URL}/analytics/leaderboards`,
-      `${API_BASE_URL}/admin/curo-management`,
-    ];
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("access_token") || localStorage.getItem("token")
+        : null;
+    const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
 
     try {
       // Also fetch live badges if available
-      const badgesRes = await axios.get(`${API_BASE_URL}/badges/all`, { params: { _t: Date.now() } });
+      const badgesRes = await axios.get(`${API_BASE_URL}/badges/all`, {
+        params: { _t: Date.now() },
+        headers: authHeaders,
+      });
       if (Array.isArray(badgesRes.data) && badgesRes.data.length > 0) {
         setBadgeRules((prev) =>
           prev.map((r) => {
@@ -2351,7 +2354,10 @@ export default function CuroManagement() {
 
     try {
       // Fetch live programs if available
-      const progRes = await axios.get(`${API_BASE_URL}/curo/programs`, { params: { _t: Date.now() } });
+      const progRes = await axios.get(`${API_BASE_URL}/curo/programs`, {
+        params: { _t: Date.now() },
+        headers: authHeaders,
+      });
       if (Array.isArray(progRes.data) && progRes.data.length > 0) {
         setCuroConfig((prev) => ({
           ...prev,
@@ -2375,7 +2381,10 @@ export default function CuroManagement() {
 
     for (const url of rosterEndpoints) {
       try {
-        const res = await axios.get(url, { params: { _t: Date.now() } });
+        const res = await axios.get(url, {
+          params: { _t: Date.now() },
+          headers: authHeaders,
+        });
         const list = res.data?.competitors || res.data?.users;
         if (Array.isArray(list) && list.length > 0) {
           setRawUsers(

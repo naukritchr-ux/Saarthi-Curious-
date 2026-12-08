@@ -1,3 +1,4 @@
+import re
 from email_service import send_notification_email
 from models import (
     User,
@@ -5,7 +6,108 @@ from models import (
     NotificationScript,
     UserNotification,
     RetentionQuiz,
+    LearningStreak,
+    UserProgramProgress,
 )
+
+
+def resolve_user_notification_context(
+    user,
+    db,
+    *,
+    program_id: int | None = None,
+    cached_streak: int | None = None,
+    cached_program_name: str | None = None,
+) -> dict:
+    """Resolve real DB name, streak, program, and curos for notification placeholders."""
+    full_name = (getattr(user, "full_name", None) or "").strip() or "Learner"
+    first_name = full_name.split()[0] if full_name else "Learner"
+
+    streak_days = cached_streak
+    if streak_days is None and db is not None and getattr(user, "user_id", None) is not None:
+        streak_row = (
+            db.query(LearningStreak)
+            .filter(LearningStreak.user_id == user.user_id)
+            .first()
+        )
+        streak_days = int(getattr(streak_row, "current_streak", 0) or 0) if streak_row else 0
+    if streak_days is None:
+        streak_days = 0
+
+    program_name = None
+    if program_id and db is not None:
+        prog_row = db.query(Program).filter(Program.id == program_id).first()
+        if prog_row and prog_row.name:
+            program_name = prog_row.name
+    if not program_name:
+        program_name = cached_program_name
+    if not program_name and db is not None and getattr(user, "user_id", None) is not None:
+        progress_row = (
+            db.query(UserProgramProgress)
+            .filter(UserProgramProgress.user_id == user.user_id)
+            .order_by(UserProgramProgress.created_at.desc())
+            .first()
+        )
+        if progress_row:
+            prog_row = db.query(Program).filter(Program.id == progress_row.program_id).first()
+            if prog_row and prog_row.name:
+                program_name = prog_row.name
+    if not program_name and db is not None:
+        first_prog = db.query(Program).order_by(Program.id.asc()).first()
+        if first_prog and first_prog.name:
+            program_name = first_prog.name
+    if not program_name:
+        program_name = "your active program"
+
+    return {
+        "name": full_name,
+        "full_name": full_name,
+        "user_name": full_name,
+        "username": full_name,
+        "first_name": first_name,
+        "firstname": first_name,
+        "streak": str(streak_days),
+        "streak_days": str(streak_days),
+        "program": program_name,
+        "program_name": program_name,
+        "programname": program_name,
+        "curos": str(int(getattr(user, "curos", 0) or 0)),
+        "email": (getattr(user, "email", None) or "").strip(),
+    }
+
+
+_PLACEHOLDER_PATTERN = re.compile(
+    r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}|\{\s*([a-zA-Z0-9_]+)\s*\}"
+)
+
+
+def render_notification_placeholders(text: str | None, context: dict) -> str:
+    """Replace {{key}} / {key} placeholders with resolved values case-insensitively."""
+    if not text or "{" not in text:
+        return text or ""
+
+    normalized = {str(k).lower(): str(v) for k, v in (context or {}).items() if v is not None}
+    alias_groups = (
+        ("name", "full_name", "user_name", "username"),
+        ("first_name", "firstname"),
+        ("streak", "streak_days"),
+        ("program", "program_name", "programname"),
+    )
+    for group in alias_groups:
+        val = next((normalized[k] for k in group if k in normalized and normalized[k] != ""), None)
+        if val is not None:
+            for k in group:
+                normalized.setdefault(k, val)
+    if "first_name" not in normalized and "name" in normalized:
+        first = normalized["name"].strip().split()[0] if normalized["name"].strip() else ""
+        if first:
+            normalized["first_name"] = normalized["firstname"] = first
+
+    def _sub(match):
+        key = (match.group(1) or match.group(2) or "").strip().lower()
+        return normalized.get(key, match.group(0))
+
+    return _PLACEHOLDER_PATTERN.sub(_sub, text)
 
 
 def create_program_completion_notifications(
