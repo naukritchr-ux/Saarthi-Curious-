@@ -488,7 +488,7 @@ def get_admin_dashboard_data(db: Session) -> Dict[str, Any]:
     seven_days_ago = today - timedelta(days=6)
     
     role_mapping = {
-        5: "Franchise Employee",
+        5: "Learner",
         4: "Franchise Partner",
         3: "Team Leader",
         6: "Franchise Developer",
@@ -611,6 +611,8 @@ def get_admin_dashboard_data(db: Session) -> Dict[str, Any]:
         "user_distribution": {
             "by_role": enhanced_distribution,
             "summary": {
+                "learners": role_counts.get(5, 0),
+                "total_learners": sum(role_counts.get(rid, 0) for rid in (3, 4, 5, 6, 7)),
                 "franchise_employees": role_counts.get(5, 0),
                 "franchise_partners": role_counts.get(4, 0),
                 "team_leaders": role_counts.get(3, 0),

@@ -36,7 +36,7 @@ import {
   Link2,
   Save,
   X,
-  Sparkles,
+  Zap,
   BookOpen,
   Award,
   RotateCcw,
@@ -4271,7 +4271,7 @@ export default function ProgramDetail() {
                                 isHyb ? "digi-btn-amber" : "digi-btn-indigo"
                               }`}
                             >
-                              <Sparkles className="w-3.5 h-3.5" />
+                              <Zap className="w-3.5 h-3.5" />
                               <span>{donePct != null ? "Retake" : "Start Quiz"}</span>
                             </button>
                           </div>

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X, Download, Sparkles, RefreshCw, User } from "lucide-react";
+import { X, Download, Zap, RefreshCw, User } from "lucide-react";
 import {
   downloadReportPDF,
   generateAIInsights,
@@ -397,7 +397,7 @@ const ReportPreview = ({
             <div className="mt-8 border-t border-[#D9CFE8] pt-6">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
-                  <Sparkles size={20} className="text-[#8B5CF6]" />
+                  <Zap size={20} className="text-[#8B5CF6]" />
                   <h3 className="text-lg font-semibold text-[#1E1B4B]">AI Insights</h3>
                   <span className="text-xs bg-[#8B5CF6]/10 text-[#8B5CF6] px-2 py-1 rounded-full">
                     Powered by Groq
@@ -421,7 +421,7 @@ const ReportPreview = ({
           {aiLoading && (
             <div className="mt-8 border-t border-[#D9CFE8] pt-6">
               <div className="flex items-center gap-2 mb-4">
-                <Sparkles size={20} className="text-[#8B5CF6]" />
+                <Zap size={20} className="text-[#8B5CF6]" />
                 <h3 className="text-lg font-semibold text-[#1E1B4B]">AI Insights</h3>
               </div>
               <div className="flex items-center justify-center py-8">
@@ -481,7 +481,7 @@ const ReportPreview = ({
                 disabled={aiLoading}
                 className="px-6 py-2.5 bg-gradient-to-r from-[#693C83] to-[#8B5CF6] text-white rounded-lg hover:from-[#5A2F6E] hover:to-[#7C3AED] transition-colors font-medium flex items-center gap-2 disabled:opacity-50"
               >
-                <Sparkles size={16} />
+                <Zap size={16} />
                 {aiLoading ? "Generating..." : "Get AI Insights"}
               </button>
               <button

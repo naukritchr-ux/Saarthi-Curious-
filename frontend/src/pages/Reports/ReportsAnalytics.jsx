@@ -29,7 +29,6 @@ import {
   HeartPulse,
   HelpCircle,
   PlayCircle,
-  Sparkles,
   Send,
   X,
   ChevronRight,
@@ -2881,7 +2880,7 @@ export default function ReportsAnalytics({
                   onClick={() => setExportModalOpen(true)}
                   className="rep-calm-pill px-3.5 py-1.5 rounded-xl text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#9A651A]" />
+                  <Zap className="w-3.5 h-3.5 text-[#9A651A]" />
                   <span>Report Contents</span>
                 </button>
               </div>
@@ -3445,7 +3444,7 @@ export default function ReportsAnalytics({
                       : "bg-amber-500/20 border-amber-300/60 text-amber-200"
                   }`}
                 >
-                  <Sparkles className={`w-3 h-3 ${isLight ? "text-amber-700" : "text-amber-300"}`} />
+                  <Zap className={`w-3 h-3 ${isLight ? "text-amber-700" : "text-amber-300"}`} />
                   <span>SAARTHI AI LIVE</span>
                 </span>
                 <span className={`text-[10.5px] font-bold inline-flex items-center gap-1 ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
@@ -3828,7 +3827,7 @@ export default function ReportsAnalytics({
             >
               <div className="space-y-3">
                 <span className={`text-[10.5px] font-black uppercase tracking-[0.2em] flex items-center gap-1.5 ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Zap className="w-3.5 h-3.5" />
                   <span>AI PRESCRIPTION ENGINE</span>
                 </span>
                 <h3 className={`text-lg font-black ${isLight ? "text-slate-900" : "text-white"}`}>
@@ -3875,7 +3874,7 @@ export default function ReportsAnalytics({
                       : "obsidian-btn obsidian-btn-gold"
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Zap className="w-3.5 h-3.5" />
                   <span>Ask AI Co-Pilot</span>
                 </button>
               </div>
@@ -5494,7 +5493,7 @@ export default function ReportsAnalytics({
               >
                 <div className="space-y-2">
                   <span className={`text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-1.5 ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Zap className="w-3.5 h-3.5" />
                     <span>PERSONALIZED AI PRESCRIPTION</span>
                   </span>
                   <p className={`text-xs sm:text-sm leading-relaxed font-medium ${isLight ? "text-slate-800" : "text-emerald-100"}`}>
@@ -5789,7 +5788,7 @@ export default function ReportsAnalytics({
                   }}
                   className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Zap className="w-3.5 h-3.5" />
                   <span>Ask Saarthi AI</span>
                 </button>
               </div>

@@ -106,11 +106,15 @@ export default function UserDistribution3D({ data = [], isLight = false }) {
   const rows = useMemo(() => {
     const map = new Map();
     (data || []).forEach((d) => {
-      const name =
+      const rawName =
         d.display_name ||
         d.role_name ||
         (d.role_id ? `Role ${d.role_id}` : "") ||
         "User";
+      const name =
+        Number(d.role_id) === 5 || String(rawName).trim().toLowerCase() === "franchise employee"
+          ? "Learner"
+          : rawName;
       const val = Number(d.count ?? d.value ?? 0);
       if (val > 0) {
         if (map.has(name)) {
@@ -127,6 +131,16 @@ export default function UserDistribution3D({ data = [], isLight = false }) {
   }, [data, palette]);
 
   const total = useMemo(() => rows.reduce((s, r) => s + r.value, 0), [rows]);
+  const learnerCount = useMemo(
+    () =>
+      rows
+        .filter((r) => {
+          const n = String(r.name || "").trim().toLowerCase();
+          return n !== "master admin" && n !== "master admins" && n !== "admin" && n !== "admins";
+        })
+        .reduce((s, r) => s + r.value, 0),
+    [rows]
+  );
 
   // Continuous silky orbital rotation in both dark & light themes (pauses on hover)
   const [spinDeg, setSpinDeg] = useState(18);
@@ -271,23 +285,34 @@ export default function UserDistribution3D({ data = [], isLight = false }) {
             {isLight ? "Live 3D breakdown across all roles" : "Live dynamic 3D breakdown across all roles"}
           </p>
         </div>
-        <span
-          className={`text-[10.5px] font-bold rounded-full px-2.5 py-0.5 shrink-0 ${
-            isLight
-              ? "bg-[#312E81] text-white border border-[#4338CA] shadow-2xs"
-              : "text-purple-100"
-          }`}
-          style={
-            isLight
-              ? undefined
-              : {
-                  background: "rgba(139, 92, 246, 0.18)",
-                  border: "1px solid rgba(167, 139, 250, 0.45)",
-                }
-          }
-        >
-          {total} Users
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`text-[10.5px] font-bold rounded-full px-2.5 py-0.5 ${
+              isLight
+                ? "bg-[#065F46] text-white border border-[#047857] shadow-2xs"
+                : "text-emerald-200 bg-emerald-500/20 border border-emerald-400/45"
+            }`}
+          >
+            {learnerCount} Learners
+          </span>
+          <span
+            className={`text-[10.5px] font-bold rounded-full px-2.5 py-0.5 shrink-0 ${
+              isLight
+                ? "bg-[#312E81] text-white border border-[#4338CA] shadow-2xs"
+                : "text-purple-100"
+            }`}
+            style={
+              isLight
+                ? undefined
+                : {
+                    background: "rgba(139, 92, 246, 0.18)",
+                    border: "1px solid rgba(167, 139, 250, 0.45)",
+                  }
+            }
+          >
+            {total} Users
+          </span>
+        </div>
       </div>
 
       {/* Dynamic 3D Circular Donut + Responsive Legend */}

@@ -36,6 +36,7 @@ export const DEFAULT_ADMIN_SNAPSHOT = {
       { role_id: 2, role_name: "Admin", count: 4, display_name: "Admin" },
       { role_id: 3, role_name: "Team Leader", count: 4, display_name: "Team Leader" },
       { role_id: 4, role_name: "Franchise Partner", count: 4, display_name: "Franchise Partner" },
+      { role_id: 5, role_name: "Learner", count: 1, display_name: "Learner" },
       { role_id: 6, role_name: "Franchise Developer", count: 3, display_name: "Franchise Developer" },
       { role_id: 7, role_name: "Head Office Staff", count: 2, display_name: "Head Office Staff" },
     ],

@@ -88,7 +88,7 @@ export const ROBOT_MESSAGES = [
 
   // ── Fun Robot Banter & Encouragement (73-90) ───────────────────────
   { text: "Processing... Computing... Result: You're doing a fantastic job, {name}!", mood: "happy", gesture: "wink" },
-  { text: "I may be powered by silicon, but my enthusiasm for Saarthi is 100% genuine! ✨", mood: "happy", gesture: "excited" },
+  { text: "I may be powered by silicon, but my enthusiasm for Saarthi is 100% genuine!", mood: "happy", gesture: "excited" },
   { text: "Did you know? My neural circuits process learner metrics in under 80 milliseconds.", mood: "idle", gesture: "hero" },
   { text: "Taking a quick stretch break? I'll guard the dashboard while you're away.", mood: "idle", gesture: "talking1" },
   { text: "High five! ✋ Together, we're building an incredible learning ecosystem.", mood: "happy", gesture: "excited" },

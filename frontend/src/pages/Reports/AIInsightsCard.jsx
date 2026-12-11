@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Zap, Loader2 } from "lucide-react";
 import { generateAIReport } from "../../services/reportsService";
 
 const AIInsightsCard = () => {
@@ -22,7 +22,7 @@ const AIInsightsCard = () => {
     <div className="bg-white rounded-xl p-6 shadow-sm border border-[#D9CFE8]">
       <div className="flex items-center gap-3 mb-4">
         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#693C83] to-[#10B981] flex items-center justify-center">
-          <Sparkles size={20} className="text-white" />
+          <Zap size={20} className="text-white" />
         </div>
         <div>
           <h3 className="text-[#1E1B4B] text-lg font-semibold">AI Learning Insights</h3>
@@ -42,7 +42,7 @@ const AIInsightsCard = () => {
           </>
         ) : (
           <>
-            <Sparkles size={18} />
+            <Zap size={18} />
             Generate AI Report
           </>
         )}

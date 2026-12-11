@@ -16,7 +16,7 @@ import {
   Eye,
   X,
   FileText,
-  Sparkles,
+  Zap,
   Loader2,
 } from "lucide-react";
 
@@ -888,7 +888,7 @@ export default function ApplicationCheckSubmissions() {
                 : "fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl bg-[#050C1F] border-[2.2px] border-[#00F5FF] shadow-[0_0_30px_rgba(0,245,255,0.6)] text-white text-xs font-black flex items-center gap-2.5 animate-fadeIn"
             }
           >
-            <Sparkles
+            <Zap
               size={16}
               className={
                 isLight

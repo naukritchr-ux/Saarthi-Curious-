@@ -110,6 +110,11 @@ export default function DashboardUsersModal({
           Number(u?.role_id) !== 2
       );
     }
+    if (mode === "learners") {
+      return users.filter(
+        (u) => Number(u?.role_id) !== 1 && Number(u?.role_id) !== 2
+      );
+    }
     return users;
   }, [users, mode]);
 
@@ -137,6 +142,7 @@ export default function DashboardUsersModal({
   if (!isOpen) return null;
 
   const isActiveView = mode === "active";
+  const isLearnersView = mode === "learners";
   const roleMap = isLight ? ROLE_STYLES_LIGHT : ROLE_STYLES_DARK;
 
   const handleGoToUserManagement = () => {
@@ -182,7 +188,11 @@ export default function DashboardUsersModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-lg font-black tracking-tight">
-                  {isActiveView ? "Active Learners" : "Total Users"}
+                  {isActiveView
+                    ? "Active Learners"
+                    : isLearnersView
+                    ? "All Learners"
+                    : "Total Users"}
                 </h2>
                 <span
                   className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
@@ -202,6 +212,8 @@ export default function DashboardUsersModal({
               >
                 {isActiveView
                   ? "Active learners enrolled across your organization"
+                  : isLearnersView
+                  ? "All learners (pure Learners & Learner-enabled roles)"
                   : "Complete directory of all registered accounts across roles"}
               </p>
             </div>
@@ -281,6 +293,27 @@ export default function DashboardUsersModal({
                     u?.is_active !== false &&
                     Number(u?.role_id) !== 1 &&
                     Number(u?.role_id) !== 2
+                ).length
+              }
+              )
+            </button>
+            <button
+              type="button"
+              onClick={() => onModeChange?.("learners")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition ${
+                mode === "learners"
+                  ? isLight
+                    ? "bg-[#047857] text-white border-[#047857]"
+                    : "bg-emerald-600 text-white border-emerald-400"
+                  : isLight
+                  ? "bg-white text-[#475569] border-[#CBD5E1] hover:bg-slate-100"
+                  : "bg-white/5 text-purple-200/80 border-white/10 hover:bg-white/10"
+              }`}
+            >
+              All Learners (
+              {
+                users.filter(
+                  (u) => Number(u?.role_id) !== 1 && Number(u?.role_id) !== 2
                 ).length
               }
               )
@@ -408,11 +441,42 @@ export default function DashboardUsersModal({
                         </div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <span
-                          className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${roleCls}`}
-                        >
-                          {u.role || `Role ${u.role_id}`}
-                        </span>
+                        {(() => {
+                          const rid = Number(u.role_id);
+                          const isPure =
+                            rid === 5 ||
+                            String(u.role || "").trim().toLowerCase() === "franchise employee" ||
+                            String(u.role || "").trim().toLowerCase() === "learner";
+                          const isLearnerCapable = rid !== 1 && rid !== 2;
+                          const learnerCls = isLight
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                            : "bg-emerald-500/15 text-emerald-300 border-emerald-400/35";
+                          if (isPure) {
+                            return (
+                              <span
+                                className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${learnerCls}`}
+                              >
+                                Learner
+                              </span>
+                            );
+                          }
+                          return (
+                            <div className="flex flex-col items-start gap-1">
+                              <span
+                                className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${roleCls}`}
+                              >
+                                {u.role || `Role ${u.role_id}`}
+                              </span>
+                              {isLearnerCapable && (
+                                <span
+                                  className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${learnerCls}`}
+                                >
+                                  Learner
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td
                         className={`py-3 px-4 whitespace-nowrap ${

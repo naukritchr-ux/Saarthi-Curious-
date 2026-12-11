@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import DashboardCard from "../../components/ui/dashboardCard";
-import { Sparkles, Lightbulb, CheckCircle, AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
+import { Zap, Lightbulb, CheckCircle, AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
 
 const AIInsightsSection = ({ data, loading, onGenerateReport }) => {
   const [isGenerating, setIsGenerating] = useState(false);
@@ -15,7 +15,7 @@ const AIInsightsSection = ({ data, loading, onGenerateReport }) => {
     return (
       <DashboardCard 
         title="AI Insights"
-        icon={<Sparkles size={20} className="text-[#8B5CF6]" />}
+        icon={<Zap size={20} className="text-[#8B5CF6]" />}
       >
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
@@ -31,10 +31,10 @@ const AIInsightsSection = ({ data, loading, onGenerateReport }) => {
     return (
       <DashboardCard 
         title="AI Insights"
-        icon={<Sparkles size={20} className="text-[#8B5CF6]" />}
+        icon={<Zap size={20} className="text-[#8B5CF6]" />}
       >
         <div className="flex flex-col items-center justify-center h-64">
-          <Sparkles size={48} className="text-[#8B5CF6]/30 mb-4" />
+          <Zap size={48} className="text-[#8B5CF6]/30 mb-4" />
           <p className="text-sm text-[#4F4679] mb-4">No AI insights available</p>
           <button
             onClick={handleGenerate}
@@ -48,7 +48,7 @@ const AIInsightsSection = ({ data, loading, onGenerateReport }) => {
               </>
             ) : (
               <>
-                <Sparkles size={18} />
+                <Zap size={18} />
                 Generate AI Report
               </>
             )}
@@ -76,7 +76,7 @@ const AIInsightsSection = ({ data, loading, onGenerateReport }) => {
             </>
           ) : (
             <>
-              <Sparkles size={18} />
+              <Zap size={18} />
               Generate AI Report
             </>
           )}
@@ -86,7 +86,7 @@ const AIInsightsSection = ({ data, loading, onGenerateReport }) => {
       {/* Executive Summary */}
       <DashboardCard 
         title="Executive Summary"
-        icon={<Sparkles size={20} className="text-[#8B5CF6]" />}
+        icon={<Zap size={20} className="text-[#8B5CF6]" />}
       >
         <div className="bg-gradient-to-r from-[#8B5CF6]/10 to-[#8B5CF6]/5 rounded-xl p-6">
           <p className="text-sm text-[#4F4679] leading-relaxed">{executive_summary}</p>
@@ -181,7 +181,7 @@ const AIInsightsSection = ({ data, loading, onGenerateReport }) => {
       {/* API Integration Notice */}
       <div className="mt-4 p-4 bg-[#E0F2FE] rounded-xl border border-[#BAE6FD]">
         <p className="text-sm text-[#0369A1] flex items-center gap-2">
-          <Sparkles size={16} />
+          <Zap size={16} />
           AI insights powered by Gemini/Groq API (Coming Soon)
         </p>
       </div>

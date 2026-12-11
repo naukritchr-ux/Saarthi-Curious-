@@ -14,7 +14,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
-  Sparkles,
+  Zap,
   Layers,
   ShieldCheck,
 } from "lucide-react";
@@ -1436,7 +1436,7 @@ export default function CertificateManagement() {
                       : "btn-crisp-gold"
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Zap className="w-3.5 h-3.5" />
                   <span>Issue All Pending ({kpis.pending})</span>
                 </button>
               )}

@@ -12,7 +12,7 @@ import {
   ExternalLink, 
   Check, 
   Share2, 
-  Sparkles,
+  Zap,
   Info,
   Calendar,
   AlertCircle
@@ -686,7 +686,7 @@ export default function AppointmentScheduleSidebar({
           <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl text-gray-900 dark:text-gray-100" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Sparkles size={20} className="text-blue-500" />
+                <Zap size={20} className="text-blue-500" />
                 <h3 className="font-bold text-lg">Appointment Schedule Tour</h3>
               </div>
               <button onClick={() => setShowTourModal(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">

@@ -1,7 +1,8 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 
 const roleColorMap = {
-  "Franchise Employee": "#22C55E",
+  "Learner": "#10B981",
+  "Franchise Employee": "#10B981",
   "Franchise Partner": "#FACC15",
   "Team Leader": "#3B82F6",
   "Admin": "#EF4444",
@@ -22,14 +23,18 @@ const UserDistribution = ({ data = [] }) => {
         item.display_name !== "Master Admins" &&
         item.role_name !== "Master Admins",
     )
-    .map((item) => ({
-      name: item.display_name || item.role_name || item.name || "Unknown",
-      value: item.count ?? item.value ?? 0,
-      color:
-        roleColorMap[item.display_name] ||
-        roleColorMap[item.role_name] ||
-        "#6B7280",
-    }));
+    .map((item) => {
+      const rawName = item.display_name || item.role_name || item.name || "Unknown";
+      const name =
+        Number(item.role_id) === 5 || rawName === "Franchise Employee"
+          ? "Learner"
+          : rawName;
+      return {
+        name,
+        value: item.count ?? item.value ?? 0,
+        color: roleColorMap[name] || roleColorMap[rawName] || "#6B7280",
+      };
+    });
 
   // Calculate total users
   const totalUsers = chartData.reduce((sum, item) => sum + item.value, 0);

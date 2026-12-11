@@ -9,7 +9,7 @@ import {
   Video, 
   MapPin, 
   ArrowLeft, 
-  Sparkles, 
+  Zap, 
   ChevronLeft, 
   ChevronRight,
   ShieldCheck,
@@ -236,7 +236,7 @@ export default function BookMeetingPage({ hostId: propHostId }) {
             Back
           </button>
           <div className="flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400">
-            <Sparkles size={12} />
+            <Zap size={12} />
             Smart Gap Scheduling Active
           </div>
         </div>

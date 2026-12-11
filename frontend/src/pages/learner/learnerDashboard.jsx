@@ -26,7 +26,6 @@ import {
   Star,
   Zap,
   Crown,
-  Sparkles,
   Grid,
 } from "lucide-react";
 
@@ -500,7 +499,7 @@ const LearnerDashboard = () => {
                     {day.completed ? (
                       <CheckCircle size={24} />
                     ) : isToday ? (
-                      <Sparkles size={20} />
+                      <Zap size={20} />
                     ) : (
                       <Calendar size={20} />
                     )}

@@ -81,6 +81,39 @@ const ROLE_OPTIONS = [
 // ============================================================================
 // HELPER UTILITIES
 // ============================================================================
+function formatDisplayName(value) {
+  if (!value || typeof value !== "string") return "";
+  return value
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      if (!word) return "";
+      if (/^[A-Z0-9&]{2,4}$/.test(word) && word.includes("&")) return word;
+      return word
+        .split("-")
+        .map((seg) => (seg ? seg.charAt(0).toUpperCase() + seg.slice(1).toLowerCase() : ""))
+        .join("-");
+    })
+    .join(" ");
+}
+
+function isPureLearnerUser(u) {
+  if (!u) return false;
+  const rid = Number(u.role_id);
+  const rLower = String(u.role || "").trim().toLowerCase();
+  return rid === 5 || rLower === "franchise employee" || rLower === "learner";
+}
+
+function hasLearnerAccessUser(u) {
+  if (!u) return false;
+  const rid = Number(u.role_id);
+  const rLower = String(u.role || "").trim().toLowerCase();
+  if (rid === 1 || rid === 2 || rLower === "master admin" || rLower === "admin") {
+    return false;
+  }
+  return true;
+}
+
 function computeDaysSince(dateStr) {
   if (!dateStr) return null;
   const parsed = new Date(dateStr);
@@ -170,8 +203,8 @@ function FloatingTransparentAiModel({
           const b = d[idx + 2];
           const dist = Math.sqrt(
             (r - bgR) * (r - bgR) +
-              (g - bgG) * (g - bgG) +
-              (b - bgB) * (b - bgB)
+            (g - bgG) * (g - bgG) +
+            (b - bgB) * (b - bgB)
           );
           const lum = 0.299 * r + 0.587 * g + 0.114 * b;
           const maxC = Math.max(r, g, b);
@@ -287,8 +320,8 @@ function FloatingTransparentAiModel({
       <div className="w-14 h-1.5 rounded-full bg-stone-900/15 blur-[3px] animate-ai-shadow" />
 
       {captionText && (
-        <span className="mt-1.5 text-[10px] font-black uppercase tracking-widest text-sky-700 group-hover:text-amber-700 transition flex items-center gap-1.5">
-          <Bot className="w-3.5 h-3.5" />
+        <span className="mt-2 px-3 py-1 rounded-full bg-[#070B18] group-hover:bg-[#131C3A] border border-amber-400/65 text-[10px] font-black uppercase tracking-wider text-amber-200 shadow-sm transition flex items-center gap-1.5">
+          <Bot className="w-3.5 h-3.5 text-amber-300" />
           <span>{captionText}</span>
         </span>
       )}
@@ -297,19 +330,35 @@ function FloatingTransparentAiModel({
 }
 
 // ============================================================================
-// 2. AI WORKFORCE REPORT TAB (MULTI-COLOUR TRAVELLING BACKGROUND ACROSS
-//    ENTIRE TAB EXCEPT THE 3 OPAQUE KPI CARDS + TRANSPARENT AI MODEL)
+// 2. COMMAND AGENT SECTION
 // ============================================================================
+function renderInlineBold(text) {
+  const parts = String(text || "").split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+      <strong key={idx} className="font-extrabold">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      part
+    )
+  );
+}
+
 function AiWorkforceAnalystSection({
   summaryStats,
   enrichedUsers,
   onApplySavedView,
   onSendBulkReminder,
+  onRefreshUsers,
+  onToast,
   isLight,
 }) {
   const [isSplitChatOpen, setIsSplitChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
+  const [isAskingAgent, setIsAskingAgent] = useState(false);
   const [chatHistory, setChatHistory] = useState([]);
+  const chatScrollRef = useRef(null);
 
   const expiringSoonUsers = useMemo(
     () =>
@@ -323,79 +372,85 @@ function AiWorkforceAnalystSection({
   );
 
   useEffect(() => {
-    setChatHistory([
-      {
-        role: "ai",
-        text: `**Workforce & Access Telemetry Summary:** Out of **${summaryStats.total} total users**, **${summaryStats.activeAccounts} accounts** can currently log in, **${summaryStats.needsReview} accounts** require immediate review (${summaryStats.dormant30} dormant 30d+ and ${summaryStats.invited} invited/never logged in), and **${summaryStats.reactivationRequests} account** has a pending reactivation request.`,
-      },
-    ]);
+    setChatHistory((prev) => {
+      if (prev.length > 1) return prev;
+      return [
+        {
+          role: "ai",
+          text: `Saarthi AI Agent ready (${summaryStats.total} users synced: ${summaryStats.learners} learners, ${summaryStats.activeAccounts} active, ${summaryStats.needsReview} need review). Ask any question or tell me to add/edit users, workflows, programs, or roles.`,
+        },
+      ];
+    });
   }, [summaryStats]);
 
+  useEffect(() => {
+    if (chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [chatHistory, isAskingAgent]);
+
   const quickPrompts = [
-    "Which dormant accounts >60 days should be suspended first?",
-    "List all interns with access expiring within 14 days.",
-    "What is the recommended prescription for Invited users?",
-    "Summarize reactivation requests awaiting approval.",
+    "Add a user",
+    "How many learners and Team Leaders do we have?",
+    "Which users are dormant over 60 days?",
+    "List users who have never logged in.",
   ];
 
-  const handleAskAi = (customPrompt) => {
+  const handleAskAi = async (customPrompt) => {
     const q = (customPrompt || chatInput).trim();
-    if (!q) return;
+    if (!q || isAskingAgent) return;
+    const recentHistory = chatHistory.slice(-6).map((m) => ({
+      role: m.role === "user" ? "user" : "ai",
+      text: String(m.text || ""),
+    }));
     setChatInput("");
+    setChatHistory((prev) => [...prev, { role: "user", text: q }]);
+    setIsAskingAgent(true);
 
-    const lower = q.toLowerCase();
-    let reply = "";
+    try {
+      const res = await api.post("/api/agent/command", {
+        prompt: q,
+        tab_scope: "universal:users",
+        route_path: "/admin/users",
+        history: recentHistory,
+      });
+      const data = res.data || {};
+      const answerText =
+        data.answer || "Action completed with no additional message.";
 
-    if (
-      lower.includes("60") ||
-      lower.includes("dormant") ||
-      lower.includes("suspend")
-    ) {
-      const list60 = enrichedUsers
-        .filter((u) => u.is_dormant_60)
-        .map((u) => `${u.name} (${u.days_since_login}d ago)`)
-        .join(", ");
-      reply = `⚠️ **Dormancy Audit (>60 Days):** ${
-        list60 || "No users exceed 60 days"
-      }. **Action Needed:** Send a 48-hour final login reminder or suspend with mandatory reason *"Extended Inactivity (Dormant 30d+)"*.`;
-    } else if (lower.includes("expir") || lower.includes("intern")) {
-      const expNames = expiringSoonUsers
-        .map(
-          (u) =>
-            `${u.name} (Exp: ${u.access_expiry}, ${u.days_until_expiry}d left)`
-        )
-        .join(", ");
-      reply = `⏳ **Expiring Access Audit:** ${
-        expNames || "No accounts expire within 14 days"
-      }. **Prescription:** Open their Unified Drawer → Access & Security tab to extend or revoke temporary access before expiration.`;
-    } else if (lower.includes("invit") || lower.includes("never")) {
-      const invNames = enrichedUsers
-        .filter((u) => u.account_status === "Invited")
-        .map((u) => `${u.name} (${u.franchise})`)
-        .join(", ");
-      reply = `✉️ **Pending Invitation Report:** **${summaryStats.invited} users** have not accepted their invite yet: ${invNames}. **Prescription:** Trigger a bulk invitation reminder via the Saved View tab.`;
-    } else {
-      const reactNames = enrichedUsers
-        .filter((u) => u.reactivation_requested)
-        .map((u) => `${u.name} (${u.role})`)
-        .join(", ");
-      reply = `🔓 **Reactivation Queue & Prescription:** ${
-        reactNames || "0 pending requests"
-      }. Verify manager sign-off in the Unified Drawer and click **Reactivate Account** to restore access.`;
+      setChatHistory((prev) => [
+        ...prev,
+        {
+          role: "ai",
+          text: answerText,
+          mutated: Boolean(data.mutated),
+          queuedAction: data.queued_action || null,
+        },
+      ]);
+
+      if (data.mutated) {
+        onRefreshUsers?.();
+        onToast?.("Live change applied by Saarthi AI Agent.");
+      } else if (data.queued_action) {
+        onToast?.("Action queued in Saarthi AI Agent approvals.");
+      }
+    } catch (err) {
+      const detail =
+        err?.response?.data?.detail ||
+        "Unable to reach Saarthi AI Agent backend. Please verify the API server and your Admin session.";
+      setChatHistory((prev) => [
+        ...prev,
+        { role: "ai", text: detail, isError: true },
+      ]);
+    } finally {
+      setIsAskingAgent(false);
     }
-
-    setChatHistory((prev) => [
-      ...prev,
-      { role: "user", text: q },
-      { role: "ai", text: reply },
-    ]);
   };
 
   return (
     <section
-      className={`w-full rounded-3xl p-5 sm:p-6 relative overflow-hidden transition-all duration-300 ${
-        isLight ? "cream-ai-light-shell" : "ai-unified-main-tab-light"
-      }`}
+      className={`w-full rounded-3xl p-5 sm:p-6 relative overflow-hidden transition-all duration-300 ${isLight ? "cream-ai-light-shell" : "ai-unified-main-tab-light"
+        }`}
     >
       {/* Clean Static Luxury Background */}
 
@@ -407,44 +462,39 @@ function AiWorkforceAnalystSection({
           {/* TOP HEADER: Bold Title */}
           <div>
             <h2
-              className={`text-xl sm:text-2xl font-black tracking-tight leading-tight ${
-                isLight
-                  ? "text-stone-950"
-                  : "text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]"
-              }`}
+              className={`text-xl sm:text-2xl font-black tracking-tight leading-tight ${isLight
+                ? "text-stone-950"
+                : "text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]"
+                }`}
             >
-              Executive Workforce Access Report &amp; Action Prescription
+              Saarthi AI Agent
             </h2>
           </div>
 
           {/* ROW 1 (100% WIDTH): CURRENT WORKFORCE & DORMANCY TELEMETRY REPORT */}
           <div
-            className={`w-full rounded-2xl px-5 py-3.5 space-y-1.5 ${
-              isLight ? "cream-ai-pod-cyan" : "ai-inner-glass-strip"
-            }`}
+            className={`w-full rounded-2xl px-5 py-3.5 space-y-1.5 ${isLight ? "cream-ai-pod-cyan" : "ai-inner-glass-strip"
+              }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
-                className={`text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 ${
-                  isLight ? "text-sky-900" : "text-cyan-300"
-                }`}
+                className={`text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 ${isLight ? "text-sky-900" : "text-cyan-300"
+                  }`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
                 <span>CURRENT WORKFORCE &amp; DORMANCY TELEMETRY REPORT</span>
               </span>
               <span
-                className={`text-[11px] font-extrabold ${
-                  isLight ? "text-stone-700" : "text-white/95"
-                }`}
+                className={`text-[11px] font-extrabold ${isLight ? "text-stone-700" : "text-white/95"
+                  }`}
               >
                 Synced with {summaryStats.total} Organization Accounts
               </span>
             </div>
 
             <div
-              className={`text-xs sm:text-[13.5px] leading-relaxed font-semibold space-y-0.5 ${
-                isLight ? "text-stone-900" : "text-white"
-              }`}
+              className={`text-xs sm:text-[13.5px] leading-relaxed font-semibold space-y-0.5 ${isLight ? "text-stone-900" : "text-white"
+                }`}
             >
               <p>
                 • <strong className="font-black">Active Login Velocity:</strong>{" "}
@@ -480,11 +530,10 @@ function AiWorkforceAnalystSection({
             {/* Card 1: Amber Light Base */}
             <div
               onClick={() => onApplySavedView("NEEDS_REVIEW")}
-              className={`cursor-pointer rounded-2xl px-5 py-4 flex flex-col justify-between space-y-2 select-none transition ${
-                isLight
-                  ? "cream-ai-pod-amber hover:border-amber-800"
-                  : "mini-kpi-live-amber"
-              }`}
+              className={`cursor-pointer rounded-2xl px-5 py-4 flex flex-col justify-between space-y-2 select-none transition ${isLight
+                ? "cream-ai-pod-amber hover:border-amber-800"
+                : "mini-kpi-live-amber"
+                }`}
             >
               <div className="flex items-center justify-between">
                 <span className={`text-[10.5px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 ${isLight ? "text-amber-800" : "text-amber-300"}`}>
@@ -498,16 +547,14 @@ function AiWorkforceAnalystSection({
 
               <div className="flex items-baseline gap-2.5">
                 <span
-                  className={`text-3xl font-black tracking-tight leading-none ${
-                    isLight ? "text-stone-950" : "text-white"
-                  }`}
+                  className={`text-3xl font-black tracking-tight leading-none ${isLight ? "text-stone-950" : "text-white"
+                    }`}
                 >
                   {summaryStats.needsReview}
                 </span>
                 <span
-                  className={`text-sm font-black ${
-                    isLight ? "text-amber-950" : "text-amber-100"
-                  }`}
+                  className={`text-sm font-black ${isLight ? "text-amber-950" : "text-amber-100"
+                    }`}
                 >
                   Accounts Need Review
                 </span>
@@ -521,9 +568,8 @@ function AiWorkforceAnalystSection({
             {/* Card 2: Rose Light Base */}
             <div
               onClick={() => onApplySavedView("INVITED")}
-              className={`cursor-pointer rounded-2xl px-5 py-4 flex flex-col justify-between space-y-2 select-none transition ${
-                isLight ? "cream-ai-pod-rose hover:border-rose-800" : "mini-kpi-live-rose"
-              }`}
+              className={`cursor-pointer rounded-2xl px-5 py-4 flex flex-col justify-between space-y-2 select-none transition ${isLight ? "cream-ai-pod-rose hover:border-rose-800" : "mini-kpi-live-rose"
+                }`}
             >
               <div className="flex items-center justify-between">
                 <span className={`text-[10.5px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 ${isLight ? "text-rose-800" : "text-rose-300"}`}>
@@ -537,16 +583,14 @@ function AiWorkforceAnalystSection({
 
               <div className="flex items-baseline gap-2.5">
                 <span
-                  className={`text-3xl font-black tracking-tight leading-none ${
-                    isLight ? "text-stone-950" : "text-white"
-                  }`}
+                  className={`text-3xl font-black tracking-tight leading-none ${isLight ? "text-stone-950" : "text-white"
+                    }`}
                 >
                   {summaryStats.invited}
                 </span>
                 <span
-                  className={`text-sm font-black ${
-                    isLight ? "text-rose-950" : "text-rose-100"
-                  }`}
+                  className={`text-sm font-black ${isLight ? "text-rose-950" : "text-rose-100"
+                    }`}
                 >
                   Unaccepted Invites
                 </span>
@@ -560,11 +604,10 @@ function AiWorkforceAnalystSection({
             {/* Card 3: Lavender Light Base */}
             <div
               onClick={() => onApplySavedView("REACTIVATION")}
-              className={`cursor-pointer rounded-2xl px-5 py-4 flex flex-col justify-between space-y-2 select-none transition ${
-                isLight
-                  ? "cream-ai-pod-purple hover:border-violet-800"
-                  : "mini-kpi-live-purple"
-              }`}
+              className={`cursor-pointer rounded-2xl px-5 py-4 flex flex-col justify-between space-y-2 select-none transition ${isLight
+                ? "cream-ai-pod-purple hover:border-violet-800"
+                : "mini-kpi-live-purple"
+                }`}
             >
               <div className="flex items-center justify-between">
                 <span className={`text-[10.5px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 ${isLight ? "text-purple-800" : "text-purple-300"}`}>
@@ -578,16 +621,14 @@ function AiWorkforceAnalystSection({
 
               <div className="flex items-baseline gap-2.5">
                 <span
-                  className={`text-3xl font-black tracking-tight leading-none ${
-                    isLight ? "text-stone-950" : "text-white"
-                  }`}
+                  className={`text-3xl font-black tracking-tight leading-none ${isLight ? "text-stone-950" : "text-white"
+                    }`}
                 >
                   {summaryStats.reactivationRequests}
                 </span>
                 <span
-                  className={`text-sm font-black ${
-                    isLight ? "text-purple-950" : "text-purple-100"
-                  }`}
+                  className={`text-sm font-black ${isLight ? "text-purple-950" : "text-purple-100"
+                    }`}
                 >
                   Reactivation Request
                 </span>
@@ -603,25 +644,22 @@ function AiWorkforceAnalystSection({
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
             {/* Left 9 Cols: AI Governance Prescription */}
             <div
-              className={`lg:col-span-9 rounded-2xl px-5 py-4 flex flex-col justify-between space-y-2 ${
-                isLight ? "cream-ai-pod-emerald" : "ai-inner-glass-strip"
-              }`}
+              className={`lg:col-span-9 rounded-2xl px-5 py-4 flex flex-col justify-between space-y-2 ${isLight ? "cream-ai-pod-emerald" : "ai-inner-glass-strip"
+                }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span
-                  className={`text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 ${
-                    isLight ? "text-emerald-900" : "text-emerald-300"
-                  }`}
+                  className={`text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 ${isLight ? "text-emerald-900" : "text-emerald-300"
+                    }`}
                 >
                   <ClipboardCheck className="w-3.5 h-3.5" />
-                  <span>AI GOVERNANCE PRESCRIPTION &amp; RECOMMENDED INTERVENTION</span>
+                  <span>RECOMMENDED ACTIONS</span>
                 </span>
                 <button
                   type="button"
                   onClick={onSendBulkReminder}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 ${
-                    isLight ? "glass-btn-mail" : "vibe-btn-emerald"
-                  }`}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 ${isLight ? "glass-btn-mail" : "vibe-btn-emerald"
+                    }`}
                 >
                   <Megaphone className="w-3.5 h-3.5" />
                   <span>Dispatch Nudge to {summaryStats.needsReview} Review Users</span>
@@ -629,9 +667,8 @@ function AiWorkforceAnalystSection({
               </div>
 
               <div
-                className={`text-xs sm:text-[13.5px] leading-relaxed font-semibold space-y-0.5 ${
-                  isLight ? "text-stone-900" : "text-white"
-                }`}
+                className={`text-xs sm:text-[13.5px] leading-relaxed font-semibold space-y-0.5 ${isLight ? "text-stone-900" : "text-white"
+                  }`}
               >
                 <p>
                   1.{" "}
@@ -659,35 +696,33 @@ function AiWorkforceAnalystSection({
               </div>
             </div>
 
-            {/* Right 3 Cols: Borderless Transparent Free-Floating AI Avatar */}
+            {/* Right 3 Cols: Borderless Transparent Free-Floating Saarthi AI Agent Avatar */}
             <div className="lg:col-span-3 flex flex-col items-center justify-center select-none">
               <FloatingTransparentAiModel
                 size={122}
                 onClickModel={() => setIsSplitChatOpen(true)}
-                captionText="Click AI to Split & Chat →"
+                captionText="Click Saarthi AI Agent to Chat →"
               />
             </div>
           </div>
         </div>
       ) : (
         /* =====================================================================
-           STATE B: 50% / 50% SPLIT VIEW WHEN AI AVATAR IS CLICKED
+           STATE B: 50% / 50% SPLIT VIEW WHEN SAARTHI AI AGENT AVATAR IS CLICKED
         ===================================================================== */
         <div className="space-y-4 relative z-10">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2
-              className={`text-xl sm:text-2xl font-black tracking-tight ${
-                isLight ? "text-stone-950" : "text-white"
-              }`}
+              className={`text-xl sm:text-2xl font-black tracking-tight ${isLight ? "text-stone-950" : "text-white"
+                }`}
             >
-              Executive Workforce Access Report &amp; Interactive AI Co-Pilot
+              Saarthi AI Agent
             </h2>
             <button
               type="button"
               onClick={() => setIsSplitChatOpen(false)}
-              className={`px-4 py-1.5 rounded-xl text-xs font-black cursor-pointer ${
-                isLight ? "cream-dark-btn" : "vibe-btn-slate"
-              }`}
+              className={`px-4 py-1.5 rounded-xl text-xs font-black cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
+                }`}
             >
               ← Return to Full Report
             </button>
@@ -696,9 +731,8 @@ function AiWorkforceAnalystSection({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             {/* LEFT HALF (50%) */}
             <div
-              className={`lg:col-span-6 rounded-2xl p-5 flex flex-col justify-between space-y-4 ${
-                isLight ? "cream-ai-pod-cyan" : "ai-inner-glass-strip"
-              }`}
+              className={`lg:col-span-6 rounded-2xl p-5 flex flex-col justify-between space-y-4 ${isLight ? "cream-ai-pod-cyan" : "ai-inner-glass-strip"
+                }`}
             >
               <div className="space-y-1.5">
                 <span className={`text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 ${isLight ? "text-sky-900" : "text-cyan-300"}`}>
@@ -776,7 +810,7 @@ function AiWorkforceAnalystSection({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className={`text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
                     <ClipboardCheck className="w-3.5 h-3.5" />
-                    <span>AI GOVERNANCE PRESCRIPTION</span>
+                    <span>RECOMMENDED ACTIONS</span>
                   </span>
                   <button
                     type="button"
@@ -805,9 +839,8 @@ function AiWorkforceAnalystSection({
 
             {/* RIGHT HALF (50%) */}
             <div
-              className={`lg:col-span-6 rounded-2xl p-5 flex flex-col justify-between space-y-3.5 ${
-                isLight ? "cream-graph-canvas" : "ai-inner-glass-strip"
-              }`}
+              className={`lg:col-span-6 rounded-2xl p-5 flex flex-col justify-between space-y-3.5 ${isLight ? "cream-graph-canvas" : "ai-inner-glass-strip"
+                }`}
             >
               <div className="flex items-center justify-between gap-4">
                 <FloatingTransparentAiModel
@@ -816,14 +849,11 @@ function AiWorkforceAnalystSection({
                 />
 
                 <div className="flex-1 min-w-0 space-y-1">
-                  <span className={`px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider inline-block ${isLight ? "bg-violet-100 text-violet-800 border border-violet-200" : "vibe-btn-purple"}`}>
-                    LIVE AI CO-PILOT CHAT
-                  </span>
                   <h3 className={`text-base sm:text-lg font-black ${isLight ? "text-[#1C1917]" : "text-white"}`}>
-                    Ask Saarthi Access AI
+                    Saarthi AI Agent
                   </h3>
                   <p className={`text-xs font-semibold ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
-                    Click the AI model anytime to collapse split view.
+                    Chat or command changes (add users, roles, workflows). Click the agent to collapse.
                   </p>
                 </div>
               </div>
@@ -833,12 +863,12 @@ function AiWorkforceAnalystSection({
                   <button
                     key={idx}
                     type="button"
+                    disabled={isAskingAgent}
                     onClick={() => handleAskAi(q)}
-                    className={`text-left px-3 py-2 rounded-xl text-[11px] font-bold flex items-center justify-between gap-2 cursor-pointer border transition ${
-                      isLight
-                        ? "bg-white hover:bg-[#FAF6EC] border-[#DFD5BE] hover:border-sky-400 text-[#1C1917]"
-                        : "bg-[#080C18]/90 hover:bg-[#10182E] border-white/20 hover:border-amber-300 text-white"
-                    }`}
+                    className={`text-left px-3 py-2 rounded-xl text-[11px] font-bold flex items-center justify-between gap-2 cursor-pointer border transition disabled:opacity-60 ${isLight
+                      ? "bg-white hover:bg-[#FAF6EC] border-[#DFD5BE] hover:border-sky-400 text-[#1C1917]"
+                      : "bg-[#080C18]/90 hover:bg-[#10182E] border-white/20 hover:border-amber-300 text-white"
+                      }`}
                   >
                     <span className="truncate">{q}</span>
                     <span className={`${isLight ? "text-sky-700" : "text-amber-300"} font-black shrink-0`}>→</span>
@@ -847,28 +877,51 @@ function AiWorkforceAnalystSection({
               </div>
 
               <div
-                className={`rounded-2xl p-3 space-y-2 h-40 overflow-y-auto border ${
-                  isLight
-                    ? "bg-white border-[#E5DEC9]"
-                    : "bg-[#060913]/85 border-white/20"
-                }`}
+                ref={chatScrollRef}
+                className={`rounded-2xl p-3 space-y-2 h-44 overflow-y-auto border ${isLight
+                  ? "bg-white border-[#E5DEC9]"
+                  : "bg-[#060913]/85 border-white/20"
+                  }`}
               >
                 {chatHistory.map((m, i) => (
                   <div
                     key={i}
-                    className={`p-2.5 rounded-2xl text-xs leading-relaxed font-medium ${
-                      m.role === "user"
+                    className={`p-2.5 rounded-2xl text-xs leading-relaxed font-medium whitespace-pre-wrap ${m.role === "user"
+                      ? isLight
+                        ? "bg-violet-100 text-violet-950 border border-violet-200 ml-8"
+                        : "vibe-btn-purple ml-8"
+                      : m.isError
                         ? isLight
-                          ? "bg-violet-100 text-violet-950 border border-violet-200 ml-8"
-                          : "vibe-btn-purple ml-8"
+                          ? "bg-rose-50 text-rose-800 border border-rose-200"
+                          : "bg-rose-950/60 text-rose-200 border border-rose-400/50"
                         : isLight
-                        ? "bg-[#EFF7FE] text-[#1C1917] border border-[#C8E4FB]"
-                        : "bg-[#10182E] text-white border border-cyan-400/50"
-                    }`}
+                          ? "bg-[#EFF7FE] text-[#1C1917] border border-[#C8E4FB]"
+                          : "bg-[#10182E] text-white border border-cyan-400/50"
+                      }`}
                   >
-                    {m.text}
+                    {m.mutated && (
+                      <div className={`mb-1 text-[10.5px] font-black uppercase ${isLight ? "text-emerald-700" : "text-emerald-300"}`}>
+                        ✓ Live Change Applied
+                      </div>
+                    )}
+                    {renderInlineBold(m.text)}
+                    {m.queuedAction && (
+                      <div className={`mt-1.5 text-[11px] font-bold ${isLight ? "text-amber-800" : "text-amber-300"}`}>
+                        Queued in Saarthi AI Agent: {m.queuedAction.summary}
+                      </div>
+                    )}
                   </div>
                 ))}
+                {isAskingAgent && (
+                  <div
+                    className={`p-2.5 rounded-2xl text-xs font-semibold italic ${isLight
+                      ? "bg-[#EFF7FE] text-sky-800 border border-[#C8E4FB]"
+                      : "bg-[#10182E] text-cyan-200 border border-cyan-400/40"
+                      }`}
+                  >
+                    Saarthi AI Agent is thinking...
+                  </div>
+                )}
               </div>
 
               <form
@@ -876,30 +929,29 @@ function AiWorkforceAnalystSection({
                   e.preventDefault();
                   handleAskAi();
                 }}
-                className={`p-2 rounded-2xl flex items-center gap-2 border ${
-                  isLight
-                    ? "bg-white border-[#D8CEB8]"
-                    : "bg-[#060913]/95 border-white/30"
-                }`}
+                className={`p-2 rounded-2xl flex items-center gap-2 border ${isLight
+                  ? "bg-white border-[#D8CEB8]"
+                  : "bg-[#060913]/95 border-white/30"
+                  }`}
               >
                 <input
                   type="text"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="CHAT — Ask AI about dormant users, roles, or access expiry..."
-                  className={`flex-1 bg-transparent px-3 py-1 text-xs font-bold outline-none ${
-                    isLight
-                      ? "text-[#1C1917] placeholder-[#8C8377]"
-                      : "text-white placeholder-slate-300"
-                  }`}
+                  disabled={isAskingAgent}
+                  placeholder="Ask Saarthi AI Agent to add users, edit roles, query learners, or run actions..."
+                  className={`flex-1 bg-transparent px-3 py-1 text-xs font-bold outline-none disabled:opacity-60 ${isLight
+                    ? "text-[#1C1917] placeholder-[#8C8377]"
+                    : "text-white placeholder-slate-300"
+                    }`}
                 />
                 <button
                   type="submit"
-                  className={`px-4 py-1.5 rounded-xl text-xs font-black cursor-pointer shrink-0 ${
-                    isLight ? "glass-btn-blue" : "vibe-btn-amber"
-                  }`}
+                  disabled={isAskingAgent || !chatInput.trim()}
+                  className="px-4 py-1.5 rounded-xl bg-[#070B18] hover:bg-[#131C3A] border border-amber-400/70 text-amber-200 text-xs font-black cursor-pointer shrink-0 disabled:opacity-60 shadow-md inline-flex items-center gap-1.5 transition"
                 >
-                  Ask AI →
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{isAskingAgent ? "Thinking..." : "Chat →"}</span>
                 </button>
               </form>
             </div>
@@ -1015,18 +1067,18 @@ function UnifiedUserDrawer({
     user.account_status === "Active"
       ? "vibe-btn-emerald"
       : user.account_status === "Suspended"
-      ? "vibe-btn-rose"
-      : user.account_status === "Invited"
-      ? "vibe-btn-cyan"
-      : "vibe-btn-slate";
+        ? "vibe-btn-rose"
+        : user.account_status === "Invited"
+          ? "vibe-btn-cyan"
+          : "vibe-btn-slate";
 
   const activityBadge = user.never_logged_in
     ? "vibe-btn-cyan"
     : user.is_dormant_60
-    ? "vibe-btn-rose"
-    : user.is_dormant_30
-    ? "vibe-btn-amber"
-    : "vibe-btn-emerald";
+      ? "vibe-btn-rose"
+      : user.is_dormant_30
+        ? "vibe-btn-amber"
+        : "vibe-btn-emerald";
 
   const handleProfileSubmit = (e) => {
     e.preventDefault();
@@ -1048,20 +1100,18 @@ function UnifiedUserDrawer({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-2xl h-full p-6 overflow-y-auto flex flex-col justify-between space-y-6 border-l-2 shadow-[0_0_90px_rgba(0,0,0,0.95)] ${
-          isLight
-            ? "bg-[#FAF7F0] border-[#C8B99E] text-stone-900"
-            : "bg-[#090E1E] border-cyan-400/60 text-slate-100"
-        }`}
+        className={`w-full max-w-2xl h-full p-6 overflow-y-auto flex flex-col justify-between space-y-6 border-l-2 shadow-[0_0_90px_rgba(0,0,0,0.95)] ${isLight
+          ? "bg-[#FAF7F0] border-[#C8B99E] text-stone-900"
+          : "bg-[#090E1E] border-cyan-400/60 text-slate-100"
+          }`}
       >
         <div className="space-y-5">
           {/* Drawer Header */}
           <div className="flex items-start justify-between gap-4 border-b border-current/15 pb-4">
             <div className="flex items-center gap-4">
               <div
-                className={`w-14 h-14 rounded-2xl font-black text-lg flex items-center justify-center shrink-0 ${
-                  isLight ? "cream-pill-gold" : "vibe-btn-purple"
-                }`}
+                className={`w-14 h-14 rounded-2xl font-black text-lg flex items-center justify-center shrink-0 ${isLight ? "cream-pill-gold" : "vibe-btn-purple"
+                  }`}
               >
                 {user.name.slice(0, 2).toUpperCase()}
               </div>
@@ -1087,9 +1137,8 @@ function UnifiedUserDrawer({
             <button
               type="button"
               onClick={onClose}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer ${
-                isLight ? "cream-dark-btn" : "vibe-btn-slate"
-              }`}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
+                }`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1109,15 +1158,14 @@ function UnifiedUserDrawer({
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`py-2 px-3 rounded-xl text-xs font-black cursor-pointer transition ${
-                    isLight
-                      ? isActive
-                        ? "cream-pill-gold"
-                        : "cream-dark-btn"
-                      : isActive
+                  className={`py-2 px-3 rounded-xl text-xs font-black cursor-pointer transition ${isLight
+                    ? isActive
+                      ? "cream-pill-gold"
+                      : "cream-dark-btn"
+                    : isActive
                       ? "vibe-btn-amber"
                       : "vibe-btn-slate"
-                  }`}
+                    }`}
                 >
                   {t.label}
                 </button>
@@ -1138,11 +1186,10 @@ function UnifiedUserDrawer({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${
-                      isLight
-                        ? "bg-white border-stone-400 text-stone-900"
-                        : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
-                    }`}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${isLight
+                      ? "bg-white border-stone-400 text-stone-900"
+                      : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
+                      }`}
                   />
                 </div>
 
@@ -1155,11 +1202,10 @@ function UnifiedUserDrawer({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${
-                      isLight
-                        ? "bg-white border-stone-400 text-stone-900"
-                        : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
-                    }`}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${isLight
+                      ? "bg-white border-stone-400 text-stone-900"
+                      : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
+                      }`}
                   />
                 </div>
 
@@ -1171,11 +1217,10 @@ function UnifiedUserDrawer({
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${
-                      isLight
-                        ? "bg-white border-stone-400 text-stone-900"
-                        : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
-                    }`}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${isLight
+                      ? "bg-white border-stone-400 text-stone-900"
+                      : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
+                      }`}
                   />
                 </div>
 
@@ -1186,11 +1231,10 @@ function UnifiedUserDrawer({
                   <select
                     value={reportingManager}
                     onChange={(e) => setReportingManager(e.target.value)}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${
-                      isLight
-                        ? "bg-white border-stone-400 text-stone-900"
-                        : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
-                    }`}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${isLight
+                      ? "bg-white border-stone-400 text-stone-900"
+                      : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
+                      }`}
                   >
                     {managerChoices.map((m) => (
                       <option key={m} value={m} className="bg-[#0B1120] text-white">
@@ -1207,11 +1251,10 @@ function UnifiedUserDrawer({
                   <select
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${
-                      isLight
-                        ? "bg-white border-stone-400 text-stone-900"
-                        : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
-                    }`}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${isLight
+                      ? "bg-white border-stone-400 text-stone-900"
+                      : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
+                      }`}
                   >
                     {ROLE_OPTIONS.map((r) => (
                       <option key={r} value={r} className="bg-[#0B1120] text-white">
@@ -1231,11 +1274,10 @@ function UnifiedUserDrawer({
                     onChange={(e) => setFranchise(e.target.value)}
                     list="uac-drawer-location-list"
                     placeholder="City / Branch"
-                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${
-                      isLight
-                        ? "bg-white border-stone-400 text-stone-900"
-                        : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
-                    }`}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${isLight
+                      ? "bg-white border-stone-400 text-stone-900"
+                      : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
+                      }`}
                   />
                   <datalist id="uac-drawer-location-list">
                     {locationChoices.map((loc) => (
@@ -1252,11 +1294,10 @@ function UnifiedUserDrawer({
                     type="date"
                     value={joinedDate}
                     onChange={(e) => setJoinedDate(e.target.value)}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${
-                      isLight
-                        ? "bg-white border-stone-400 text-stone-900"
-                        : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
-                    }`}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 font-bold outline-none ${isLight
+                      ? "bg-white border-stone-400 text-stone-900"
+                      : "bg-[#0B1120] border-cyan-400/50 text-white focus:border-amber-300"
+                      }`}
                   />
                 </div>
               </div>
@@ -1264,9 +1305,8 @@ function UnifiedUserDrawer({
               <div className="pt-3 border-t border-current/15 flex justify-end">
                 <button
                   type="submit"
-                  className={`px-6 py-2.5 rounded-xl text-xs font-black cursor-pointer ${
-                    isLight ? "cream-pill-gold" : "vibe-btn-amber"
-                  }`}
+                  className={`px-6 py-2.5 rounded-xl text-xs font-black cursor-pointer ${isLight ? "cream-pill-gold" : "vibe-btn-amber"
+                    }`}
                 >
                   Save Profile Changes
                 </button>
@@ -1299,9 +1339,8 @@ function UnifiedUserDrawer({
               )}
 
               <div
-                className={`p-4 rounded-2xl space-y-3 ${
-                  isLight ? "cream-inner-pod-rose" : "modal-tab-border-rose"
-                }`}
+                className={`p-4 rounded-2xl space-y-3 ${isLight ? "cream-inner-pod-rose" : "modal-tab-border-rose"
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-black uppercase tracking-wider text-rose-300">
@@ -1318,7 +1357,7 @@ function UnifiedUserDrawer({
 
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   {user.account_status === "Active" ||
-                  user.account_status === "Invited" ? (
+                    user.account_status === "Invited" ? (
                     <>
                       <button
                         type="button"
@@ -1362,9 +1401,8 @@ function UnifiedUserDrawer({
               </div>
 
               <div
-                className={`p-4 rounded-2xl space-y-2.5 ${
-                  isLight ? "cream-inner-pod-amber" : "modal-tab-border-amber"
-                }`}
+                className={`p-4 rounded-2xl space-y-2.5 ${isLight ? "cream-inner-pod-amber" : "modal-tab-border-amber"
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
@@ -1382,11 +1420,10 @@ function UnifiedUserDrawer({
                     type="date"
                     value={expiryInput}
                     onChange={(e) => setExpiryInput(e.target.value)}
-                    className={`flex-1 rounded-xl border px-3 py-2 text-xs font-bold outline-none ${
-                      isLight
-                        ? "bg-white border-stone-400 text-stone-900"
-                        : "bg-[#070B16] border-white/20 text-white focus:border-cyan-400"
-                    }`}
+                    className={`flex-1 rounded-xl border px-3 py-2 text-xs font-bold outline-none ${isLight
+                      ? "bg-white border-stone-400 text-stone-900"
+                      : "bg-[#070B16] border-white/20 text-white focus:border-cyan-400"
+                      }`}
                   />
                   <button
                     type="button"
@@ -1435,11 +1472,10 @@ function UnifiedUserDrawer({
                     {activeSessions.map((s) => (
                       <div
                         key={s.id}
-                        className={`p-3.5 rounded-2xl flex items-center justify-between gap-3 ${
-                          isLight
-                            ? "cream-inner-pod-cyan"
-                            : "modal-tab-border-cyan"
-                        }`}
+                        className={`p-3.5 rounded-2xl flex items-center justify-between gap-3 ${isLight
+                          ? "cream-inner-pod-cyan"
+                          : "modal-tab-border-cyan"
+                          }`}
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
@@ -1480,9 +1516,8 @@ function UnifiedUserDrawer({
             <div className="space-y-5 text-xs">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div
-                  className={`p-3.5 rounded-2xl ${
-                    isLight ? "cream-inner-pod-amber" : "modal-tab-border-amber"
-                  }`}
+                  className={`p-3.5 rounded-2xl ${isLight ? "cream-inner-pod-amber" : "modal-tab-border-amber"
+                    }`}
                 >
                   <span className="text-[10px] font-black uppercase opacity-75 block">
                     Curos Balance
@@ -1493,9 +1528,8 @@ function UnifiedUserDrawer({
                 </div>
 
                 <div
-                  className={`p-3.5 rounded-2xl ${
-                    isLight ? "cream-inner-pod-rose" : "modal-tab-border-rose"
-                  }`}
+                  className={`p-3.5 rounded-2xl ${isLight ? "cream-inner-pod-rose" : "modal-tab-border-rose"
+                    }`}
                 >
                   <span className="text-[10px] font-black uppercase opacity-75 block">
                     Current Streak
@@ -1506,9 +1540,8 @@ function UnifiedUserDrawer({
                 </div>
 
                 <div
-                  className={`p-3.5 rounded-2xl ${
-                    isLight ? "cream-inner-pod-cyan" : "modal-tab-border-cyan"
-                  }`}
+                  className={`p-3.5 rounded-2xl ${isLight ? "cream-inner-pod-cyan" : "modal-tab-border-cyan"
+                    }`}
                 >
                   <span className="text-[10px] font-black uppercase opacity-75 block">
                     Completion Avg
@@ -1519,11 +1552,10 @@ function UnifiedUserDrawer({
                 </div>
 
                 <div
-                  className={`p-3.5 rounded-2xl ${
-                    isLight
-                      ? "cream-inner-pod-emerald"
-                      : "modal-tab-border-emerald"
-                  }`}
+                  className={`p-3.5 rounded-2xl ${isLight
+                    ? "cream-inner-pod-emerald"
+                    : "modal-tab-border-emerald"
+                    }`}
                 >
                   <span className="text-[10px] font-black uppercase opacity-75 block">
                     Certificates
@@ -1535,9 +1567,8 @@ function UnifiedUserDrawer({
               </div>
 
               <div
-                className={`p-4 rounded-2xl space-y-3.5 ${
-                  isLight ? "cream-graph-canvas" : "modal-tab-border-cyan"
-                }`}
+                className={`p-4 rounded-2xl space-y-3.5 ${isLight ? "cream-graph-canvas" : "modal-tab-border-cyan"
+                  }`}
               >
                 <span className="text-[11px] font-black uppercase tracking-wider text-cyan-300 block">
                   📚 Enrolled Learning Programs ({(user.programs || []).length})
@@ -1581,11 +1612,10 @@ function UnifiedUserDrawer({
                 {auditHistory.map((ev) => (
                   <div
                     key={ev.id}
-                    className={`p-3.5 rounded-2xl space-y-1 ${
-                      isLight
-                        ? "cream-inner-pod-purple"
-                        : "modal-tab-border-purple"
-                    }`}
+                    className={`p-3.5 rounded-2xl space-y-1 ${isLight
+                      ? "cream-inner-pod-purple"
+                      : "modal-tab-border-purple"
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-black text-sm">{ev.action}</span>
@@ -1648,11 +1678,10 @@ function InviteUserModal({ isOpen, onClose, onInvite, allUsers = [], isLight }) 
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-lg rounded-3xl p-6 space-y-5 border-2 ${
-          isLight
-            ? "cream-gloss-surface text-stone-900"
-            : "bg-[#0B1020] border-cyan-400/65 text-slate-100 shadow-2xl"
-        }`}
+        className={`w-full max-w-lg rounded-3xl p-6 space-y-5 border-2 ${isLight
+          ? "cream-gloss-surface text-stone-900"
+          : "bg-[#0B1020] border-cyan-400/65 text-slate-100 shadow-2xl"
+          }`}
       >
         <div className="flex items-center justify-between border-b border-current/15 pb-3.5">
           <div>
@@ -1819,11 +1848,10 @@ function ImportCsvModal({ isOpen, onClose, onImportUsers, isLight }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-lg rounded-3xl p-6 space-y-4 border-2 ${
-          isLight
-            ? "cream-gloss-surface text-stone-900"
-            : "bg-[#0B1020] border-purple-400/65 text-slate-100 shadow-2xl"
-        }`}
+        className={`w-full max-w-lg rounded-3xl p-6 space-y-4 border-2 ${isLight
+          ? "cream-gloss-surface text-stone-900"
+          : "bg-[#0B1020] border-purple-400/65 text-slate-100 shadow-2xl"
+          }`}
       >
         <div className="flex items-center justify-between border-b border-current/15 pb-3">
           <div>
@@ -1901,8 +1929,8 @@ function MandatoryDeactivationModal({
       selectedReason === "Other" && customNote.trim()
         ? `Other: ${customNote.trim()}`
         : customNote.trim()
-        ? `${selectedReason} (${customNote.trim()})`
-        : selectedReason;
+          ? `${selectedReason} (${customNote.trim()})`
+          : selectedReason;
 
     onConfirm({
       users: targetUsers,
@@ -1916,17 +1944,15 @@ function MandatoryDeactivationModal({
   return (
     <div
       onClick={onClose}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
-        isLight ? "bg-slate-900/45 backdrop-blur-xs" : "bg-black/80 backdrop-blur-md"
-      }`}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${isLight ? "bg-slate-900/45 backdrop-blur-xs" : "bg-black/80 backdrop-blur-md"
+        }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-lg rounded-3xl p-6 space-y-5 border-2 ${
-          isLight
-            ? "bg-white border-rose-300 text-[#1C1917] shadow-2xl"
-            : "metal-gloss-rose-kpi-live text-slate-100 border-rose-400/65"
-        }`}
+        className={`w-full max-w-lg rounded-3xl p-6 space-y-5 border-2 ${isLight
+          ? "bg-white border-rose-300 text-[#1C1917] shadow-2xl"
+          : "metal-gloss-rose-kpi-live text-slate-100 border-rose-400/65"
+          }`}
       >
         <div className={`flex items-start justify-between gap-3 border-b pb-3.5 ${isLight ? "border-[#E5DEC9]" : "border-white/15"}`}>
           <div className="flex items-center gap-3">
@@ -1979,15 +2005,14 @@ function MandatoryDeactivationModal({
                 <label
                   key={r.id}
                   onClick={() => setSelectedReason(r.id)}
-                  className={`cursor-pointer p-3 rounded-2xl border flex items-center justify-between transition ${
-                    selectedReason === r.id
-                      ? isLight
-                        ? "bg-rose-50 border-rose-400 text-rose-950 shadow-2xs"
-                        : "bg-rose-500/25 border-rose-300 text-white shadow-[0_0_15px_rgba(244,63,94,0.3)]"
-                      : isLight
+                  className={`cursor-pointer p-3 rounded-2xl border flex items-center justify-between transition ${selectedReason === r.id
+                    ? isLight
+                      ? "bg-rose-50 border-rose-400 text-rose-950 shadow-2xs"
+                      : "bg-rose-500/25 border-rose-300 text-white shadow-[0_0_15px_rgba(244,63,94,0.3)]"
+                    : isLight
                       ? "bg-[#FCF8EE] border-[#DECFA8] text-[#1C1917] hover:border-rose-300"
                       : "bg-[#090D1A]/80 border-white/10 text-slate-300 hover:border-white/30"
-                  }`}
+                    }`}
                 >
                   <span className="font-extrabold flex items-center gap-2.5">
                     <span>{r.icon}</span>
@@ -2015,11 +2040,10 @@ function MandatoryDeactivationModal({
                 required
                 value={adminActor}
                 onChange={(e) => setAdminActor(e.target.value)}
-                className={`w-full rounded-xl border px-3 py-2 font-bold outline-none ${
-                  isLight
-                    ? "bg-[#FCF8EE] border-[#DECFA8] text-[#1C1917] focus:border-amber-600"
-                    : "bg-[#090D1A] border-white/20 text-white focus:border-amber-300"
-                }`}
+                className={`w-full rounded-xl border px-3 py-2 font-bold outline-none ${isLight
+                  ? "bg-[#FCF8EE] border-[#DECFA8] text-[#1C1917] focus:border-amber-600"
+                  : "bg-[#090D1A] border-white/20 text-white focus:border-amber-300"
+                  }`}
               />
             </div>
             <div>
@@ -2031,11 +2055,10 @@ function MandatoryDeactivationModal({
                 value={customNote}
                 onChange={(e) => setCustomNote(e.target.value)}
                 placeholder="e.g., HR Offboarding #402..."
-                className={`w-full rounded-xl border px-3 py-2 font-semibold outline-none ${
-                  isLight
-                    ? "bg-[#FCF8EE] border-[#DECFA8] text-[#1C1917] placeholder-[#78716C] focus:border-amber-600"
-                    : "bg-[#090D1A] border-white/20 text-white placeholder-slate-500 focus:border-amber-300"
-                }`}
+                className={`w-full rounded-xl border px-3 py-2 font-semibold outline-none ${isLight
+                  ? "bg-[#FCF8EE] border-[#DECFA8] text-[#1C1917] placeholder-[#78716C] focus:border-amber-600"
+                  : "bg-[#090D1A] border-white/20 text-white placeholder-slate-500 focus:border-amber-300"
+                  }`}
               />
             </div>
           </div>
@@ -2050,9 +2073,8 @@ function MandatoryDeactivationModal({
             </button>
             <button
               type="submit"
-              className={`px-5 py-2.5 rounded-xl font-black flex items-center gap-2 cursor-pointer ${
-                isLight ? "bg-rose-600 hover:bg-rose-700 text-white shadow-sm" : "vibe-btn-rose"
-              }`}
+              className={`px-5 py-2.5 rounded-xl font-black flex items-center gap-2 cursor-pointer ${isLight ? "bg-rose-600 hover:bg-rose-700 text-white shadow-sm" : "vibe-btn-rose"
+                }`}
             >
               <Lock className="w-4 h-4" />
               <span>
@@ -2075,17 +2097,15 @@ function ReactivateConfirmationModal({ isOpen, user, onClose, onConfirm, isLight
   return (
     <div
       onClick={onClose}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
-        isLight ? "bg-slate-900/45 backdrop-blur-xs" : "bg-black/80 backdrop-blur-md"
-      }`}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${isLight ? "bg-slate-900/45 backdrop-blur-xs" : "bg-black/80 backdrop-blur-md"
+        }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-md rounded-3xl p-6 space-y-4 border-2 ${
-          isLight
-            ? "bg-white border-emerald-300 text-[#1C1917] shadow-2xl"
-            : "metal-gloss-cyan-kpi-live text-slate-100 border-emerald-400/65"
-        }`}
+        className={`w-full max-w-md rounded-3xl p-6 space-y-4 border-2 ${isLight
+          ? "bg-white border-emerald-300 text-[#1C1917] shadow-2xl"
+          : "metal-gloss-cyan-kpi-live text-slate-100 border-emerald-400/65"
+          }`}
       >
         <div className={`flex items-center justify-between border-b pb-3 ${isLight ? "border-[#E5DEC9]" : "border-white/15"}`}>
           <div className="flex items-center gap-3">
@@ -2124,11 +2144,10 @@ function ReactivateConfirmationModal({ isOpen, user, onClose, onConfirm, isLight
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className={`w-full rounded-xl border px-3 py-2 font-semibold outline-none ${
-              isLight
-                ? "bg-[#FCF8EE] border-[#DECFA8] text-[#1C1917] focus:border-emerald-600"
-                : "bg-[#071412] border-emerald-300/40 text-white"
-            }`}
+            className={`w-full rounded-xl border px-3 py-2 font-semibold outline-none ${isLight
+              ? "bg-[#FCF8EE] border-[#DECFA8] text-[#1C1917] focus:border-emerald-600"
+              : "bg-[#071412] border-emerald-300/40 text-white"
+              }`}
           />
         </div>
 
@@ -2146,9 +2165,8 @@ function ReactivateConfirmationModal({ isOpen, user, onClose, onConfirm, isLight
               onConfirm([user], note);
               onClose();
             }}
-            className={`px-5 py-2 rounded-xl font-black cursor-pointer ${
-              isLight ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm" : "vibe-btn-emerald"
-            }`}
+            className={`px-5 py-2 rounded-xl font-black cursor-pointer ${isLight ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm" : "vibe-btn-emerald"
+              }`}
           >
             ✓ Confirm Reactivation
           </button>
@@ -2307,6 +2325,9 @@ export default function UserAccessControl() {
 
   useEffect(() => {
     fetchUsersFromDB();
+    const handleAgentMutation = () => fetchUsersFromDB();
+    window.addEventListener("saarthi:agent-mutated", handleAgentMutation);
+    return () => window.removeEventListener("saarthi:agent-mutated", handleAgentMutation);
   }, [fetchUsersFromDB]);
 
   // Enrich Users
@@ -2352,10 +2373,10 @@ export default function UserAccessControl() {
       const activityLabel = neverLoggedIn
         ? "Never Logged In"
         : isDormant60
-        ? `Dormant (${daysSinceLogin}d)`
-        : isDormant30
-        ? `Dormant (${daysSinceLogin}d)`
-        : `Active (${formatRelativeAgo(daysSinceLogin)})`;
+          ? `Dormant (${daysSinceLogin}d)`
+          : isDormant30
+            ? `Dormant (${daysSinceLogin}d)`
+            : `Active (${formatRelativeAgo(daysSinceLogin)})`;
 
       const accessExpiry =
         ov.access_expiry !== undefined ? ov.access_expiry : u.access_expiry;
@@ -2406,6 +2427,7 @@ export default function UserAccessControl() {
 
   const summaryStats = useMemo(() => {
     const total = enrichedUsers.length;
+    const learners = enrichedUsers.filter((u) => hasLearnerAccessUser(u)).length;
     const activeAccounts = enrichedUsers.filter(
       (u) => u.account_status === "Active"
     ).length;
@@ -2434,6 +2456,7 @@ export default function UserAccessControl() {
 
     return {
       total,
+      learners,
       activeAccounts,
       needsReview,
       invited,
@@ -2452,17 +2475,16 @@ export default function UserAccessControl() {
     [enrichedUsers]
   );
 
-  const distinctLocations = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          enrichedUsers
-            .map((u) => u.franchise?.trim())
-            .filter((v) => v && v !== "Unassigned")
-        )
-      ),
-    [enrichedUsers]
-  );
+  const distinctLocations = useMemo(() => {
+    const seen = new Map();
+    enrichedUsers.forEach((u) => {
+      const trimmed = u.franchise?.trim();
+      if (!trimmed || trimmed === "Unassigned") return;
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) seen.set(key, trimmed);
+    });
+    return Array.from(seen.values());
+  }, [enrichedUsers]);
 
   const handleApplySavedView = (viewKey) => {
     setSavedView(viewKey);
@@ -2484,6 +2506,7 @@ export default function UserAccessControl() {
 
   const filteredUsers = useMemo(() => {
     return enrichedUsers.filter((u) => {
+      if (savedView === "LEARNERS" && !hasLearnerAccessUser(u)) return false;
       if (savedView === "ACTIVE_ACCOUNTS" && u.account_status !== "Active")
         return false;
       if (savedView === "NEEDS_REVIEW" && !u.needs_review) return false;
@@ -2495,10 +2518,19 @@ export default function UserAccessControl() {
       if (savedView === "REACTIVATION" && !u.reactivation_requested)
         return false;
 
-      if (roleFilter !== "All Roles" && u.role !== roleFilter) return false;
+      if (roleFilter === "Learner") {
+        if (!hasLearnerAccessUser(u)) return false;
+      } else if (roleFilter === "Learner Only") {
+        if (!isPureLearnerUser(u)) return false;
+      } else if (roleFilter !== "All Roles" && u.role !== roleFilter) {
+        return false;
+      }
       if (
         locationFilter !== "All Locations" &&
-        !String(u.franchise || "").startsWith(locationFilter)
+        !String(u.franchise || "")
+          .trim()
+          .toLowerCase()
+          .startsWith(locationFilter.toLowerCase())
       )
         return false;
       if (
@@ -2519,6 +2551,7 @@ export default function UserAccessControl() {
           u.name.toLowerCase().includes(q) ||
           u.email.toLowerCase().includes(q) ||
           u.role.toLowerCase().includes(q) ||
+          (hasLearnerAccessUser(u) && "learner".includes(q)) ||
           String(u.reporting_manager || "")
             .toLowerCase()
             .includes(q) ||
@@ -2765,14 +2798,10 @@ export default function UserAccessControl() {
     ];
     const rows = targetArray.map(
       (u) =>
-        `${u.id},"${u.name}","${u.email}","${u.phone}","${u.role}","${
-          u.reporting_manager
-        }","${u.franchise}","${u.account_status}","${u.activity_label}","${
-          u.last_login || "Never"
-        }",${u.login_count_30d},"${u.access_expiry || "Permanent"}","${
-          u.deactivated_by || "-"
-        }","${u.deactivated_on || "-"}","${u.deactivated_reason || "-"}",${
-          u.curos ?? 0
+        `${u.id},"${u.name}","${u.email}","${u.phone}","${u.role}","${u.reporting_manager
+        }","${u.franchise}","${u.account_status}","${u.activity_label}","${u.last_login || "Never"
+        }",${u.login_count_30d},"${u.access_expiry || "Permanent"}","${u.deactivated_by || "-"
+        }","${u.deactivated_on || "-"}","${u.deactivated_reason || "-"}",${u.curos ?? 0
         },${u.risk_score ?? 0}%`
     );
     const blob = new Blob(["\uFEFF" + [...headers, ...rows].join("\n")], {
@@ -2799,11 +2828,10 @@ export default function UserAccessControl() {
           setOpenMenuUserId(null);
           setHeaderOverflowOpen(false);
         }}
-        className={`-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen font-sans space-y-6 overflow-x-hidden transition-colors duration-300 ${
-          isLight
-            ? "bg-[#F7EFE0] text-[#1C1917] selection:bg-amber-200 selection:text-amber-950"
-            : "bg-[#060913] text-slate-100 selection:bg-cyan-400 selection:text-slate-950"
-        }`}
+        className={`-m-4 sm:-m-6 p-5 sm:p-7 min-h-screen font-sans space-y-6 overflow-x-hidden transition-colors duration-300 ${isLight
+          ? "bg-[#F7EFE0] text-[#1C1917] selection:bg-amber-200 selection:text-amber-950"
+          : "bg-[#060913] text-slate-100 selection:bg-cyan-400 selection:text-slate-950"
+          }`}
       >
         {/* ===================================================================
             CALM STATIC DESIGN ARCHITECTURE (Notification-Tab Simplicity):
@@ -3072,11 +3100,10 @@ export default function UserAccessControl() {
 
         {toast && (
           <div
-            className={`fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl flex items-center gap-3 text-xs font-extrabold border shadow-xl ${
-              isLight
-                ? "bg-white border-[#E2E8F0] text-[#0F172A]"
-                : "bg-[#141628] border-amber-400/60 text-amber-300"
-            }`}
+            className={`fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl flex items-center gap-3 text-xs font-extrabold border shadow-xl ${isLight
+              ? "bg-white border-[#E2E8F0] text-[#0F172A]"
+              : "bg-[#141628] border-amber-400/60 text-amber-300"
+              }`}
           >
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
             <span>{toast}</span>
@@ -3087,17 +3114,15 @@ export default function UserAccessControl() {
             ZONE 1: UNIFIED HEADER (IDENTICAL LAYOUT IN LIGHT & DARK)
         =================================================================== */}
         <header
-          className={`rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 relative overflow-visible ${
-            isLight ? "cream-hero-sunrise" : "normal-dark-directory-section"
-          }`}
+          className={`rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 relative overflow-visible ${isLight ? "cream-hero-sunrise" : "normal-dark-directory-section"
+            }`}
         >
           <div className="flex items-center gap-4 relative z-10">
             <div
-              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                isLight
-                  ? "bg-gradient-to-br from-[#0284C7] to-[#0369A1] text-white border border-[#7DD3FC] shadow-sm"
-                  : "vibe-btn-cyan"
-              }`}
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${isLight
+                ? "bg-gradient-to-br from-[#0284C7] to-[#0369A1] text-white border border-[#7DD3FC] shadow-sm"
+                : "vibe-btn-cyan"
+                }`}
             >
               <UserCog className="w-6 h-6" />
             </div>
@@ -3116,11 +3141,10 @@ export default function UserAccessControl() {
               type="button"
               onClick={handleToggleTheme}
               title={`Switch to ${isLight ? "Dark Mode" : "Light Theme"}`}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-                isLight
-                  ? "cream-dark-btn"
-                  : "vibe-btn-slate border-amber-400/45 text-amber-200"
-              }`}
+              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${isLight
+                ? "cream-dark-btn"
+                : "vibe-btn-slate border-amber-400/45 text-amber-200"
+                }`}
             >
               {isLight ? (
                 <>
@@ -3138,9 +3162,8 @@ export default function UserAccessControl() {
             <button
               type="button"
               onClick={() => setImportCsvModalOpen(true)}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-                isLight ? "cream-dark-btn" : "vibe-btn-slate"
-              }`}
+              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
+                }`}
             >
               <Upload className={`w-3.5 h-3.5 ${isLight ? "text-[#44403C]" : ""}`} />
               <span>Import CSV</span>
@@ -3149,11 +3172,10 @@ export default function UserAccessControl() {
             <button
               type="button"
               onClick={() => setInviteModalOpen(true)}
-              className={`px-5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer ${
-                isLight
-                  ? "bg-gradient-to-b from-[#D97706] to-[#B45309] hover:brightness-110 text-white border border-[#92400E] shadow-sm"
-                  : "vibe-btn-amber"
-              }`}
+              className={`px-5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer ${isLight
+                ? "bg-gradient-to-b from-[#D97706] to-[#B45309] hover:brightness-110 text-white border border-[#92400E] shadow-sm"
+                : "vibe-btn-amber"
+                }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>Invite User</span>
@@ -3166,9 +3188,8 @@ export default function UserAccessControl() {
                   e.stopPropagation();
                   setHeaderOverflowOpen((prev) => !prev);
                 }}
-                className={`px-3.5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer ${
-                  isLight ? "cream-dark-btn" : "vibe-btn-slate"
-                }`}
+                className={`px-3.5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
+                  }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>More</span>
@@ -3177,11 +3198,10 @@ export default function UserAccessControl() {
               {headerOverflowOpen && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className={`absolute right-0 mt-2 w-56 rounded-2xl border shadow-2xl py-2 z-50 text-xs ${
-                    isLight
-                      ? "bg-[#FFFDF9] border-[#DFD3BC] text-[#1C1917]"
-                      : "bg-[#0B1120] border-2 border-cyan-400/60 text-white"
-                  }`}
+                  className={`absolute right-0 mt-2 w-56 rounded-2xl border shadow-2xl py-2 z-50 text-xs ${isLight
+                    ? "bg-[#FFFDF9] border-[#DFD3BC] text-[#1C1917]"
+                    : "bg-[#0B1120] border-2 border-cyan-400/60 text-white"
+                    }`}
                 >
                   <button
                     type="button"
@@ -3214,9 +3234,8 @@ export default function UserAccessControl() {
                       setHeaderOverflowOpen(false);
                       handleToggleTheme();
                     }}
-                    className={`w-full px-4 py-2.5 flex items-center gap-2.5 font-bold cursor-pointer border-t mt-1 pt-2 ${
-                      isLight ? "border-[#E5DEC9] hover:bg-[#F9F5EB]" : "border-white/10 hover:bg-white/10"
-                    }`}
+                    className={`w-full px-4 py-2.5 flex items-center gap-2.5 font-bold cursor-pointer border-t mt-1 pt-2 ${isLight ? "border-[#E5DEC9] hover:bg-[#F9F5EB]" : "border-white/10 hover:bg-white/10"
+                      }`}
                   >
                     {isLight ? <Moon className="w-4 h-4 text-[#5B21B6]" /> : <Sun className="w-4 h-4 text-amber-300" />}
                     <span>
@@ -3316,25 +3335,22 @@ export default function UserAccessControl() {
                       handleApplySavedView(card.id);
                     }
                   }}
-                  className={`${
-                    isLight
-                      ? `${card.lightCard} rounded-[1.25rem] border-2 shadow-[0_6px_18px_rgba(120,82,24,0.08)] transition-all duration-200 hover:-translate-y-0.5`
-                      : `dense-gold-kpi ${card.themeCls}`
-                  } ${
-                    isSelected
+                  className={`${isLight
+                    ? `${card.lightCard} rounded-[1.25rem] border-2 shadow-[0_6px_18px_rgba(120,82,24,0.08)] transition-all duration-200 hover:-translate-y-0.5`
+                    : `dense-gold-kpi ${card.themeCls}`
+                    } ${isSelected
                       ? isLight
                         ? card.lightSelectedBorder
                         : "is-active !border-amber-300 ring-2 ring-amber-400/50 -translate-y-0.5"
                       : ""
-                  } cursor-pointer group px-5 py-4 flex flex-col justify-between space-y-3 select-none`}
+                    } cursor-pointer group px-5 py-4 flex flex-col justify-between space-y-3 select-none`}
                 >
                   {/* Top Row: Label, Big Number & Unique Icon Capsule */}
                   <div className="flex items-start justify-between gap-3 relative z-10">
                     <div>
                       <span
-                        className={`text-[11px] font-black uppercase tracking-[0.14em] block ${
-                          isLight ? card.lightLabelCls : card.labelCls
-                        }`}
+                        className={`text-[11px] font-black uppercase tracking-[0.14em] block ${isLight ? card.lightLabelCls : card.labelCls
+                          }`}
                       >
                         {card.label}
                       </span>
@@ -3346,9 +3362,8 @@ export default function UserAccessControl() {
                     </div>
 
                     <div
-                      className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
-                        isLight ? card.lightIconBox : card.iconBox
-                      }`}
+                      className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${isLight ? card.lightIconBox : card.iconBox
+                        }`}
                     >
                       {card.icon}
                     </div>
@@ -3357,17 +3372,15 @@ export default function UserAccessControl() {
                   {/* Bottom Row: Balanced Subtitle & Active Indicator (no horizontal line) */}
                   <div className="flex items-center justify-between gap-2 relative z-10 pt-0.5">
                     <span
-                      className={`text-[12.5px] font-semibold leading-snug ${
-                        isLight ? "text-[#44403C]" : "text-slate-200"
-                      }`}
+                      className={`text-[12.5px] font-semibold leading-snug ${isLight ? "text-[#44403C]" : "text-slate-200"
+                        }`}
                     >
                       {card.subtitle}
                     </span>
                     {isSelected && (
                       <span
-                        className={`text-[10.5px] font-black whitespace-nowrap shrink-0 ${
-                          isLight ? card.lightLabelCls : "text-amber-300"
-                        }`}
+                        className={`text-[10.5px] font-black whitespace-nowrap shrink-0 ${isLight ? card.lightLabelCls : "text-amber-300"
+                          }`}
                       >
                         • Selected
                       </span>
@@ -3392,6 +3405,8 @@ export default function UserAccessControl() {
               `✉️ Dispatched login reminder nudge to all ${summaryStats.needsReview} accounts needing review!`
             )
           }
+          onRefreshUsers={fetchUsersFromDB}
+          onToast={showToast}
           isLight={isLight}
         />
 
@@ -3437,9 +3452,8 @@ export default function UserAccessControl() {
             ZONE 4: SEARCH, FILTERS & SAVED VIEWS (3 STACKED ROWS)
         =================================================================== */}
         <section
-          className={`rounded-3xl p-5 space-y-4 relative overflow-hidden ${
-            isLight ? "cream-gloss-surface" : "normal-dark-directory-section"
-          }`}
+          className={`rounded-3xl p-5 space-y-4 relative overflow-hidden ${isLight ? "cream-gloss-surface" : "normal-dark-directory-section"
+            }`}
         >
           {/* Row A — Search Bar */}
           <div className="relative z-10">
@@ -3449,11 +3463,10 @@ export default function UserAccessControl() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name, email, manager, or location…"
-              className={`w-full rounded-2xl border pl-11 pr-4 py-3 text-xs font-bold outline-none transition ${
-                isLight
-                  ? "bg-[#F9F5EB] border-[#D8CEB8] text-[#1C1917] placeholder-[#8C8377] focus:border-sky-500"
-                  : "bg-[#0D1326] border-slate-400/35 text-white placeholder-slate-400 focus:border-cyan-400"
-              }`}
+              className={`w-full rounded-2xl border pl-11 pr-4 py-3 text-xs font-bold outline-none transition ${isLight
+                ? "bg-[#F9F5EB] border-[#D8CEB8] text-[#1C1917] placeholder-[#8C8377] focus:border-sky-500"
+                : "bg-[#0D1326] border-slate-400/35 text-white placeholder-slate-400 focus:border-cyan-400"
+                }`}
             />
           </div>
 
@@ -3462,26 +3475,32 @@ export default function UserAccessControl() {
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className={`rounded-2xl px-3.5 py-2.5 text-xs font-black outline-none cursor-pointer ${
-                isLight ? "cream-dark-btn" : "vibe-btn-slate"
-              }`}
+              className={`rounded-2xl px-3.5 py-2.5 text-xs font-black outline-none cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
+                }`}
             >
               <option value="All Roles" className={isLight ? "bg-white text-[#1C1917]" : "bg-[#0B1120] text-white"}>
                 Role: All Roles ({enrichedUsers.length})
               </option>
-              {distinctRoles.map((r) => (
-                <option key={r} value={r} className={isLight ? "bg-white text-[#1C1917]" : "bg-[#0B1120] text-white"}>
-                  Role: {r}
-                </option>
-              ))}
+              <option value="Learner" className={isLight ? "bg-white text-[#1C1917]" : "bg-[#0B1120] text-white"}>
+                Role: Learner ({summaryStats.learners})
+              </option>
+              <option value="Learner Only" className={isLight ? "bg-white text-[#1C1917]" : "bg-[#0B1120] text-white"}>
+                Role: Learner Only
+              </option>
+              {distinctRoles
+                .filter((r) => String(r).toLowerCase() !== "franchise employee")
+                .map((r) => (
+                  <option key={r} value={r} className={isLight ? "bg-white text-[#1C1917]" : "bg-[#0B1120] text-white"}>
+                    Role: {r}
+                  </option>
+                ))}
             </select>
 
             <select
               value={locationFilter}
               onChange={(e) => setLocationFilter(e.target.value)}
-              className={`rounded-2xl px-3.5 py-2.5 text-xs font-black outline-none cursor-pointer ${
-                isLight ? "cream-dark-btn" : "vibe-btn-slate"
-              }`}
+              className={`rounded-2xl px-3.5 py-2.5 text-xs font-black outline-none cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
+                }`}
             >
               <option value="All Locations" className={isLight ? "bg-white text-[#1C1917]" : "bg-[#0B1120] text-white"}>
                 Location: All Franchises
@@ -3492,7 +3511,7 @@ export default function UserAccessControl() {
                   value={loc}
                   className={isLight ? "bg-white text-[#1C1917]" : "bg-[#0B1120] text-white"}
                 >
-                  Location: {loc}
+                  Location: {formatDisplayName(loc)}
                 </option>
               ))}
             </select>
@@ -3500,9 +3519,8 @@ export default function UserAccessControl() {
             <select
               value={accountStatusFilter}
               onChange={(e) => setAccountStatusFilter(e.target.value)}
-              className={`rounded-2xl px-3.5 py-2.5 text-xs font-black outline-none cursor-pointer ${
-                isLight ? "cream-dark-btn" : "vibe-btn-slate"
-              }`}
+              className={`rounded-2xl px-3.5 py-2.5 text-xs font-black outline-none cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
+                }`}
             >
               <option value="All" className={isLight ? "bg-white text-[#1C1917]" : "bg-[#0B1120] text-white"}>
                 Account Status: All
@@ -3524,9 +3542,8 @@ export default function UserAccessControl() {
             <select
               value={activityFilter}
               onChange={(e) => setActivityFilter(e.target.value)}
-              className={`rounded-2xl px-3.5 py-2.5 text-xs font-black outline-none cursor-pointer ${
-                isLight ? "cream-dark-btn" : "vibe-btn-slate"
-              }`}
+              className={`rounded-2xl px-3.5 py-2.5 text-xs font-black outline-none cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
+                }`}
             >
               <option value="Any" className={isLight ? "bg-white text-[#1C1917]" : "bg-[#0B1120] text-white"}>
                 Activity: Any
@@ -3551,9 +3568,8 @@ export default function UserAccessControl() {
             <button
               type="button"
               onClick={handleClearAllFilters}
-              className={`ml-auto px-4 py-2.5 rounded-2xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 ${
-                isLight ? "cream-inner-pod-rose hover:border-rose-400" : "vibe-btn-rose"
-              }`}
+              className={`ml-auto px-4 py-2.5 rounded-2xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 ${isLight ? "cream-inner-pod-rose hover:border-rose-400" : "vibe-btn-rose"
+                }`}
             >
               <FilterX className="w-3.5 h-3.5" />
               <span>Clear Filters</span>
@@ -3565,6 +3581,7 @@ export default function UserAccessControl() {
             <div className="flex flex-wrap items-center gap-2">
               {[
                 { id: "ALL", label: `All Users (${summaryStats.total})` },
+                { id: "LEARNERS", label: `Learners (${summaryStats.learners})` },
                 {
                   id: "NEEDS_REVIEW",
                   label: `Needs Review (${summaryStats.needsReview})`,
@@ -3589,15 +3606,14 @@ export default function UserAccessControl() {
                     key={tab.id}
                     type="button"
                     onClick={() => handleApplySavedView(tab.id)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black cursor-pointer transition ${
-                      isLight
-                        ? isActive
-                          ? "cream-pill-gold"
-                          : "cream-dark-btn"
-                        : isActive
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black cursor-pointer transition ${isLight
+                      ? isActive
+                        ? "cream-pill-gold"
+                        : "cream-dark-btn"
+                      : isActive
                         ? "vibe-btn-amber"
                         : "vibe-btn-slate"
-                    }`}
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -3615,17 +3631,15 @@ export default function UserAccessControl() {
             ZONES 6 & 7: USER ACCESS TABLE & LIVE USER ROW TABS
         =================================================================== */}
         <section
-          className={`rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-visible ${
-            isLight ? "cream-gloss-surface" : "normal-dark-table-shell"
-          }`}
+          className={`rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-visible ${isLight ? "cream-gloss-surface" : "normal-dark-table-shell"
+            }`}
         >
           {/* TABLE TOP BAR: Title showing all matching users */}
           <div className={`flex flex-wrap items-center justify-between gap-3 border-b pb-4 ${isLight ? "border-[#EDE6D6]" : "border-cyan-400/25"}`}>
             <div>
               <span
-                className={`text-[10px] font-black uppercase tracking-wider block ${
-                  isLight ? "text-[#787062]" : "text-cyan-300"
-                }`}
+                className={`text-[10px] font-black uppercase tracking-wider block ${isLight ? "text-[#787062]" : "text-cyan-300"
+                  }`}
               >
                 WORKFORCE DIRECTORY &amp; ACCESS LIFECYCLE TABLE
               </span>
@@ -3637,289 +3651,271 @@ export default function UserAccessControl() {
 
           {/* TABLE WRAPPER */}
           <div className="overflow-x-auto">
-            <div className="min-w-[980px] space-y-2.5">
+            <div className="min-w-[1140px] space-y-2.5">
               {/* ALIGNED TABLE COLUMN HEADERS */}
               <div
-                className={`grid grid-cols-12 items-center gap-3 px-4 py-2.5 rounded-xl border text-[10.5px] font-black uppercase tracking-wider ${
-                  isLight
+                className={`grid grid-cols-[1.65fr_1.7fr_1.35fr_2.2fr_1.6fr_1.15fr_1.35fr] items-center gap-3 px-4 py-3 rounded-xl border text-xs font-extrabold uppercase tracking-wider text-center ${isLight
                     ? "bg-[#F9F5EB] border-[#E5DEC9] text-[#575045]"
                     : "bg-[#0D1426] border-white/10 text-slate-300"
-                }`}
+                  }`}
               >
-                <div className="col-span-3 flex items-center gap-2.5">
-                  <span>User &amp; Email</span>
+                <div className="flex items-center justify-center">
+                  <span>Name</span>
                 </div>
-                <div className="col-span-2">Role &amp; Branch</div>
-                <div className="col-span-2">Reporting Mgr</div>
-                <div className="col-span-1 text-center">Activity</div>
-                <div className="col-span-1 text-center">Expiry</div>
-                <div className="col-span-1 text-center">Last Login</div>
-                <div className="col-span-1 text-center">Status</div>
-                <div className="col-span-1 text-right">Actions</div>
+                <div className="text-center">Role</div>
+                <div className="text-center">Branch</div>
+                <div className="text-center">Email</div>
+                <div className="text-center">Activity</div>
+                <div className="text-center">Status</div>
+                <div className="text-center">Actions</div>
               </div>
 
               {/* ALTERNATING 3-TAB COLOUR GROUPS (FIRST 3 YELLOW, NEXT 3 SKY BLUE, NEXT 3 LAVENDER) */}
               {filteredUsers.map((u, rowIdx) => {
-                  const { datePart } = formatDateTimeReadable(u.last_login);
-                  const shortRelative =
-                    u.days_since_login === null
-                      ? "Never"
-                      : u.days_since_login === 0
+                const { datePart } = formatDateTimeReadable(u.last_login);
+                const shortRelative =
+                  u.days_since_login === null
+                    ? "Never"
+                    : u.days_since_login === 0
                       ? "Today"
                       : `${u.days_since_login}d ago`;
-                  const shortBranch =
-                    u.franchise?.split(" ").slice(0, 2).join(" ") || "Unassigned";
+                const rawBranch =
+                  u.franchise?.split(" ").slice(0, 2).join(" ") || "Unassigned";
+                const shortBranch = formatDisplayName(rawBranch) || "Unassigned";
 
-                  const alternatingTones = ["amber", "cyan", "purple"];
-                  const semanticTone = alternatingTones[Math.floor(rowIdx / 3) % 3];
+                const alternatingTones = ["amber", "cyan", "purple"];
+                const semanticTone = alternatingTones[Math.floor(rowIdx / 3) % 3];
 
-                  const lightToneMap = {
-                    rose: "cream-user-tab-rose",
-                    cyan: "cream-user-tab-cyan",
-                    amber: "cream-user-tab-amber",
-                    purple: "cream-user-tab-purple",
-                    emerald: "cream-user-tab-emerald",
-                  };
-                  const darkToneMap = {
-                    rose: "live-user-tab-rose",
-                    cyan: "live-user-tab-cyan",
-                    amber: "live-user-tab-amber",
-                    purple: "live-user-tab-purple",
-                    emerald: "live-user-tab-emerald",
-                  };
-                  const rowTabCls = isLight
-                    ? lightToneMap[semanticTone]
-                    : darkToneMap[semanticTone];
+                const lightToneMap = {
+                  rose: "cream-user-tab-rose",
+                  cyan: "cream-user-tab-cyan",
+                  amber: "cream-user-tab-amber",
+                  purple: "cream-user-tab-purple",
+                  emerald: "cream-user-tab-emerald",
+                };
+                const darkToneMap = {
+                  rose: "live-user-tab-rose",
+                  cyan: "live-user-tab-cyan",
+                  amber: "live-user-tab-amber",
+                  purple: "live-user-tab-purple",
+                  emerald: "live-user-tab-emerald",
+                };
+                const rowTabCls = isLight
+                  ? lightToneMap[semanticTone]
+                  : darkToneMap[semanticTone];
 
-                  const vibeAccentBtns = {
-                    rose: "vibe-btn-rose",
-                    cyan: "vibe-btn-cyan",
-                    amber: "vibe-btn-amber",
-                    purple: "vibe-btn-purple",
-                    emerald: "vibe-btn-emerald",
-                  };
-                  const rowVibeBtn = isLight
-                    ? "cream-dark-btn"
-                    : vibeAccentBtns[semanticTone];
+                const vibeAccentBtns = {
+                  rose: "vibe-btn-rose",
+                  cyan: "vibe-btn-cyan",
+                  amber: "vibe-btn-amber",
+                  purple: "vibe-btn-purple",
+                  emerald: "vibe-btn-emerald",
+                };
+                const rowVibeBtn = isLight
+                  ? "cream-dark-btn"
+                  : vibeAccentBtns[semanticTone];
 
-                  const statusBadgeCls = isLight
-                    ? u.account_status === "Active"
-                      ? "bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857]"
-                      : u.account_status === "Suspended" || u.account_status === "Deactivated"
+                const statusBadgeCls = isLight
+                  ? u.account_status === "Active"
+                    ? "bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857]"
+                    : u.account_status === "Suspended" || u.account_status === "Deactivated"
                       ? "bg-[#FFF1F4] border border-[#F5CAD6] text-[#BE123C]"
                       : "bg-[#EFF7FE] border border-[#C8E4FB] text-[#0369A1]"
-                    : u.account_status === "Active"
+                  : u.account_status === "Active"
                     ? "vibe-btn-emerald"
                     : u.account_status === "Suspended"
-                    ? "vibe-btn-rose"
-                    : u.account_status === "Invited"
-                    ? "vibe-btn-cyan"
-                    : "vibe-btn-slate";
+                      ? "vibe-btn-rose"
+                      : u.account_status === "Invited"
+                        ? "vibe-btn-cyan"
+                        : "vibe-btn-slate";
 
-                  const roleBtnCls = isLight
-                    ? u.role.includes("Admin")
-                      ? "bg-[#F3EFFE] border border-[#DDD3FA] text-[#5B21B6]"
-                      : u.role.includes("Partner")
+                const roleBtnCls = isLight
+                  ? u.role.includes("Admin")
+                    ? "bg-[#F3EFFE] border border-[#DDD3FA] text-[#5B21B6]"
+                    : u.role.includes("Partner")
                       ? "bg-[#FEF7E3] border border-[#F3DC9F] text-[#B45309]"
                       : u.role.includes("Leader")
-                      ? "bg-[#EFF7FE] border border-[#C8E4FB] text-[#0369A1]"
-                      : "bg-[#EEFBF4] border border-[#C3EAD6] text-[#047857]"
-                    : u.role.includes("Admin")
+                        ? "bg-[#EFF7FE] border border-[#C8E4FB] text-[#0369A1]"
+                        : u.role.includes("Developer")
+                          ? "bg-[#EEF2FF] border border-[#C7D2FE] text-[#3730A3]"
+                          : "bg-[#F5F5F4] border border-[#D6D3D1] text-[#44403C]"
+                  : u.role.includes("Admin")
                     ? "vibe-btn-cyan"
                     : u.role.includes("Partner")
-                    ? "vibe-btn-amber"
-                    : u.role.includes("Leader")
-                    ? "vibe-btn-purple"
-                    : "vibe-btn-slate";
+                      ? "vibe-btn-amber"
+                      : u.role.includes("Leader")
+                        ? "vibe-btn-purple"
+                        : "vibe-btn-slate";
 
-                  return (
-                    <div
-                      key={u.id}
-                      onClick={() =>
-                        setDrawerState({ userId: u.id, tab: "profile" })
-                      }
-                      className={`cursor-pointer group rounded-2xl px-4 py-3 grid grid-cols-12 items-center gap-3 text-xs select-none transition ${rowTabCls}`}
-                    >
-                      {/* COL 1 (col-span-3): Avatar + Name + Short Email */}
-                      <div className="col-span-3 flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`w-9 h-9 rounded-xl font-black text-[11px] flex items-center justify-center shrink-0 ${
-                            isLight
-                              ? "bg-white border border-[#DFD3BC] text-[#1C1917]"
-                              : rowVibeBtn
-                          }`}
-                        >
-                          {u.name.slice(0, 2).toUpperCase()}
-                        </div>
+                const pureLearner = isPureLearnerUser(u);
+                const alsoLearner = hasLearnerAccessUser(u) && !pureLearner;
+                const learnerPillCls = isLight
+                  ? "bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857]"
+                  : "vibe-btn-emerald";
 
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className={`font-black text-sm truncate transition ${isLight ? "group-hover:text-sky-700" : "group-hover:text-amber-300"}`}>
-                              {u.name}
-                            </span>
-                            {u.reactivation_requested && (
-                              <span className="px-1.5 py-0.2 rounded text-[8.5px] font-black bg-amber-400 text-slate-950 shrink-0">
-                                Req
-                              </span>
-                            )}
-                          </div>
-                          <span className={`text-[11px] block truncate ${isLight ? "text-[#6B6356]" : "opacity-80"}`}>
-                            {u.email}
-                          </span>
-                        </div>
-                      </div>
+                return (
+                  <div
+                    key={u.id}
+                    onClick={() =>
+                      setDrawerState({ userId: u.id, tab: "profile" })
+                    }
+                    className={`cursor-pointer group rounded-2xl px-4 py-3.5 grid grid-cols-[1.65fr_1.7fr_1.35fr_2.2fr_1.6fr_1.15fr_1.35fr] items-center gap-3 text-[13px] select-none transition ${openMenuUserId === u.id ? "relative z-[80]" : "relative z-0"
+                      } ${rowTabCls}`}
+                  >
+                    {/* COL 1: Name only (bolder normalized Title Case, no 2-letter icon) */}
+                    <div className="flex items-center justify-center gap-1.5 min-w-0 text-center">
+                      <span className={`font-extrabold text-[15px] tracking-[-0.01em] leading-snug truncate transition ${isLight ? "group-hover:text-sky-700" : "group-hover:text-amber-300"}`}>
+                        {formatDisplayName(u.name)}
+                      </span>
+                      {u.reactivation_requested && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-400 text-slate-950 shrink-0">
+                          Req
+                        </span>
+                      )}
+                    </div>
 
-                      {/* COL 2 (col-span-2): Role Pill + Short Branch */}
-                      <div className="col-span-2 min-w-0">
+                    {/* COL 2: Role (Learner only if pure learner; primary Role + Learner stacked vertically if other learner-capable role) */}
+                    <div className="min-w-0 flex flex-col items-center justify-center gap-1.5">
+                      {pureLearner ? (
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black truncate max-w-full ${roleBtnCls}`}
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap max-w-full truncate ${learnerPillCls}`}
                         >
-                          {u.role}
+                          Learner
                         </span>
-                        <div className={`text-[11px] font-bold flex items-center gap-1 mt-1 truncate ${isLight ? "text-[#575045]" : "text-cyan-300"}`}>
-                          <MapPin className="w-3 h-3 shrink-0" />
-                          <span className="truncate">{shortBranch}</span>
-                        </div>
-                      </div>
-
-                      {/* COL 3 (col-span-2): Reporting Manager */}
-                      <div className="col-span-2 min-w-0">
-                        <span className={`text-[10px] uppercase font-bold block ${isLight ? "text-[#787062]" : "opacity-70"}`}>
-                          Reports To
-                        </span>
-                        <span className="font-extrabold text-xs block truncate">
-                          {u.reporting_manager}
-                        </span>
-                      </div>
-
-                      {/* COL 4 (col-span-1): Activity */}
-                      <div className="col-span-1 text-center">
-                        <span
-                          className={`font-black text-xs block ${
-                            u.is_dormant_60
-                              ? isLight ? "text-rose-700" : "text-rose-300"
-                              : u.is_dormant_30
-                              ? isLight ? "text-amber-700" : "text-amber-300"
-                              : isLight ? "text-emerald-700" : "text-emerald-300"
-                          }`}
-                        >
-                          {shortRelative}
-                        </span>
-                        <span className={`text-[10px] font-bold block ${isLight ? "text-[#6B6356]" : "opacity-80"}`}>
-                          {u.login_count_30d} (30d)
-                        </span>
-                      </div>
-
-                      {/* COL 5 (col-span-1): Access Expiry */}
-                      <div className="col-span-1 text-center">
-                        <span
-                          className={`font-black text-[11px] block ${
-                            u.is_expiring_soon
-                              ? isLight ? "text-amber-700" : "text-amber-300"
-                              : isLight ? "text-[#1C1917]" : "text-slate-100"
-                          }`}
-                        >
-                          {u.access_expiry ? u.access_expiry : "Permanent"}
-                        </span>
-                        <span className={`text-[9.5px] block ${isLight ? "text-[#787062]" : "opacity-75"}`}>
-                          {u.is_expiring_soon
-                            ? `${u.days_until_expiry}d left`
-                            : "Verified"}
-                        </span>
-                      </div>
-
-                      {/* COL 6 (col-span-1): Last Login Date */}
-                      <div className="col-span-1 text-center">
-                        <span className={`font-extrabold text-[11px] block ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
-                          {u.never_logged_in ? "Never" : datePart}
-                        </span>
-                        <span className={`text-[9.5px] block ${isLight ? "text-[#787062]" : "opacity-75"}`}>
-                          {u.never_logged_in ? "Pending" : "SSO"}
-                        </span>
-                      </div>
-
-                      {/* COL 7 (col-span-1): Status Pill */}
-                      <div className="col-span-1 flex justify-center">
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-black inline-flex items-center gap-1 ${statusBadgeCls}`}
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                          <span>{u.account_status}</span>
-                        </span>
-                      </div>
-
-                      {/* COL 8 (col-span-1): Actions (Inspect + Overflow Menu with Unique Icons) */}
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="col-span-1 flex items-center justify-end gap-1.5 relative"
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDrawerState({ userId: u.id, tab: "profile" })
-                          }
-                          className={`px-2.5 py-1.5 rounded-xl text-[10.5px] font-black cursor-pointer inline-flex items-center gap-1 ${rowVibeBtn}`}
-                        >
-                          <Eye className="w-3 h-3" />
-                          <span>Inspect</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setOpenMenuUserId(
-                              openMenuUserId === u.id ? null : u.id
-                            );
-                          }}
-                          className={`w-8 h-8 rounded-xl inline-flex items-center justify-center cursor-pointer shrink-0 ${
-                            isLight ? "cream-dark-btn" : "vibe-btn-slate"
-                          }`}
-                        >
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
-
-                        {openMenuUserId === u.id && (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className={`absolute right-0 top-10 w-52 rounded-2xl border shadow-2xl py-1.5 z-50 text-left text-xs ${
-                              isLight
-                                ? "bg-[#FFFDF9] border-[#DFD3BC] text-[#1C1917]"
-                                : "bg-[#0B1120] border-2 border-cyan-400/65 text-white"
-                            }`}
+                      ) : (
+                        <>
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap max-w-full truncate ${roleBtnCls}`}
                           >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuUserId(null);
-                                setDrawerState({
-                                  userId: u.id,
-                                  tab: "profile",
-                                });
-                              }}
-                              className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
+                            {u.role}
+                          </span>
+                          {alsoLearner && (
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${learnerPillCls}`}
                             >
-                              <Contact className="w-3.5 h-3.5 text-sky-600" />
-                              <span>View Profile</span>
-                            </button>
+                              Learner
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuUserId(null);
-                                setDrawerState({
-                                  userId: u.id,
-                                  tab: "profile",
-                                });
-                              }}
-                              className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
-                            >
-                              <Pencil className="w-3.5 h-3.5 text-indigo-600" />
-                              <span>Edit User</span>
-                            </button>
+                    {/* COL 3: Branch */}
+                    <div className={`min-w-0 text-[13.5px] font-bold flex items-center justify-center gap-1.5 ${isLight ? "text-[#3E3931]" : "text-cyan-300"}`}>
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate" title={formatDisplayName(u.franchise) || "Unassigned"}>{shortBranch}</span>
+                    </div>
 
-                            {(u.account_status === "Invited" ||
-                              u.is_dormant_30) && (
+                    {/* COL 4: Email */}
+                    <div className="min-w-0 text-center">
+                      <span
+                        title={u.email}
+                        className={`font-semibold text-[13.5px] block truncate ${isLight ? "text-[#44403C]" : "text-slate-200"}`}
+                      >
+                        {u.email || "—"}
+                      </span>
+                    </div>
+
+                    {/* COL 5: Activity with Last Login below */}
+                    <div className="text-center">
+                      <span
+                        className={`font-extrabold text-[13.5px] block ${u.is_dormant_60
+                          ? isLight ? "text-rose-700" : "text-rose-300"
+                          : u.is_dormant_30
+                            ? isLight ? "text-amber-700" : "text-amber-300"
+                            : isLight ? "text-emerald-700" : "text-emerald-300"
+                          }`}
+                      >
+                        {shortRelative}
+                      </span>
+                      <span className={`text-xs font-semibold block mt-1 ${isLight ? "text-sky-800" : "text-cyan-200"}`}>
+                        Last Login: {u.never_logged_in ? "Never" : datePart}
+                      </span>
+                    </div>
+
+                    {/* COL 6: Status Pill */}
+                    <div className="flex justify-center">
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${statusBadgeCls}`}
+                      >
+                        <span className="w-2 h-2 rounded-full bg-current" />
+                        <span>{u.account_status}</span>
+                      </span>
+                    </div>
+
+                    {/* COL 7: Actions (Inspect + Overflow Menu with Unique Icons) */}
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex items-center justify-center gap-1.5 relative"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDrawerState({ userId: u.id, tab: "profile" })
+                        }
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 ${rowVibeBtn}`}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Inspect</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuUserId(
+                            openMenuUserId === u.id ? null : u.id
+                          );
+                        }}
+                        className={`w-8 h-8 rounded-xl inline-flex items-center justify-center cursor-pointer shrink-0 ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
+                          }`}
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </button>
+
+                      {openMenuUserId === u.id && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className={`absolute right-0 ${rowIdx >= filteredUsers.length - 3 && filteredUsers.length > 4
+                              ? "bottom-10"
+                              : "top-10"
+                            } w-52 rounded-2xl border shadow-2xl py-1.5 z-[100] text-left text-xs ${isLight
+                              ? "bg-[#FFFDF9] border-[#DFD3BC] text-[#1C1917]"
+                              : "bg-[#0B1120] border-2 border-cyan-400/65 text-white"
+                            }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuUserId(null);
+                              setDrawerState({
+                                userId: u.id,
+                                tab: "profile",
+                              });
+                            }}
+                            className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
+                          >
+                            <Contact className="w-3.5 h-3.5 text-sky-600" />
+                            <span>View Profile</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuUserId(null);
+                              setDrawerState({
+                                userId: u.id,
+                                tab: "profile",
+                              });
+                            }}
+                            className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>Edit User</span>
+                          </button>
+
+                          {(u.account_status === "Invited" ||
+                            u.is_dormant_30) && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -3928,90 +3924,87 @@ export default function UserAccessControl() {
                                     `Sent activity reminder nudge to ${u.name}.`
                                   );
                                 }}
-                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${
-                                  isLight
-                                    ? "hover:bg-[#F9F5EB] text-amber-700"
-                                    : "hover:bg-white/10 text-amber-300"
-                                }`}
+                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight
+                                  ? "hover:bg-[#F9F5EB] text-amber-700"
+                                  : "hover:bg-white/10 text-amber-300"
+                                  }`}
                               >
                                 <Mail className="w-3.5 h-3.5" />
                                 <span>Send Reminder</span>
                               </button>
                             )}
 
-                            {u.account_status === "Active" && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuUserId(null);
-                                    showToast(
-                                      `Password reset link dispatched to ${u.email}.`
-                                    );
-                                  }}
-                                  className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
-                                >
-                                  <KeyRound className={`w-3.5 h-3.5 ${isLight ? "text-amber-700" : "text-amber-300"}`} />
-                                  <span>Reset Password</span>
-                                </button>
+                          {u.account_status === "Active" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuUserId(null);
+                                  showToast(
+                                    `Password reset link dispatched to ${u.email}.`
+                                  );
+                                }}
+                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
+                              >
+                                <KeyRound className={`w-3.5 h-3.5 ${isLight ? "text-amber-700" : "text-amber-300"}`} />
+                                <span>Reset Password</span>
+                              </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuUserId(null);
-                                    showToast(
-                                      `Forced logout of all active sessions for ${u.name}.`
-                                    );
-                                  }}
-                                  className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
-                                >
-                                  <LogOut className={`w-3.5 h-3.5 ${isLight ? "text-violet-700" : "text-purple-300"}`} />
-                                  <span>Force Logout</span>
-                                </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuUserId(null);
+                                  showToast(
+                                    `Forced logout of all active sessions for ${u.name}.`
+                                  );
+                                }}
+                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
+                              >
+                                <LogOut className={`w-3.5 h-3.5 ${isLight ? "text-violet-700" : "text-purple-300"}`} />
+                                <span>Force Logout</span>
+                              </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuUserId(null);
-                                    setDeactModalState({
-                                      isOpen: true,
-                                      users: [u],
-                                      actionType: "Suspended",
-                                    });
-                                  }}
-                                  className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer border-t mt-1 pt-2 ${
-                                    isLight
-                                      ? "hover:bg-amber-50 text-amber-700 border-[#E5DEC9]"
-                                      : "hover:bg-amber-500/20 text-amber-300 border-white/10"
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuUserId(null);
+                                  setDeactModalState({
+                                    isOpen: true,
+                                    users: [u],
+                                    actionType: "Suspended",
+                                  });
+                                }}
+                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer border-t mt-1 pt-2 ${isLight
+                                  ? "hover:bg-amber-50 text-amber-700 border-[#E5DEC9]"
+                                  : "hover:bg-amber-500/20 text-amber-300 border-white/10"
                                   }`}
-                                >
-                                  <PauseCircle className="w-3.5 h-3.5" />
-                                  <span>Suspend Account</span>
-                                </button>
-                              </>
-                            )}
+                              >
+                                <PauseCircle className="w-3.5 h-3.5" />
+                                <span>Suspend Account</span>
+                              </button>
+                            </>
+                          )}
 
-                            {(u.account_status === "Suspended" ||
-                              u.account_status === "Deactivated") && (
+                          {(u.account_status === "Suspended" ||
+                            u.account_status === "Deactivated") && (
                               <button
                                 type="button"
                                 onClick={() => {
                                   setOpenMenuUserId(null);
                                   setReactivateModalUser(u);
                                 }}
-                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer border-t mt-1 pt-2 ${
-                                  isLight
-                                    ? "hover:bg-emerald-50 text-emerald-700 border-[#E5DEC9]"
-                                    : "hover:bg-emerald-500/20 text-emerald-300 border-white/10"
-                                }`}
+                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer border-t mt-1 pt-2 ${isLight
+                                  ? "hover:bg-emerald-50 text-emerald-700 border-[#E5DEC9]"
+                                  : "hover:bg-emerald-500/20 text-emerald-300 border-white/10"
+                                  }`}
                               >
                                 <PlayCircle className="w-3.5 h-3.5" />
                                 <span>Reactivate Account</span>
                               </button>
                             )}
 
-                            {(u.account_status === "Active" ||
-                              u.account_status === "Suspended") && (
+                          {(u.account_status === "Active" ||
+                            u.account_status === "Suspended") && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -4022,41 +4015,39 @@ export default function UserAccessControl() {
                                     actionType: "Deactivated",
                                   });
                                 }}
-                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${
-                                  isLight
-                                    ? "hover:bg-rose-50 text-rose-700"
-                                    : "hover:bg-rose-500/20 text-rose-300"
-                                }`}
+                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight
+                                  ? "hover:bg-rose-50 text-rose-700"
+                                  : "hover:bg-rose-500/20 text-rose-300"
+                                  }`}
                               >
                                 <Ban className="w-3.5 h-3.5" />
                                 <span>Deactivate Account</span>
                               </button>
                             )}
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuUserId(null);
-                                setDrawerState({
-                                  userId: u.id,
-                                  tab: "history",
-                                });
-                              }}
-                              className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer border-t mt-1 pt-2 ${
-                                isLight
-                                  ? "hover:bg-[#F9F5EB] border-[#E5DEC9] text-sky-700"
-                                  : "hover:bg-white/10 border-white/10 text-cyan-300"
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuUserId(null);
+                              setDrawerState({
+                                userId: u.id,
+                                tab: "history",
+                              });
+                            }}
+                            className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer border-t mt-1 pt-2 ${isLight
+                              ? "hover:bg-[#F9F5EB] border-[#E5DEC9] text-sky-700"
+                              : "hover:bg-white/10 border-white/10 text-cyan-300"
                               }`}
-                            >
-                              <ScrollText className="w-3.5 h-3.5" />
-                              <span>View Audit Log</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                          >
+                            <ScrollText className="w-3.5 h-3.5" />
+                            <span>View Audit Log</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  );
-                }
+                  </div>
+                );
+              }
               )}
             </div>
           </div>

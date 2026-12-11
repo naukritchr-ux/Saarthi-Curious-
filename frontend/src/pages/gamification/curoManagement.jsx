@@ -9,7 +9,6 @@ import {
   TrendingUp,
   Search,
   Sliders,
-  Sparkles,
   X,
   Plus,
   Minus,
@@ -357,7 +356,7 @@ const INITIAL_USERS = [
   {
     id: 1,
     name: "Atharva Lohar",
-    role: "Franchise Employee",
+    role: "Learner",
     franchise_partner: "Sasuke Uchiha",
     curos: 365,
     completion: 5,
@@ -390,7 +389,7 @@ const INITIAL_USERS = [
   {
     id: 4,
     name: "Mama Singh",
-    role: "Franchise Employee",
+    role: "Learner",
     franchise_partner: "-",
     curos: 10,
     completion: 0,

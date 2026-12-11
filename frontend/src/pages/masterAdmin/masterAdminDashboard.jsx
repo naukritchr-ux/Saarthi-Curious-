@@ -36,7 +36,7 @@ import {
   Flame,
   Eye,
   BarChart3,
-  Sparkles,
+  SlidersHorizontal,
 } from "lucide-react";
 
 export function CompletionFunnel({ data }) {
@@ -724,7 +724,11 @@ const MasterAdminDashboardDark = ({ isLight, onToggleTheme }) => {
   const dedupUserDistribution = (raw) => {
     const map = new Map();
     (raw || []).forEach((item) => {
-      const key = item.display_name || item.role_name || (item.role_id ? `Role ${item.role_id}` : "User");
+      const rawKey = item.display_name || item.role_name || (item.role_id ? `Role ${item.role_id}` : "User");
+      const key =
+        Number(item.role_id) === 5 || String(rawKey).trim().toLowerCase() === "franchise employee"
+          ? "Learner"
+          : rawKey;
       const count = Number(item.count ?? item.value ?? 0);
       if (map.has(key)) {
         map.get(key).count += count;
@@ -760,7 +764,7 @@ const MasterAdminDashboardDark = ({ isLight, onToggleTheme }) => {
     2: "Admin",
     3: "Team Leader",
     4: "Franchise Partner",
-    5: "Franchise Employee",
+    5: "Learner",
     6: "Franchise Developer",
     7: "Head Office Staff",
   };
@@ -1079,7 +1083,7 @@ const MasterAdminDashboardDark = ({ isLight, onToggleTheme }) => {
         <div className="lg:col-span-5">
           <div className="neon-card p-5 h-full flex flex-col">
             <h3 className="text-white text-base lg:text-lg font-bold mb-4 flex items-center gap-2">
-              <Sparkles size={18} className="text-amber-400" />
+              <SlidersHorizontal size={18} className="text-amber-400" />
               Quick Access (Admin Controls)
             </h3>
             <AdminQuickAccess />

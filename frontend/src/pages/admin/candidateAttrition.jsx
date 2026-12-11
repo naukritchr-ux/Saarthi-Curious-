@@ -33,7 +33,7 @@ import {
   Moon,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
+  Zap,
   Sun,
   X,
 } from "lucide-react";
@@ -3876,7 +3876,7 @@ export default function CandidateAttrition() {
                       : "obsidian-btn obsidian-btn-gold"
                     }`}
                 >
-                  <span>✨</span>
+                  <Zap className="w-3.5 h-3.5" />
                   <span>AI Overview →</span>
                 </span>
               </div>

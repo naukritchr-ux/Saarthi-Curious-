@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -38,6 +38,8 @@ def _resolve_verified_admin(db: Session, user_id: int) -> tuple[str, str]:
 class CommandRequest(BaseModel):
     prompt: str
     tab_scope: Optional[str] = None
+    route_path: Optional[str] = None
+    history: Optional[List[Dict[str, str]]] = None
     force_backup: bool = False
 
 
@@ -60,6 +62,8 @@ async def run_agent_command(
         actor_id=actor_id,
         actor_role=actor_role,
         tab_scope=req.tab_scope,
+        route_path=req.route_path,
+        history=req.history,
         force_backup=req.force_backup,
     )
 

@@ -22,7 +22,7 @@ import {
   Power,
   Trash2,
   Send,
-  Sparkles,
+  Zap,
   RefreshCw,
   Mail,
   Coins,
@@ -985,7 +985,7 @@ const UserManagementPage = () => {
                       className="w-10 h-10 object-contain ai-core-float"
                     />
                   ) : (
-                    <Sparkles className="w-5 h-5 text-[#4F46E5] ai-core-float" />
+                    <Zap className="w-5 h-5 text-[#4F46E5] ai-core-float" />
                   )}
                 </div>
               </div>

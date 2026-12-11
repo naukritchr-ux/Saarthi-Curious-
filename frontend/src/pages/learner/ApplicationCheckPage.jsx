@@ -13,7 +13,7 @@ import {
   AlertCircle,
   ArrowLeft,
   FileText,
-  Sparkles,
+  Zap,
   Check,
 } from "lucide-react";
 
@@ -817,7 +817,7 @@ const ApplicationCheckPage = () => {
                 className={`flex items-center gap-3 text-xs sm:text-sm font-black ${isLight ? "text-slate-800" : "text-slate-100"
                   }`}
               >
-                <Sparkles
+                <Zap
                   size={20}
                   className={
                     isLight

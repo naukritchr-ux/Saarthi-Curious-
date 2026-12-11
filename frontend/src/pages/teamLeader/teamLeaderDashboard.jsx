@@ -199,7 +199,7 @@ const TeamLeaderDashboard = () => {
     2: "Admin",
     3: "Team Leader",
     4: "Franchise Partner",
-    5: "Franchise Employee",
+    5: "Learner",
     6: "Franchise Developer",
     7: "Head Office Staff",
   };

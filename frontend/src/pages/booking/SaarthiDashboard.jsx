@@ -1444,7 +1444,7 @@ export default function SaarthiDashboard({ adminId = null }) {
         }
       ]);
 
-      toast.success("Meeting scheduled and synced to Google Calendar!", { icon: "✨" });
+      toast.success("Meeting scheduled and synced to Google Calendar!");
       fetchCalendarEvents();
       fetchAiInsights();
     } catch (err) {

@@ -13,7 +13,6 @@ import {
   Zap,
   Timer,
   Target,
-  Sparkles,
   ArrowRight,
   Share2,
   Download
@@ -170,7 +169,7 @@ export default function PreviewTemplateModal({ isOpen, template, onClose }) {
             {/* Quick Helper Tips */}
             <div className="bg-indigo-50/40 border border-indigo-100/60 rounded-2xl p-4 mt-auto">
               <div className="flex gap-2">
-                <Sparkles className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5"/>
+                <Zap className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5"/>
                 <div>
                   <h4 className="text-xs font-bold text-indigo-900">Live Simulation Note</h4>
                   <p className="text-[11px] text-indigo-700/80 mt-0.5 leading-normal">

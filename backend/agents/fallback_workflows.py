@@ -67,6 +67,19 @@ def fetch_live_snapshot(supabase: Any = None, db: Any = None) -> Dict[str, Any]:
 
                     ref_dt = u.last_login or u.created_at or now_naive
                     days_inactive = max(0, (now_naive - ref_dt.replace(tzinfo=None)).days)
+                    days_since_login = (
+                        max(0, (now_naive - u.last_login.replace(tzinfo=None)).days)
+                        if u.last_login
+                        else None
+                    )
+                    never_logged_in = u.last_login is None
+                    is_pure_learner = u.role_id == 5
+                    has_learner_access = u.role_id not in (1, 2)
+                    account_status = (
+                        "Deactivated"
+                        if not u.is_active
+                        else ("Invited" if never_logged_in else "Active")
+                    )
 
                     item = {
                         "id": str(u.user_id),
@@ -74,6 +87,13 @@ def fetch_live_snapshot(supabase: Any = None, db: Any = None) -> Dict[str, Any]:
                         "email": u.email,
                         "role": roles_map.get(u.role_id, f"Role {u.role_id}"),
                         "role_id": u.role_id,
+                        "is_pure_learner": is_pure_learner,
+                        "has_learner_access": has_learner_access,
+                        "branch": u.city or "Unassigned",
+                        "account_status": account_status,
+                        "never_logged_in": never_logged_in,
+                        "days_since_login": days_since_login,
+                        "last_login": u.last_login.isoformat() if u.last_login else None,
                         "completion_pct": comp_pct,
                         "days_inactive": days_inactive,
                         "risk_score": risk_score,
@@ -91,6 +111,22 @@ def fetch_live_snapshot(supabase: Any = None, db: Any = None) -> Dict[str, Any]:
 
                 total = len(enriched)
                 active_cnt = sum(1 for x in enriched if x["is_active"] and x not in dormant)
+                directory_summary = {
+                    "total_users": total,
+                    "learners_total": sum(1 for x in enriched if x["has_learner_access"]),
+                    "pure_learners": sum(1 for x in enriched if x["is_pure_learner"]),
+                    "active_accounts": sum(1 for x in enriched if x["account_status"] == "Active"),
+                    "invited_never_logged_in": sum(1 for x in enriched if x["account_status"] == "Invited"),
+                    "deactivated_accounts": sum(1 for x in enriched if x["account_status"] == "Deactivated"),
+                    "dormant_login_30_plus": sum(
+                        1 for x in enriched
+                        if x["is_active"] and x["days_since_login"] is not None and x["days_since_login"] >= 30
+                    ),
+                    "dormant_login_60_plus": sum(
+                        1 for x in enriched
+                        if x["is_active"] and x["days_since_login"] is not None and x["days_since_login"] >= 60
+                    ),
+                }
                 return {
                     "total_users": total,
                     "active_users": active_cnt,
@@ -100,6 +136,8 @@ def fetch_live_snapshot(supabase: Any = None, db: Any = None) -> Dict[str, Any]:
                     "avg_completion": round(
                         sum(x["completion_pct"] for x in enriched) / max(1, total), 1
                     ),
+                    "directory_summary": directory_summary,
+                    "all_users": enriched,
                 }
         finally:
             if not db:
@@ -153,6 +191,127 @@ def fetch_live_snapshot(supabase: Any = None, db: Any = None) -> Dict[str, Any]:
         "high_risk_candidates": fallback_users,
         "avg_completion": 42.6,
     }
+
+
+def fetch_tab_snapshot(
+    tab_scope: Optional[str] = None,
+    supabase: Any = None,
+    db: Any = None,
+) -> Dict[str, Any]:
+    """
+    Compact, token-efficient live PostgreSQL snapshot tailored to `tab_scope`
+    for Saarthi AI Agent (fits cleanly well within Groq TPM limits).
+    """
+    scope = (tab_scope or "dashboard").lower().strip()
+    if ":" in scope:
+        scope = scope.split(":", 1)[-1].strip()
+
+    snap = fetch_live_snapshot(supabase=supabase, db=db)
+    all_users = snap.get("all_users") or snap.get("dormant_users") or []
+    summary = snap.get("directory_summary") or {
+        "total_users": snap.get("total_users", len(all_users)),
+        "active_users": snap.get("active_users", 0),
+    }
+
+    payload: Dict[str, Any] = {
+        "active_tab": scope,
+        "directory_summary": summary,
+        "avg_completion": snap.get("avg_completion", 0),
+    }
+
+    if scope in ("users", "dashboard", "global", "hub", "command", "analytics", "attrition", "reports", "team", ""):
+        roles_breakdown: Dict[str, int] = {}
+        branches_breakdown: Dict[str, int] = {}
+        users_compact: List[str] = []
+        for u in all_users:
+            role = u.get("role") or "Member"
+            branch = u.get("branch") or "Unassigned"
+            roles_breakdown[role] = roles_breakdown.get(role, 0) + 1
+            branches_breakdown[branch] = branches_breakdown.get(branch, 0) + 1
+            tag = (
+                "Learner only"
+                if u.get("is_pure_learner")
+                else (f"{role} + Learner" if u.get("has_learner_access") else f"{role} (Admin)")
+            )
+            login_str = (
+                "Never"
+                if u.get("never_logged_in")
+                else (
+                    "Today"
+                    if u.get("days_since_login") == 0
+                    else (f"{u['days_since_login']}d ago" if u.get("days_since_login") is not None else "Unknown")
+                )
+            )
+            users_compact.append(
+                f"#{u.get('id')} {u.get('name')} | {tag} | Branch: {branch} | "
+                f"Email: {u.get('email')} | Status: {u.get('account_status')} | "
+                f"Login: {login_str} | Prog: {u.get('completion_pct', 0)}%"
+            )
+        payload["roles_breakdown"] = roles_breakdown
+        payload["branches_breakdown"] = branches_breakdown
+        payload["users_compact"] = users_compact
+        return payload
+
+    try:
+        from database import SessionLocal
+        from models import (
+            ApplicationCheckAttempt,
+            Booking,
+            LearningStreak,
+            NotificationScript,
+            Program,
+            Role,
+            User,
+        )
+
+        session = db or SessionLocal()
+        try:
+            if scope in ("programs", "curos", "engagement"):
+                progs = session.query(Program).order_by(Program.id.asc()).all()
+                payload["programs"] = [
+                    f"#{p.id} {p.name} | Status: {p.status} | Curos: {p.curos or 0} | Type: {p.type or 'Self Paced'}"
+                    for p in progs[:30]
+                ]
+            if scope in ("curos", "streaks", "engagement"):
+                top_users = session.query(User).order_by(User.curos.desc()).limit(15).all()
+                streaks = {s.user_id: s for s in session.query(LearningStreak).all()}
+                payload["top_learners_curos_streaks"] = [
+                    f"#{u.user_id} {u.full_name} ({u.email}) | Curos: {u.curos or 0} | "
+                    f"Streak: {streaks[u.user_id].current_streak if u.user_id in streaks else 0}d "
+                    f"(Freezes: {getattr(streaks.get(u.user_id), 'freeze_count', 0) if u.user_id in streaks else 0})"
+                    for u in top_users
+                ]
+            if scope == "notifications":
+                scripts = session.query(NotificationScript).order_by(NotificationScript.id.desc()).all()
+                payload["notification_scripts"] = [
+                    f"#{s.id} '{s.title}' | Audience: {s.audience} | {s.schedule_type} @ {s.schedule_time} | Active: {s.is_active}"
+                    for s in scripts[:25]
+                ]
+            if scope == "roles":
+                roles = session.query(Role).order_by(Role.id.asc()).all()
+                payload["roles"] = [
+                    f"#{r.id} {r.role_name} | dashboard={r.dashboard}, programs={r.programs}, reports={r.reports}, analytics={r.analytics}, settings={r.settings}"
+                    for r in roles
+                ]
+            if scope == "submissions":
+                attempts = session.query(ApplicationCheckAttempt).order_by(ApplicationCheckAttempt.id.desc()).limit(20).all()
+                payload["submissions"] = [
+                    f"Attempt #{a.id} | User #{a.user_id} | Status: {getattr(a, 'review_status', getattr(a, 'status', 'pending'))}"
+                    for a in attempts
+                ]
+            if scope == "calendar":
+                bookings = session.query(Booking).order_by(Booking.id.desc()).limit(15).all()
+                payload["bookings"] = [
+                    f"Booking #{b.id} | {getattr(b, 'guest_name', getattr(b, 'attendee_name', 'Guest'))} | Status: {getattr(b, 'status', 'scheduled')}"
+                    for b in bookings
+                ]
+        finally:
+            if not db:
+                session.close()
+    except Exception:
+        pass
+
+    return payload
 
 
 # ============================================================================
@@ -308,7 +467,7 @@ def detect_tab_scope_redirect(
     *, prompt: str, tab_scope: Optional[str] = None
 ) -> Optional[Dict[str, Any]]:
     scope = (tab_scope or "").lower().strip()
-    if not scope or scope in ("global", "command", "hub"):
+    if not scope or scope in ("global", "command", "hub") or scope.startswith("universal:"):
         return None
     low = (prompt or "").lower()
 
@@ -564,6 +723,72 @@ def run_deterministic_command_fallback(
             "queued_action": card,
             "ui_action": {"open_approval_drawer": True},
         }
+
+    # Read-only Q&A queries from directory snapshot (used only when live LLM is unavailable)
+    all_users = snap.get("all_users") or []
+    is_read_query = any(
+        w in low.split()[:3] or f" {w} " in f" {low} "
+        for w in ("who", "which", "list", "show", "how", "count", "what", "summarize", "summary", "tell", "find")
+    )
+    is_action_cmd = any(
+        w in low
+        for w in ("send ", "dispatch ", "trigger ", "nudge ", "approve ", "change ", "update ", "promote ", "book ", "schedule ")
+    )
+
+    if is_read_query and not is_action_cmd and all_users:
+        if "learner" in low:
+            pure = [u for u in all_users if u.get("is_pure_learner")]
+            dual = [u for u in all_users if u.get("has_learner_access") and not u.get("is_pure_learner")]
+            pure_txt = ", ".join(f"{u['name']} ({u['branch']})" for u in pure) or "None"
+            role_counts: Dict[str, int] = {}
+            for u in dual:
+                role_counts[u["role"]] = role_counts.get(u["role"], 0) + 1
+            dual_txt = ", ".join(f"{r}: {c}" for r, c in role_counts.items()) or "None"
+            return {
+                "answer": (
+                    f"Total Learners: {len(pure) + len(dual)} of {len(all_users)} users.\n"
+                    f"• Pure Learner role ({len(pure)}): {pure_txt}\n"
+                    f"• Dual Role + Learner ({len(dual)}): {dual_txt}"
+                ),
+                "engine": "deterministic_backup",
+                "queued_action": None,
+                "ui_action": None,
+            }
+        if "never" in low or "invit" in low:
+            inv = [u for u in all_users if u.get("account_status") == "Invited"]
+            names = ", ".join(f"{u['name']} ({u['role']}, {u['branch']})" for u in inv) or "None"
+            return {
+                "answer": f"{len(inv)} user(s) have never logged in (Invited): {names}.",
+                "engine": "deterministic_backup",
+                "queued_action": None,
+                "ui_action": None,
+            }
+        if "60" in low or "dormant" in low or "inactive" in low:
+            d60 = [u for u in all_users if u.get("is_active") and (u.get("days_since_login") or 0) >= 60]
+            d30 = [u for u in all_users if u.get("is_active") and 30 <= (u.get("days_since_login") or 0) < 60]
+            txt60 = ", ".join(f"{u['name']} ({u['days_since_login']}d)" for u in d60) or "None"
+            txt30 = ", ".join(f"{u['name']} ({u['days_since_login']}d)" for u in d30) or "None"
+            return {
+                "answer": (
+                    f"Dormant 60+ days ({len(d60)}): {txt60}.\n"
+                    f"Dormant 30-59 days ({len(d30)}): {txt30}."
+                ),
+                "engine": "deterministic_backup",
+                "queued_action": None,
+                "ui_action": None,
+            }
+        if "branch" in low or "location" in low or "city" in low:
+            bmap: Dict[str, int] = {}
+            for u in all_users:
+                b = u.get("branch") or "Unassigned"
+                bmap[b] = bmap.get(b, 0) + 1
+            btxt = ", ".join(f"{b}: {c}" for b, c in sorted(bmap.items(), key=lambda x: -x[1]))
+            return {
+                "answer": f"Users by Branch ({len(all_users)} total): {btxt}.",
+                "engine": "deterministic_backup",
+                "queued_action": None,
+                "ui_action": None,
+            }
 
     # Intent 4: Send Nudge / Revive Dormant (Tier 2 Cooldown-Capped)
     if any(k in low for k in ("nudge", "remind", "revive", "dead", "inactive", "dormant")):

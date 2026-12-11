@@ -24,7 +24,7 @@ import {
   FolderOpen,
   Filter,
   ArrowRight,
-  Sparkles,
+  Zap,
   X,
 } from "lucide-react";
 
@@ -664,7 +664,7 @@ export default function ProgramsManagement({
                         : "bg-[#133B2F]/85 text-[#86EFAC] border-[#34D399]/45"
                     }`}
                   >
-                    <Sparkles className={`w-3 h-3 ${isLight ? "text-amber-600" : "text-[#F6DC93]"}`} />
+                    <Zap className={`w-3 h-3 ${isLight ? "text-amber-600" : "text-[#F6DC93]"}`} />
                     <span>{isLight ? "Oxford Ivory Folio" : "Dark Study Mode"}</span>
                   </span>
                 </div>

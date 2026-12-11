@@ -13,7 +13,6 @@ import {
   Zap,
   ChevronDown,
   ChevronUp,
-  Sparkles,
   Hourglass,
   XCircle,
 } from "lucide-react";
@@ -1391,7 +1390,7 @@ const OpenProgram = () => {
             {programMilestones?.program_completed && (
               <div className="mt-10 pt-8 border-t border-gray-200">
                 <div className="flex items-center gap-2 mb-6">
-                  <Sparkles className="w-5 h-5 text-[#693C83]" />
+                  <Zap className="w-5 h-5 text-[#693C83]" />
                   <h3 className="text-xl font-bold text-[#1E1B4B]">
                     Learning Milestones
                   </h3>
