@@ -1,3 +1,4 @@
+import re
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from datetime import datetime
@@ -11,6 +12,16 @@ from email_service import send_welcome_email
 from routes.audit_helpers import create_audit_log
 
 router = APIRouter()
+
+_GENERIC_NUMBERED_USER_RE = re.compile(r"^user\s+(\d+)$", re.IGNORECASE)
+
+
+def _user_display_sort_key(user: User):
+    name = (user.full_name or "").strip()
+    m = _GENERIC_NUMBERED_USER_RE.match(name)
+    if m:
+        return (1, int(m.group(1)), user.user_id)
+    return (0, user.user_id, 0)
 
 
 # Get Reporting Managers
@@ -239,7 +250,7 @@ def get_users(
     if Team_Leader_id and current_user and current_user.role_id in [1, 2]:
         query = query.filter(User.Team_Leader_id == Team_Leader_id)
 
-    users = query.all()
+    users = sorted(query.all(), key=_user_display_sort_key)
     all_users = db.query(User).all()
 
     # Role map dictionary

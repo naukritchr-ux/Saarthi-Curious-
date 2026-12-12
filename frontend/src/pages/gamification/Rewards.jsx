@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useCallback, useMemo } from "react";
-import axios from "axios";
+import api from "../../utils/axios";
 import {
   Award,
   RefreshCw,
@@ -18,19 +18,11 @@ import {
   Flame,
 } from "lucide-react";
 import MainLayout from "../../layout/mainLayout";
-import { API_BASE } from "../../config/api";
 import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
 import { usePageTheme } from "../../utils/usePageTheme";
 import kpiGoldClean from "../../assets/medals/kpi_gold_clean.png";
 import kpiSilverClean from "../../assets/medals/kpi_silver_clean.png";
 import rewardsHeroLightAtelierImg from "../../assets/rewards-hero-light-atelier.jpg";
-
-const API_BASE_URL =
-  import.meta.env?.VITE_API_URL ||
-  API_BASE ||
-  (import.meta.env?.DEV
-    ? "http://127.0.0.1:8000"
-    : "https://saarthi-curious-00e8.onrender.com");
 
 // ============================================================================
 // 1. AUTO-DISCOVER UPLOADED HERO & MEDAL PNG ASSETS IN src/ (OR public/)
@@ -511,12 +503,17 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
   });
 
   const [apiEarnedIds, setApiEarnedIds] = useState([]);
+  const [dbBadgeRules, setDbBadgeRules] = useState([]);
+
+  const roleId = Number(localStorage.getItem("role_id") || "0");
+  const isLearnerView = roleId >= 3;
 
   const checkLiveUserBadges = useCallback(async () => {
     setChecking(true);
     let storedUserName = "";
     let storedUserEmail = "";
     let storedUserId = null;
+    let storedRoleId = Number(localStorage.getItem("role_id") || "0");
 
     try {
       const rawUser =
@@ -534,6 +531,9 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
           .trim();
         storedUserEmail = String(parsed?.email || "").toLowerCase().trim();
         storedUserId = parsed?.id ?? parsed?.user_id ?? parsed?.userId ?? null;
+        if (!storedRoleId && parsed?.role_id) {
+          storedRoleId = Number(parsed.role_id);
+        }
       }
       if (!storedUserId) {
         storedUserId =
@@ -560,22 +560,49 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
     }
 
     try {
+      // 1. Fetch live DB badge rules
+      try {
+        const rulesRes = await api.get("/badges/all", { params: { _t: Date.now() } });
+        if (Array.isArray(rulesRes.data) && rulesRes.data.length > 0) {
+          setDbBadgeRules(rulesRes.data);
+        }
+      } catch {
+        // Fallback to built-in REWARDS_BADGES definitions
+      }
+
+      let nextMetrics = {
+        curos: 0,
+        completion: 0,
+        application: 0,
+        retention: 0,
+        streak: 0,
+      };
+
+      // 2. Check & award eligible badges + read exact completion/retention/application counts
       if (storedUserId) {
         try {
-          await axios.post(`${API_BASE_URL}/badges/check/${storedUserId}`);
+          const checkRes = await api.post(`/badges/check/${storedUserId}`);
+          const d = checkRes.data || {};
+          nextMetrics.curos = Number(d.user_curos ?? nextMetrics.curos);
+          nextMetrics.completion = Number(
+            d.completed_programs ?? nextMetrics.completion
+          );
+          nextMetrics.application = Number(
+            d.passed_application_checks ?? nextMetrics.application
+          );
+          nextMetrics.retention = Number(
+            d.passed_retention_quizzes ?? nextMetrics.retention
+          );
         } catch {
           // Optional endpoint
         }
       }
 
-      const badgeEndpoints = [
-        `${API_BASE_URL}/rewards`,
-        `${API_BASE_URL}/api/rewards`,
-        `${API_BASE_URL}/badges`,
-      ];
-      for (const url of badgeEndpoints) {
+      // 3. Fetch earned badge IDs for user
+      const badgeEndpoints = ["/rewards", "/api/rewards", "/badges"];
+      for (const ep of badgeEndpoints) {
         try {
-          const r = await axios.get(url, {
+          const r = await api.get(ep, {
             params: { _t: Date.now(), user_id: storedUserId },
           });
           if (Array.isArray(r.data?.earned_badge_ids)) {
@@ -587,39 +614,83 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
         }
       }
 
-      const res = await axios.get(`${API_BASE_URL}/analytics/leaderboards`, {
-        params: { _t: Date.now() },
-      });
-      const list = res.data?.competitors || [];
-      const matchedUser =
-        list.find(
-          (u) =>
-            (storedUserId !== null && Number(u.id) === Number(storedUserId)) ||
-            (storedUserEmail &&
-              String(u.email || "").toLowerCase().trim() === storedUserEmail) ||
-            (storedUserName &&
-              String(u.name || "").toLowerCase().trim() === storedUserName)
-        ) || null;
+      // 4. For learners, fetch personal learner dashboard + streak stats directly
+      if (storedUserId && storedRoleId >= 3) {
+        try {
+          const [dashRes, streakRes] = await Promise.all([
+            api
+              .get(`/dashboard/learner/${storedUserId}`, {
+                params: { role_id: storedRoleId, _t: Date.now() },
+              })
+              .catch(() => null),
+            api
+              .get(`/streaks/user/${storedUserId}`, { params: { _t: Date.now() } })
+              .catch(() => null),
+          ]);
 
-      if (matchedUser) {
-        setUserMetrics({
-          curos: Number(matchedUser.curos || 0),
-          completion: Number(matchedUser.programs_completed || 0),
-          application:
-            Number(matchedUser.application_pct || 0) >= 80
-              ? 2
-              : Number(matchedUser.application_pct || 0) > 0
-              ? 1
-              : 0,
-          retention:
-            Number(matchedUser.retention_pct || 0) >= 80
-              ? 3
-              : Number(matchedUser.retention_pct || 0) > 0
-              ? 1
-              : 0,
-          streak: Number(matchedUser.streak_days || 0),
-        });
+          const dashStats = dashRes?.data?.stats;
+          if (dashStats) {
+            nextMetrics.curos = Math.max(
+              nextMetrics.curos,
+              Number(dashStats.total_curos || 0)
+            );
+            nextMetrics.completion = Math.max(
+              nextMetrics.completion,
+              Number(dashStats.completed_programs || 0)
+            );
+            nextMetrics.streak = Math.max(
+              nextMetrics.streak,
+              Number(dashStats.current_streak || 0)
+            );
+          }
+          if (streakRes?.data) {
+            nextMetrics.streak = Math.max(
+              nextMetrics.streak,
+              Number(
+                streakRes.data.current_streak ?? streakRes.data.streak ?? 0
+              )
+            );
+          }
+        } catch {
+          // Ignore learner stat fetch errors
+        }
       }
+
+      // 5. Fallback / Leaderboard sync for Admins & streak fallback
+      try {
+        const res = await api.get("/analytics/leaderboards", {
+          params: { _t: Date.now() },
+        });
+        const list = res.data?.competitors || [];
+        const matchedUser =
+          list.find(
+            (u) =>
+              (storedUserId !== null && Number(u.id) === Number(storedUserId)) ||
+              (storedUserEmail &&
+                String(u.email || "").toLowerCase().trim() === storedUserEmail) ||
+              (storedUserName &&
+                String(u.name || "").toLowerCase().trim() === storedUserName)
+          ) || null;
+
+        if (matchedUser) {
+          nextMetrics.curos = Math.max(
+            nextMetrics.curos,
+            Number(matchedUser.curos || 0)
+          );
+          nextMetrics.completion = Math.max(
+            nextMetrics.completion,
+            Number(matchedUser.programs_completed || 0)
+          );
+          nextMetrics.streak = Math.max(
+            nextMetrics.streak,
+            Number(matchedUser.streak_days || 0)
+          );
+        }
+      } catch {
+        // Ignore leaderboard fallback errors
+      }
+
+      setUserMetrics(nextMetrics);
     } catch {
       // Keep current state
     } finally {
@@ -632,31 +703,54 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
   }, [checkLiveUserBadges]);
 
   const enrichedBadges = useMemo(() => {
+    const dbRuleByCatTier = new Map();
+    dbBadgeRules.forEach((r) => {
+      const cat = String(r?.badge_type || "").trim().toLowerCase();
+      const tier = String(r?.tier || "").trim().toLowerCase();
+      if (cat && tier) dbRuleByCatTier.set(`${cat}:${tier}`, r);
+    });
+
     return REWARDS_BADGES.map((b) => {
+      const matchedRule = dbRuleByCatTier.get(
+        `${String(b.metricKey || b.category).toLowerCase()}:${String(b.tier).toLowerCase()}`
+      );
+      const effectiveTarget = Number(
+        matchedRule?.requirement_value ?? b.target
+      );
+      const effectiveCuros = Number(matchedRule?.curos_reward ?? b.curos);
+      const effectiveName = matchedRule?.badge_name || b.name;
+      const effectiveRuleText = matchedRule?.description || b.ruleText;
+
       const liveValue = Number(userMetrics[b.metricKey] || 0);
-      const slugName = b.name.toLowerCase().replace(/\s+/g, "_");
+      const slugName = effectiveName.toLowerCase().replace(/\s+/g, "_");
+      const dbIdStr = matchedRule?.badge_id ? String(matchedRule.badge_id) : null;
       const isEarned =
         apiEarnedIds.includes(b.id) ||
         apiEarnedIds.includes(slugName) ||
-        liveValue >= b.target;
+        (dbIdStr ? apiEarnedIds.includes(dbIdStr) : false) ||
+        liveValue >= effectiveTarget;
       const currentProgress = isEarned
-        ? b.target
-        : Math.min(b.target, liveValue);
+        ? effectiveTarget
+        : Math.min(effectiveTarget, liveValue);
       const progressPct = Math.min(
         100,
-        Math.round((currentProgress / Math.max(1, b.target)) * 100)
+        Math.round((currentProgress / Math.max(1, effectiveTarget)) * 100)
       );
-      const remaining = Math.max(0, b.target - currentProgress);
+      const remaining = Math.max(0, effectiveTarget - currentProgress);
 
       return {
         ...b,
+        name: effectiveName,
+        target: effectiveTarget,
+        curos: effectiveCuros,
+        ruleText: effectiveRuleText,
         isEarned,
         currentProgress,
         progressPct,
         remaining,
       };
     });
-  }, [userMetrics, apiEarnedIds]);
+  }, [userMetrics, apiEarnedIds, dbBadgeRules]);
 
   const earnedMedals = useMemo(
     () => enrichedBadges.filter((b) => b.isEarned),
@@ -1341,6 +1435,23 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                 medals automatically as you master modules, sustain streaks, and
                 grow your Curo treasury.
               </p>
+
+              {isLearnerView && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#FFFDF8]/95 border border-[#C6A266] text-[#7A4A05] inline-flex items-center gap-1.5">
+                    <Coins className="w-3.5 h-3.5 text-amber-600" />
+                    <span>{userMetrics.curos} Curos</span>
+                  </span>
+                  <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#FFFDF8]/95 border border-[#C6A266] text-[#7A4A05] inline-flex items-center gap-1.5">
+                    <Flame className="w-3.5 h-3.5 text-orange-600" />
+                    <span>{userMetrics.streak}d Streak</span>
+                  </span>
+                  <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#FFFDF8]/95 border border-[#C6A266] text-[#7A4A05] inline-flex items-center gap-1.5">
+                    <GraduationCap className="w-3.5 h-3.5 text-[#5B4316]" />
+                    <span>{userMetrics.completion} Completed</span>
+                  </span>
+                </div>
+              )}
             </div>
           </header>
         ) : (
@@ -1359,6 +1470,23 @@ export default function Rewards({ heroImageSrc = DEFAULT_HERO_BG }) {
                 Unlock luminous Gold, Silver, and Bronze medals automatically as
                 you master modules, sustain streaks, and grow your Curo treasury.
               </p>
+
+              {isLearnerView && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#16100C]/90 border border-amber-300/50 text-amber-200 inline-flex items-center gap-1.5">
+                    <Coins className="w-3.5 h-3.5 text-amber-300" />
+                    <span>{userMetrics.curos} Curos</span>
+                  </span>
+                  <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#16100C]/90 border border-amber-300/50 text-amber-200 inline-flex items-center gap-1.5">
+                    <Flame className="w-3.5 h-3.5 text-orange-400" />
+                    <span>{userMetrics.streak}d Streak</span>
+                  </span>
+                  <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#16100C]/90 border border-amber-300/50 text-amber-200 inline-flex items-center gap-1.5">
+                    <GraduationCap className="w-3.5 h-3.5 text-amber-200" />
+                    <span>{userMetrics.completion} Completed</span>
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-5 relative z-10 flex items-center justify-end overflow-hidden h-[168px] lg:h-full">

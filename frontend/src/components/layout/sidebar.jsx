@@ -223,7 +223,6 @@ const Sidebar = ({ isExpanded, onMouseEnter, onMouseLeave, onNavigate }) => {
       5: [
         "leaderboards",
         "rewards",
-        "reports-analytics",
         "streak-management",
       ],
       6: [

@@ -318,6 +318,7 @@ function App() {
             <ProtectedRoute>
               {(() => {
                 const rid = Number(localStorage.getItem("role_id"));
+                if (rid === 5) return <Navigate to="/learner" replace />;
                 return [1, 2].includes(rid) ? <ReportsAnalytics /> : <ReportsPage />;
               })()}
             </ProtectedRoute>

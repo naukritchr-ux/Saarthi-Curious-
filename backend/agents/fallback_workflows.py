@@ -525,9 +525,9 @@ def _find_student_for_vault(db: Any, prompt: str) -> Optional[Dict[str, Any]]:
                 for u in ordered:
                     if (u.email or "").lower() == em:
                         return {"user_id": u.user_id, "name": u.full_name, "email": u.email}
-            for u in ordered:
+            for u in sorted(ordered, key=lambda x: len((x.full_name or "").strip()), reverse=True):
                 fn = (u.full_name or "").strip().lower()
-                if fn and fn in low:
+                if fn and re.search(rf"\b{re.escape(fn)}\b", low):
                     return {"user_id": u.user_id, "name": u.full_name, "email": u.email}
             words = [w for w in re.split(r"\s+", low) if len(w) >= 3 and w not in {"give", "manual", "hard", "easy", "medium", "quiz", "personal", "vault", "for", "send", "create", "generate", "student"}]
             for w in words:
@@ -558,6 +558,99 @@ def run_deterministic_command_fallback(
     q = prompt.strip()
     low = q.lower()
     snap = fetch_live_snapshot(supabase=supabase, db=db)
+
+    # Intent 0A: Adjust / Grant / Deduct Curos (Tier 2 Audited Execution)
+    if ("curo" in low) and any(
+        w in low
+        for w in (
+            "add",
+            "give",
+            "grant",
+            "award",
+            "credit",
+            "deduct",
+            "remove",
+            "subtract",
+            "adjust",
+            "plus",
+            "minus",
+            "+",
+        )
+    ):
+        from database import SessionLocal
+        from models import User
+
+        session = db or SessionLocal()
+        try:
+            all_u = session.query(User).all()
+            target_u = None
+            email_m = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", q)
+            if email_m:
+                em = email_m.group(0).strip().lower()
+                target_u = next((u for u in all_u if (u.email or "").lower() == em), None)
+
+            if not target_u:
+                for u in sorted(all_u, key=lambda x: len((x.full_name or "").strip()), reverse=True):
+                    fn = (u.full_name or "").strip().lower()
+                    if fn and re.search(rf"\b{re.escape(fn)}\b", low):
+                        target_u = u
+                        break
+
+            # Parse delta while ignoring trailing digits that belong to a matched name/email like "User 1"
+            cleaned_q = q
+            if target_u:
+                if target_u.email:
+                    cleaned_q = re.sub(re.escape(target_u.email), " ", cleaned_q, flags=re.IGNORECASE)
+                if target_u.full_name:
+                    cleaned_q = re.sub(re.escape(target_u.full_name), " ", cleaned_q, flags=re.IGNORECASE)
+
+            num_m = re.search(r"([+-]?\d+)", cleaned_q)
+            if not target_u:
+                return {
+                    "answer": "Please specify which user should receive the Curos adjustment (name or email).",
+                    "engine": "deterministic_backup",
+                    "queued_action": None,
+                    "ui_action": {"route": "/curo-management"},
+                }
+            if not num_m:
+                return {
+                    "answer": f"Please specify the Curos amount to adjust for {target_u.full_name} (e.g. +500 or -50).",
+                    "engine": "deterministic_backup",
+                    "queued_action": None,
+                    "ui_action": {"route": "/curo-management"},
+                }
+
+            amount = int(num_m.group(1))
+            if amount > 0 and any(w in low for w in ("deduct", "remove", "subtract", "minus")):
+                amount = -amount
+
+            prev_balance = int(target_u.curos or 0)
+            target_u.curos = max(0, prev_balance + amount)
+            session.commit()
+            session.refresh(target_u)
+
+            gate.log_audit(
+                tier=2,
+                tool_name="manage_curos",
+                target_user_id=str(target_u.user_id),
+                actor_id=actor_id,
+                result_summary=f"Adjusted {target_u.full_name} Curos by {amount:+d} (balance: {target_u.curos})",
+            )
+
+            return {
+                "answer": (
+                    f"Adjusted **{target_u.full_name}** (`{target_u.email}`) Curos by **{amount:+d}**. "
+                    f"Previous balance: **{prev_balance}** → New balance: **{target_u.curos} Curos**."
+                ),
+                "engine": "deterministic_backup",
+                "mutated": True,
+                "refresh_scope": "curos",
+                "queued_action": None,
+                "ui_action": {"route": "/curo-management"},
+            }
+        finally:
+            if not db:
+                session.close()
 
     # Intent 0: Assign Personal Vault Quiz (Tier 3 Approval)
     if any(k in low for k in ("quiz", "vault", "assessment")) and any(

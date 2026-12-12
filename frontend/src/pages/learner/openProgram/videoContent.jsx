@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import api from "../../../utils/axios";
 import { PlayCircle, FileText, Download, CheckCircle } from "lucide-react";
-import { API_BASE_URL } from "./dummyData";
 
 const VideoContent = ({
   content,
@@ -9,6 +8,7 @@ const VideoContent = ({
   handleContentComplete,
   isCompleted,
   isSubmitting,
+  isLight = true,
 }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [hasMarkedComplete, setHasMarkedComplete] = useState(false);
@@ -279,13 +279,39 @@ const VideoContent = ({
 
   if (!content.youtube_url) {
     return (
-      <div className="aspect-video bg-gray-100 rounded-xl flex items-center justify-center">
+      <div
+        className={`aspect-video rounded-2xl border flex items-center justify-center ${
+          isLight
+            ? "bg-[#FAF5EA] border-[#D8C7A8]"
+            : "bg-[#111629] border-white/10"
+        }`}
+      >
         <div className="text-center">
-          <div className="w-16 h-16 bg-[#693C83]/10 rounded-full flex items-center justify-center mx-auto mb-3">
-            <PlayCircle className="w-10 h-10 text-[#693C83]" />
+          <div
+            className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3 ${
+              isLight ? "bg-[#78350F]/10" : "bg-[#E2BA62]/15"
+            }`}
+          >
+            <PlayCircle
+              className={`w-10 h-10 ${
+                isLight ? "text-[#78350F]" : "text-[#F6DC93]"
+              }`}
+            />
           </div>
-          <p className="text-gray-500 font-medium">Video Content</p>
-          <p className="text-sm text-gray-400">{content.duration || "10:00"} min</p>
+          <p
+            className={`font-semibold ${
+              isLight ? "text-stone-700" : "text-[#FFFDF8]"
+            }`}
+          >
+            Video Lesson
+          </p>
+          <p
+            className={`text-sm ${
+              isLight ? "text-stone-500" : "text-[#A8A090]"
+            }`}
+          >
+            {content.duration || "10:00"} min
+          </p>
         </div>
       </div>
     );
@@ -293,12 +319,32 @@ const VideoContent = ({
 
   return (
     <div className="space-y-6">
-      <div className="aspect-video bg-gray-100 rounded-xl overflow-hidden relative h-full max-h-full">
+      <div
+        className={`aspect-video rounded-2xl overflow-hidden relative border shadow-sm ${
+          isLight
+            ? "bg-[#FAF5EA] border-[#8B6D46]/45"
+            : "bg-[#0B0F1C] border-[#E2BA62]/35"
+        }`}
+      >
         {isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gray-100 z-10">
+          <div
+            className={`absolute inset-0 flex items-center justify-center z-10 ${
+              isLight ? "bg-[#FAF5EA]" : "bg-[#0B0F1C]"
+            }`}
+          >
             <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#693C83] mx-auto"></div>
-              <p className="mt-3 text-gray-500">Loading video...</p>
+              <div
+                className={`animate-spin rounded-full h-11 w-11 border-b-2 mx-auto ${
+                  isLight ? "border-[#78350F]" : "border-[#F6DC93]"
+                }`}
+              />
+              <p
+                className={`mt-3 text-sm font-medium ${
+                  isLight ? "text-stone-600" : "text-[#C6BFAF]"
+                }`}
+              >
+                Loading video...
+              </p>
             </div>
           </div>
         )}
@@ -309,7 +355,7 @@ const VideoContent = ({
         <button
           onClick={handleManualComplete}
           disabled={hasMarkedComplete}
-          className={`w-full bg-[#10B981] text-white px-4 py-2.5 rounded-xl hover:bg-[#059669] transition-colors font-medium text-sm flex items-center justify-center gap-2 ${
+          className={`w-full bg-emerald-600 text-white px-4 py-3 rounded-xl hover:bg-emerald-700 transition-colors font-bold text-sm flex items-center justify-center gap-2 cursor-pointer ${
             hasMarkedComplete ? "opacity-50 cursor-not-allowed" : ""
           }`}
         >
@@ -319,14 +365,23 @@ const VideoContent = ({
       )}
 
       {isSubmitting && !isCompleted && (
-        <button disabled className="w-full bg-gray-400 text-white px-4 py-2.5 rounded-xl font-medium text-sm flex items-center justify-center gap-2 cursor-not-allowed">
-          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+        <button
+          disabled
+          className="w-full bg-stone-400 text-white px-4 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-not-allowed"
+        >
+          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
           Saving...
         </button>
       )}
 
       {isCompleted && (
-        <div className="flex items-center justify-center gap-2 text-green-600 font-medium text-sm bg-green-50 p-3 rounded-xl">
+        <div
+          className={`flex items-center justify-center gap-2 font-bold text-sm p-3 rounded-xl border ${
+            isLight
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              : "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
+          }`}
+        >
           <CheckCircle className="w-5 h-5" />
           Video Completed
         </div>
@@ -334,15 +389,47 @@ const VideoContent = ({
 
       {content.documents && content.documents.length > 0 && (
         <div className="space-y-3">
-          <h4 className="font-medium text-[#1E1B4B]">Supporting Documents</h4>
+          <h4
+            className={`font-classical font-bold ${
+              isLight ? "text-slate-900" : "text-[#FFFDF8]"
+            }`}
+          >
+            Supporting Documents
+          </h4>
           {content.documents.map((doc, index) => (
-            <div key={index} className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+            <div
+              key={index}
+              className={`rounded-2xl p-4 border ${
+                isLight
+                  ? "bg-[#FAF5EA] border-[#D8C7A8]"
+                  : "bg-[#111629] border-white/10"
+              }`}
+            >
               <div className="flex items-start gap-3">
-                <FileText className="w-5 h-5 text-[#693C83] flex-shrink-0 mt-0.5" />
+                <FileText
+                  className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
+                    isLight ? "text-[#78350F]" : "text-[#F6DC93]"
+                  }`}
+                />
                 <div className="flex-1">
-                  <h5 className="font-medium text-[#1E1B4B]">{doc.title}</h5>
-                  <p className="text-sm text-gray-600 mt-1">{doc.description}</p>
-                  <a href={doc.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-2 text-sm text-[#693C83] hover:text-[#5a2e6e]">
+                  <h5 className="font-bold">{doc.title}</h5>
+                  <p
+                    className={`text-sm mt-1 ${
+                      isLight ? "text-stone-600" : "text-[#C6BFAF]"
+                    }`}
+                  >
+                    {doc.description}
+                  </p>
+                  <a
+                    href={doc.file_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`inline-flex items-center gap-1.5 mt-2 text-sm font-bold ${
+                      isLight
+                        ? "text-[#78350F] hover:text-[#5E280A]"
+                        : "text-[#F6DC93] hover:underline"
+                    }`}
+                  >
                     <Download className="w-4 h-4" />
                     Download Document
                   </a>

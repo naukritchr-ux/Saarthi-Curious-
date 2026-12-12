@@ -114,6 +114,20 @@ function hasLearnerAccessUser(u) {
   return true;
 }
 
+const GENERIC_NUMBERED_USER_RE = /^user\s+(\d+)$/i;
+
+function compareUsersForDirectory(a, b) {
+  const aMatch = GENERIC_NUMBERED_USER_RE.exec(String(a?.name || "").trim());
+  const bMatch = GENERIC_NUMBERED_USER_RE.exec(String(b?.name || "").trim());
+  if (aMatch && bMatch) {
+    const diff = Number(aMatch[1]) - Number(bMatch[1]);
+    return diff !== 0 ? diff : Number(a?.id || 0) - Number(b?.id || 0);
+  }
+  if (aMatch) return 1;
+  if (bMatch) return -1;
+  return Number(a?.id || 0) - Number(b?.id || 0);
+}
+
 function computeDaysSince(dateStr) {
   if (!dateStr) return null;
   const parsed = new Date(dateStr);
@@ -2422,7 +2436,7 @@ export default function UserAccessControl() {
         reactivation_requested: reactivationRequested,
         status_history: ov.status_history || [],
       };
-    });
+    }).sort(compareUsersForDirectory);
   }, [dbUsers, auditMap]);
 
   const summaryStats = useMemo(() => {

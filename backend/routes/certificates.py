@@ -483,12 +483,42 @@ def issue_certificate(
 @router.get("/user/{user_id}")
 def get_user_certificates(
     user_id: int,
+    current_user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get all certificates belonging to a user."""
+    """Get all certificates belonging to a user (enforcing backend RBAC)."""
+    actor = db.query(User).filter(User.user_id == current_user_id).first()
+    if not actor:
+        raise HTTPException(status_code=401, detail="Authenticated user not found.")
+
     user = db.query(User).filter(User.user_id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+
+    # Enforce hierarchy authorization (per AGENTS.md)
+    if actor.role_id not in [1, 2] and actor.user_id != user_id:
+        is_descendant = False
+        if actor.role_id in [3, 6]:
+            if user.Team_Leader_id == actor.user_id:
+                is_descendant = True
+            elif user.role_id == 5 and user.reporting_manager:
+                fp_names = {
+                    fp.full_name
+                    for fp in db.query(User).filter(
+                        User.Team_Leader_id == actor.user_id,
+                        User.role_id == 4,
+                    ).all()
+                    if fp.full_name
+                }
+                is_descendant = user.reporting_manager in fp_names
+        elif actor.role_id == 4:
+            is_descendant = user.role_id == 5 and user.reporting_manager == actor.full_name
+
+        if not is_descendant:
+            raise HTTPException(
+                status_code=403,
+                detail="Not authorized to view another learner's certificates."
+            )
 
     certificates = (
         db.query(Certificate)
@@ -502,11 +532,17 @@ def get_user_certificates(
         "certificates": [
             {
                 "id": certificate.id,
+                "certificate_id": certificate.id,
+                "user_id": certificate.user_id,
+                "program_id": certificate.program_id,
                 "certificate_number": certificate.certificate_number,
                 "recipient_name": certificate.recipient_name,
+                "learner_name": certificate.recipient_name or user.full_name,
                 "program_name": certificate.program_name,
+                "status": "Issued",
                 "completion_date": certificate.completion_date,
                 "issued_at": certificate.issued_at,
+                "issued_date": certificate.issued_at,
                 "certificate_path": certificate.certificate_path,
                 "download_url": f"/certificates/{certificate.id}/file"
             }

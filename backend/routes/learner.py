@@ -614,8 +614,9 @@ def update_learning_streak(user_id: int, db: Session = Depends(get_db)):
             days_diff = (today - streak.last_activity_date).days
 
             if days_diff == 0:
-                # Same day, no change
-                pass
+                if (streak.current_streak or 0) == 0:
+                    streak.current_streak = 1
+                    streak.longest_streak = max(streak.longest_streak or 0, 1)
             elif days_diff == 1:
                 # Consecutive day, increment streak
                 streak.current_streak += 1
@@ -624,6 +625,10 @@ def update_learning_streak(user_id: int, db: Session = Depends(get_db)):
             else:
                 # Streak broken, reset
                 streak.current_streak = 1
+                streak.longest_streak = max(streak.longest_streak or 0, 1)
+        else:
+            streak.current_streak = 1
+            streak.longest_streak = max(streak.longest_streak or 0, 1)
 
         streak.last_activity_date = today
         streak.updated_at = datetime.utcnow()
@@ -3696,6 +3701,8 @@ def update_program_progress_after_module_completion(
         .first()
     )
 
+    was_program_completed = bool(program_progress and program_progress.completed)
+
     if program_progress:
         print(f"Found existing program progress: ID={program_progress.id}")
         program_progress.completed_percentage = progress_percentage
@@ -3705,31 +3712,28 @@ def update_program_progress_after_module_completion(
             print("Program is 100% complete!")
             program_progress.completed = True
             program_progress.status = "Completed"
-            program_progress.completed_at = datetime.utcnow()
+            if not program_progress.completed_at:
+                program_progress.completed_at = datetime.utcnow()
 
-            # Award program completion curos
-            program = (
-                db.query(Program).filter(Program.id == program_id).first()
-            )
+            # Award program completion curos only on first 100% transition
+            if not was_program_completed:
+                program = (
+                    db.query(Program).filter(Program.id == program_id).first()
+                )
+                program_curos = program.curos if program else 0
+                print(f"Program curos to award: {program_curos}")
 
-            # ==========================================
-            # GENERATE PROGRAM COMPLETION CERTIFICATE
-            # ==========================================
-
-            program_curos = program.curos if program else 0
-            print(f"Program curos to award: {program_curos}")
-
-            if program_curos > 0:
-                user = db.query(User).filter(User.user_id == user_id).first()
-                if user:
-                    old_curos = user.curos or 0
-                    new_curos = old_curos + program_curos
-                    print(f"User curos before program award: {old_curos}")
-                    user.curos = new_curos
-                    print(f"User curos after program award: {new_curos}")
-                    db.add(user)
-                else:
-                    print("User not found!")
+                if program_curos > 0:
+                    user = db.query(User).filter(User.user_id == user_id).first()
+                    if user:
+                        old_curos = user.curos or 0
+                        new_curos = old_curos + program_curos
+                        print(f"User curos before program award: {old_curos}")
+                        user.curos = new_curos
+                        print(f"User curos after program award: {new_curos}")
+                        db.add(user)
+                    else:
+                        print("User not found!")
         else:
             program_progress.status = "In Progress"
     else:
@@ -3765,6 +3769,9 @@ def update_program_progress_after_module_completion(
                     print("User not found!")
 
         db.add(program_progress)
+
+    # Persist progress & program curos immediately before external notifications
+    db.commit()
 
     # ==========================================
     # PROGRAM COMPLETION NOTIFICATIONS

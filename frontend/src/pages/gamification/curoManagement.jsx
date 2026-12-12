@@ -46,6 +46,30 @@ const STORAGE_KEY_USER_CUROS = "saarthi_celestial_user_curos_v1";
 
 const DEFAULT_AI_MODEL_SRC = curoAgentAvatar || curoBotAvatar || "/curo_bot.png";
 
+const REAL_MEDAL_PNGS = import.meta.glob("../../assets/medals/*.png", {
+  eager: true,
+  import: "default",
+});
+
+function resolveRealMedalPng(badge) {
+  const entries = Object.entries(REAL_MEDAL_PNGS);
+  const badgeId = String(badge?.id || "").toLowerCase();
+  const tier = String(badge?.tier || "gold").toLowerCase();
+
+  if (badgeId) {
+    const exactMatch = entries.find(([path]) =>
+      path.toLowerCase().includes(`/${badgeId}.png`)
+    );
+    if (exactMatch) return exactMatch[1];
+  }
+
+  const tierMatch = entries.find(([path]) => {
+    const p = path.toLowerCase();
+    return p.includes(`_${tier}.png`) || p.includes(`_${tier}_`);
+  });
+  return tierMatch ? tierMatch[1] : null;
+}
+
 // ============================================================================
 // 1. 15 OFFICIAL BADGE DEFINITIONS & UNLOCK RULES (FROM REWARDS ENGINE)
 // ============================================================================
@@ -548,6 +572,8 @@ function LiveShiningMetallicMedalSVG({
 
   const p = palettes[tier] || palettes.gold;
 
+  const [imgFailed, setImgFailed] = useState(false);
+  const realMedalSrc = useMemo(() => resolveRealMedalPng(badge), [badge]);
   const scallopedStarPoints = useMemo(() => {
     const pts = [];
     const spikes = 20;
@@ -560,6 +586,33 @@ function LiveShiningMetallicMedalSVG({
   }, []);
 
   const viewBox = showRibbon ? "0 0 160 168" : "24 46 112 112";
+
+  if (realMedalSrc && !imgFailed) {
+    return (
+      <div
+        className="relative inline-flex items-center justify-center select-none shrink-0"
+        style={{ width: size, height: size }}
+        title={`${badge?.name || "Medal"} (+${badge?.curos || 0} Curos)`}
+      >
+        <div
+          className={`pointer-events-none absolute inset-1.5 rounded-full blur-sm transition-opacity ${
+            isEarned ? "opacity-75" : "opacity-20"
+          }`}
+          style={{ background: p.halo }}
+        />
+        <img
+          src={realMedalSrc}
+          alt={badge?.name || `${tier} medal`}
+          onError={() => setImgFailed(true)}
+          className={`w-full h-full object-contain relative z-10 transition-transform duration-200 hover:scale-105 ${
+            isLight
+              ? "drop-shadow-[0_4px_7px_rgba(78,52,18,0.28)]"
+              : "drop-shadow-[0_6px_12px_rgba(0,0,0,0.78)]"
+          } ${!isEarned ? "opacity-45 grayscale" : ""}`}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -2629,10 +2682,10 @@ export default function CuroManagement() {
     );
   };
 
-  // Sample 3 Shining Mini Medals displayed directly on Tab 2
-  const sampleGold = badgeRules.find((b) => b.tier === "gold") || badgeRules[10];
-  const sampleSilver = badgeRules.find((b) => b.tier === "silver") || badgeRules[5];
-  const sampleBronze = badgeRules.find((b) => b.tier === "bronze") || badgeRules[0];
+  // Sample 3 Shining Real Reward Medals (1 of 5 Rewards families: Curos) displayed on Tab 2
+  const sampleGold = badgeRules.find((b) => b.id === "curos_gold") || badgeRules.find((b) => b.tier === "gold") || badgeRules[10];
+  const sampleSilver = badgeRules.find((b) => b.id === "curos_silver") || badgeRules.find((b) => b.tier === "silver") || badgeRules[5];
+  const sampleBronze = badgeRules.find((b) => b.id === "curos_bronze") || badgeRules.find((b) => b.tier === "bronze") || badgeRules[0];
 
   return (
     <MainLayout dark={!isLight} mainClassName={isLight ? "!bg-[#FAF7F0]" : ""}>

@@ -1,5 +1,17 @@
 import re
+import threading
 from email_service import send_notification_email
+
+
+def _dispatch_email_async(to_email: str, title: str, message: str) -> None:
+    """Send notification emails off the request thread so completions never stall."""
+    def _runner():
+        try:
+            send_notification_email(to_email=to_email, title=title, message=message)
+        except Exception as exc:
+            print(f"Async email failed for {to_email}: {exc}")
+
+    threading.Thread(target=_runner, daemon=True).start()
 from models import (
     User,
     Program,
@@ -266,23 +278,11 @@ def create_program_completion_notifications(
         db.add(notification)
 
         if admin.email:
-            try:
-                send_notification_email(
-                    to_email=admin.email,
-                    title=notification.title,
-                    message=notification.message,
-                )
-
-                print(
-                    f"Program completion email sent to admin "
-                    f"{admin.user_id}"
-                )
-
-            except Exception as e:
-                print(
-                    f"Failed to send program completion email "
-                    f"to admin {admin.user_id}: {e}"
-                )
+            _dispatch_email_async(
+                to_email=admin.email,
+                title=notification.title,
+                message=notification.message,
+            )
         admin_count += 1
 
         print(
@@ -341,23 +341,11 @@ def create_program_completion_notifications(
         db.add(learner_notification)
 
         if completed_user.email:
-            try:
-                send_notification_email(
-                    to_email=completed_user.email,
-                    title=learner_notification.title,
-                    message=learner_notification.message,
-                )
-
-                print(
-                    f"Program completion email sent to learner "
-                    f"{completed_user.user_id}"
-                )
-
-            except Exception as e:
-                print(
-                    f"Failed to send program completion email "
-                    f"to learner {completed_user.user_id}: {e}"
-                )
+            _dispatch_email_async(
+                to_email=completed_user.email,
+                title=learner_notification.title,
+                message=learner_notification.message,
+            )
 
         print(
             "Learner completion notification CREATED:",
