@@ -15,66 +15,33 @@ export function usePageTheme(
   storageKey = GLOBAL_PAGE_THEME_KEY,
   defaultMode = "light"
 ) {
-  const [themeMode, setThemeModeState] = useState(() =>
-    readStoredTheme(storageKey, defaultMode)
-  );
+  const [themeMode] = useState("light");
 
-  const setThemeMode = useCallback(
-    (nextOrUpdater) => {
-      setThemeModeState((prev) => {
-        const nextRaw =
-          typeof nextOrUpdater === "function"
-            ? nextOrUpdater(prev)
-            : nextOrUpdater;
-        const normalized = nextRaw === "light" || nextRaw === "cream" ? "light" : "dark";
-        try {
-          localStorage.setItem(storageKey, normalized);
-          window.dispatchEvent(
-            new CustomEvent(THEME_SYNC_EVENT, {
-              detail: { storageKey, mode: normalized },
-            })
-          );
-        } catch {
-          // Ignore storage quota or dispatch errors
-        }
-        return normalized;
-      });
-    },
-    [storageKey]
-  );
+  const setThemeMode = useCallback(() => {
+    try {
+      localStorage.setItem(storageKey, "light");
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [storageKey]);
 
   const toggleTheme = useCallback(() => {
-    setThemeMode((prev) => (prev === "dark" ? "light" : "dark"));
+    setThemeMode();
   }, [setThemeMode]);
 
   useEffect(() => {
-    const target = readStoredTheme(storageKey, defaultMode);
-    const syncId = setTimeout(() => {
-      setThemeModeState((prev) => (prev === target ? prev : target));
-    }, 0);
-
-    const onStorage = (e) => {
-      if (e.key === storageKey) {
-        setThemeModeState(readStoredTheme(storageKey, defaultMode));
+    try {
+      if (localStorage.getItem(storageKey) !== "light") {
+        localStorage.setItem(storageKey, "light");
       }
-    };
-    const onCustomSync = (e) => {
-      if (e?.detail?.storageKey === storageKey) {
-        setThemeModeState(e.detail.mode === "light" ? "light" : "dark");
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    window.addEventListener(THEME_SYNC_EVENT, onCustomSync);
-    return () => {
-      clearTimeout(syncId);
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener(THEME_SYNC_EVENT, onCustomSync);
-    };
+    } catch {
+      // Ignore storage errors
+    }
   }, [storageKey, defaultMode]);
 
   return {
-    themeMode,
-    isLight: themeMode === "light",
+    themeMode: "light",
+    isLight: true,
     setThemeMode,
     toggleTheme,
   };

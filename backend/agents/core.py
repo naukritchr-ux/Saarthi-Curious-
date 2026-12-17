@@ -723,7 +723,10 @@ async def execute_hybrid_command(
                     "mutated": did_mutate,
                     "refresh_scope": deps.mutated_scope or out.refresh_scope,
                 }
-            except Exception:
+            except Exception as exc:
+                err_low = str(exc).lower()
+                if "invalid_api_key" in err_low or "401" in err_low or "authenticationerror" in type(exc).__name__.lower():
+                    break
                 continue
 
     return run_deterministic_command_fallback(
@@ -733,5 +736,6 @@ async def execute_hybrid_command(
         db=db,
         actor_id=actor_id,
         tab_scope=tab_scope,
+        history=history,
     )
 

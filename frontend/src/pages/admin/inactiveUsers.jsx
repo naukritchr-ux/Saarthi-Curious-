@@ -645,15 +645,6 @@ function ZeroTrustIamHeroBanner({
         <div className="flex flex-wrap items-center gap-2.5 ml-auto">
           <button
             type="button"
-            onClick={onToggleTheme}
-            className="gloss-btn-slate px-3.5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>{themeMode === "dark" ? "☀️" : "🌙"}</span>
-            <span>{themeMode === "dark" ? "Cream" : "Dark"}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onRefresh}
             className="gloss-btn-slate px-3.5 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer"
           >
@@ -1231,21 +1222,15 @@ function UserAccessTimelineDrawer({
 // 4. MAIN PAGE COMPONENT: UserAccessControl.jsx
 // ============================================================================
 export default function UserAccessControl() {
-  const [themeMode, setThemeMode] = useState(
-    () => localStorage.getItem(STORAGE_KEY_IAM_THEME) || "dark"
-  );
-  const isLight = themeMode === "cream";
+  const themeMode = "cream";
+  const isLight = true;
 
   const handleToggleTheme = () => {
-    setThemeMode((prev) => {
-      const next = prev === "dark" ? "cream" : "dark";
-      try {
-        localStorage.setItem(STORAGE_KEY_IAM_THEME, next);
-      } catch {
-        // Ignore quota
-      }
-      return next;
-    });
+    try {
+      localStorage.setItem(STORAGE_KEY_IAM_THEME, "cream");
+    } catch {
+      // Ignore quota
+    }
   };
 
   const [dbUsers, setDbUsers] = useState([]);

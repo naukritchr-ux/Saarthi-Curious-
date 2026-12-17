@@ -219,45 +219,8 @@ function FloatingTransparentAiModel({ size = 92, editable = true }) {
 // ============================================================================
 // SHARED THEME TAB OPTION CONTROL (RENDERED PROMINENTLY IN BOTH THEMES)
 // ============================================================================
-function ThemeTabSwitcher({ isLight, onSelectTheme }) {
-  return (
-    <div
-      role="tablist"
-      aria-label="Theme Switcher"
-      className={`inline-flex items-center p-1 rounded-xl border ${isLight
-          ? "bg-[#F3EFE6] border-[#DFD8CA]"
-          : "bg-[#090D1A]/85 border-white/20"
-        }`}
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={!isLight}
-        onClick={() => onSelectTheme("dark")}
-        className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition ${!isLight
-            ? "bg-gradient-to-r from-[#5B35B5] to-[#43248F] text-white shadow-sm border border-purple-300/40"
-            : "text-[#57596B] hover:text-[#17192D]"
-          }`}
-      >
-        <Moon className="w-3.5 h-3.5" />
-        <span>Dark</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected={isLight}
-        onClick={() => onSelectTheme("light")}
-        className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition ${isLight
-            ? "bg-white text-[#1E1B4B] shadow-xs border-b-2 border-[#4F46E5] border-x border-t border-x-[#DDD6C7] border-t-[#DDD6C7]"
-            : "text-slate-300 hover:text-amber-200"
-          }`}
-      >
-        <Sun className="w-3.5 h-3.5 text-amber-500" />
-        <span>Light</span>
-      </button>
-    </div>
-  );
+function ThemeTabSwitcher() {
+  return null;
 }
 
 // ============================================================================

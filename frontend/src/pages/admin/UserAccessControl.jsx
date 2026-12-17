@@ -3153,28 +3153,6 @@ export default function UserAccessControl() {
           <div className="flex flex-wrap items-center gap-2.5 ml-auto relative z-20">
             <button
               type="button"
-              onClick={handleToggleTheme}
-              title={`Switch to ${isLight ? "Dark Mode" : "Light Theme"}`}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${isLight
-                ? "cream-dark-btn"
-                : "vibe-btn-slate border-amber-400/45 text-amber-200"
-                }`}
-            >
-              {isLight ? (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-[#4F46E5]" />
-                  <span>Dark Mode</span>
-                </>
-              ) : (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Light Theme</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
               onClick={() => setImportCsvModalOpen(true)}
               className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"
                 }`}
@@ -3241,20 +3219,6 @@ export default function UserAccessControl() {
                       className={`w-4 h-4 ${isLight ? "text-sky-700" : "text-cyan-300"} ${syncing ? "animate-spin" : ""}`}
                     />
                     <span>Sync DB</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHeaderOverflowOpen(false);
-                      handleToggleTheme();
-                    }}
-                    className={`w-full px-4 py-2.5 flex items-center gap-2.5 font-bold cursor-pointer border-t mt-1 pt-2 ${isLight ? "border-[#E5DEC9] hover:bg-[#F9F5EB]" : "border-white/10 hover:bg-white/10"
-                      }`}
-                  >
-                    {isLight ? <Moon className="w-4 h-4 text-[#5B21B6]" /> : <Sun className="w-4 h-4 text-amber-300" />}
-                    <span>
-                      Switch to {isLight ? "Dark Mode" : "Light Theme"}
-                    </span>
                   </button>
                 </div>
               )}

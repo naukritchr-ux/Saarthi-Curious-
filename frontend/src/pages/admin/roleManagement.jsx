@@ -1786,30 +1786,6 @@ export default function RoleManagement() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 ml-auto">
-            {/* 1-Click Direct Theme Switcher */}
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              title={isLight ? "Switch to Dark Vault" : "Switch to Light Theme"}
-              className={`px-3.5 py-2.5 rounded-2xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                isLight
-                  ? "bg-[#FCF8EE] hover:bg-white border border-[#DECFA8] text-[#1C1917] shadow-2xs"
-                  : "polished-btn-slate"
-              }`}
-            >
-              {isLight ? (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-[#4F46E5]" />
-                  <span>Dark Mode</span>
-                </>
-              ) : (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Light Theme</span>
-                </>
-              )}
-            </button>
-
             <button
               type="button"
               onClick={handleExportRbacCSV}
@@ -1880,28 +1856,6 @@ export default function RoleManagement() {
                       }`}
                     />
                     <span>Refresh from Database</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHeaderOverflowOpen(false);
-                      handleToggleTheme();
-                    }}
-                    className={`w-full px-4 py-2.5 flex items-center gap-2.5 font-bold cursor-pointer border-t mt-1 pt-2 text-left ${
-                      isLight
-                        ? "hover:bg-[#FCF8EE] border-[#EFE6D2] text-[#1C1917]"
-                        : "hover:bg-white/10 border-white/10"
-                    }`}
-                  >
-                    {isLight ? (
-                      <Moon className="w-4 h-4 text-[#4F46E5]" />
-                    ) : (
-                      <Sun className="w-4 h-4 text-amber-300" />
-                    )}
-                    <span>
-                      Switch to {isLight ? "Dark Mode" : "Light Theme"}
-                    </span>
                   </button>
                 </div>
               )}

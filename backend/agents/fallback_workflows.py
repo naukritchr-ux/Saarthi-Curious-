@@ -542,6 +542,62 @@ def _find_student_for_vault(db: Any, prompt: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _parse_user_details_from_text(text: str) -> Dict[str, Any]:
+    raw = str(text or "").strip()
+    low = raw.lower()
+    email_m = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", raw)
+    email = email_m.group(0).strip().lower() if email_m else None
+
+    role_map = [
+        ("master admin", (1, "Master Admin")),
+        ("franchise employee", (5, "Franchise Employee")),
+        ("franchise partner", (4, "Franchise Partner")),
+        ("franchise developer", (6, "Franchise Developer")),
+        ("head office", (7, "Head Office Staff")),
+        ("team leader", (3, "Team Leader")),
+        ("learner", (5, "Learner")),
+        ("admin", (2, "Admin")),
+    ]
+    role_id = None
+    role_name = None
+    for kw, (rid, rname) in role_map:
+        if kw in low:
+            role_id = rid
+            role_name = rname
+            break
+
+    pwd_m = re.search(r"(?:password|pwd|pass)\s*(?:is|=|:)?\s*([^\s,;]+)", raw, re.IGNORECASE)
+    password = pwd_m.group(1).strip() if pwd_m else None
+
+    branch_m = re.search(r"(?:branch|city|location)\s*(?:is|=|:)?\s*([A-Za-z][A-Za-z\s]{1,30}?)(?:,|\band\b|\brole\b|\bpassword\b|\bemail\b|$)", raw, re.IGNORECASE)
+    branch = branch_m.group(1).strip().title() if branch_m else None
+
+    name = None
+    name_m = re.search(r"(?:full\s*name|name)\s*(?:is|=|:)?\s*([A-Za-z][A-Za-z\s.]{1,50}?)(?:,|\bemail\b|\brole\b|\bpassword\b|\bbranch\b|\bcity\b|[A-Za-z0-9._%+-]+@|$)", raw, re.IGNORECASE)
+    if name_m:
+        name = name_m.group(1).strip(" ,.-")
+    elif email:
+        before_email = raw[: email_m.start()].strip()
+        before_email = re.sub(
+            r"^(?:please\s+)?(?:add|create|invite|new|make)\s+(?:a\s+|new\s+)?(?:user|member|learner|admin|master admin|team leader|franchise partner|franchise developer|head office staff)?\s*",
+            "",
+            before_email,
+            flags=re.IGNORECASE,
+        ).strip(" ,:-")
+        before_email = re.sub(r"\b(?:with|as|named|name|email|e-mail|id)\b[:\s]*$", "", before_email, flags=re.IGNORECASE).strip(" ,:-")
+        if before_email and len(before_email) >= 2 and "@" not in before_email:
+            name = before_email.title()
+
+    return {
+        "name": name,
+        "email": email,
+        "role_id": role_id,
+        "role_name": role_name,
+        "branch": branch,
+        "password": password,
+    }
+
+
 def run_deterministic_command_fallback(
     *,
     prompt: str,
@@ -550,6 +606,7 @@ def run_deterministic_command_fallback(
     db: Any = None,
     actor_id: Optional[str] = None,
     tab_scope: Optional[str] = None,
+    history: Optional[List[Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
     scoped = detect_tab_scope_redirect(prompt=prompt, tab_scope=tab_scope)
     if scoped is not None:
@@ -558,6 +615,109 @@ def run_deterministic_command_fallback(
     q = prompt.strip()
     low = q.lower()
     snap = fetch_live_snapshot(supabase=supabase, db=db)
+
+    # Check multi-turn context for Add User follow-up
+    last_ai_msg = ""
+    for turn in reversed(history or []):
+        if str(turn.get("role", "")).lower() in ("ai", "assistant"):
+            last_ai_msg = str(turn.get("text") or "").lower()
+            break
+    in_add_user_followup = ("full name" in last_ai_msg and "email" in last_ai_msg) and not any(
+        w in low for w in ("how many", "list ", "which ", "dormant", "never ", "curo")
+    )
+
+    is_add_user_cmd = (
+        ("user" in low or "account" in low or "member" in low or "master admin" in low or "admin" in low or "learner" in low)
+        and any(w in low for w in ("add ", "create ", "invite ", "onboard ", "register ", "new "))
+        and "role" not in low.split()[:2]
+        and "curo" not in low
+        and "quiz" not in low
+    )
+
+    if is_add_user_cmd or in_add_user_followup:
+        parsed = _parse_user_details_from_text(q)
+        email = parsed.get("email")
+        name = parsed.get("name")
+        role_id = parsed.get("role_id") or 5
+        role_name = parsed.get("role_name") or "Learner"
+        branch = parsed.get("branch")
+        password = parsed.get("password") or "Welcome@123"
+
+        if not email or not name:
+            missing = []
+            if not name:
+                missing.append("**Full Name**")
+            if not email:
+                missing.append("**Email Address**")
+            return {
+                "answer": (
+                    f"To create the user, please provide their {' and '.join(missing)} "
+                    "(for example: `Rashesh Doshi, rashesh@company.com, Master Admin, Mumbai`).\n"
+                    "• Available Roles: Learner (Franchise Employee), Team Leader, Franchise Partner, Franchise Developer, Head Office Staff, Admin, Master Admin."
+                ),
+                "engine": "deterministic_backup",
+                "queued_action": None,
+                "ui_action": None,
+                "mutated": False,
+            }
+
+        from database import SessionLocal
+        from models import User
+        from auth import hash_password
+
+        session = db or SessionLocal()
+        try:
+            existing = session.query(User).filter(User.email.ilike(email)).first()
+            if existing:
+                return {
+                    "answer": (
+                        f"A user with email **{existing.email}** already exists "
+                        f"(**{existing.full_name}**, Role ID `{existing.role_id}`, "
+                        f"{'Active' if existing.is_active else 'Inactive'}). "
+                        "Ask me to update their role or activate/deactivate them if needed."
+                    ),
+                    "engine": "deterministic_backup",
+                    "queued_action": None,
+                    "ui_action": None,
+                    "mutated": False,
+                }
+
+            new_user = User(
+                full_name=name,
+                email=email,
+                role_id=int(role_id),
+                city=branch,
+                password_hash=hash_password(password),
+                is_active=True,
+                curos=0,
+            )
+            session.add(new_user)
+            session.commit()
+            session.refresh(new_user)
+            return {
+                "answer": (
+                    f"Created **{new_user.full_name}** (`{new_user.email}`) as **{role_name}**"
+                    f"{f' in **{branch}**' if branch else ''} (ID #{new_user.user_id}). "
+                    "The User Directory has been updated."
+                ),
+                "engine": "deterministic_backup",
+                "queued_action": None,
+                "ui_action": None,
+                "mutated": True,
+                "refresh_scope": "users",
+            }
+        except Exception as exc:
+            session.rollback()
+            return {
+                "answer": f"Could not create user: {exc}",
+                "engine": "deterministic_backup",
+                "queued_action": None,
+                "ui_action": None,
+                "mutated": False,
+            }
+        finally:
+            if not db:
+                session.close()
 
     # Intent 0A: Adjust / Grant / Deduct Curos (Tier 2 Audited Execution)
     if ("curo" in low) and any(
@@ -829,20 +989,24 @@ def run_deterministic_command_fallback(
     )
 
     if is_read_query and not is_action_cmd and all_users:
-        if "learner" in low:
+        if "learner" in low or "team leader" in low or "role" in low or "master admin" in low or "franchise" in low:
             pure = [u for u in all_users if u.get("is_pure_learner")]
             dual = [u for u in all_users if u.get("has_learner_access") and not u.get("is_pure_learner")]
+            tl_users = [u for u in all_users if u.get("role_id") == 3 or "team leader" in str(u.get("role", "")).lower()]
+            lines = [f"Workforce Role Breakdown ({len(all_users)} total users):"]
+            lines.append(f"• Learners total: {len(pure) + len(dual)} ({len(pure)} pure Learner, {len(dual)} dual Role + Learner)")
+            if "team leader" in low or "all" in low or "role" in low:
+                tl_txt = ", ".join(f"{u['name']} ({u['branch']})" for u in tl_users) or "None"
+                lines.append(f"• Team Leaders ({len(tl_users)}): {tl_txt}")
             pure_txt = ", ".join(f"{u['name']} ({u['branch']})" for u in pure) or "None"
+            lines.append(f"• Pure Learner accounts ({len(pure)}): {pure_txt}")
             role_counts: Dict[str, int] = {}
-            for u in dual:
-                role_counts[u["role"]] = role_counts.get(u["role"], 0) + 1
-            dual_txt = ", ".join(f"{r}: {c}" for r, c in role_counts.items()) or "None"
+            for u in all_users:
+                rlabel = u.get("role") or "Learner"
+                role_counts[rlabel] = role_counts.get(rlabel, 0) + 1
+            lines.append("• Distribution: " + ", ".join(f"{r}: {c}" for r, c in sorted(role_counts.items(), key=lambda x: -x[1])))
             return {
-                "answer": (
-                    f"Total Learners: {len(pure) + len(dual)} of {len(all_users)} users.\n"
-                    f"• Pure Learner role ({len(pure)}): {pure_txt}\n"
-                    f"• Dual Role + Learner ({len(dual)}): {dual_txt}"
-                ),
+                "answer": "\n".join(lines),
                 "engine": "deterministic_backup",
                 "queued_action": None,
                 "ui_action": None,

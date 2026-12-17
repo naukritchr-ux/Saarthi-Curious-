@@ -160,28 +160,8 @@ export default function SaarthiDashboard({ adminId = null }) {
     return new Date().toISOString().slice(0, 10);
   }, []);
 
-  // Top Bar Actions State & Theme Persistence
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem("saarthi_theme");
-      if (saved) return saved === "dark";
-    } catch {}
-    return true; // Default dark theme
-  });
-
-  const toggleTheme = () => {
-    setIsDarkMode(prev => {
-      const next = !prev;
-      try {
-        localStorage.setItem("saarthi_theme", next ? "dark" : "light");
-      } catch {}
-      toast(next ? "Dark theme enabled" : "Light theme enabled", {
-        icon: next ? "🌙" : "☀️",
-        duration: 2500,
-      });
-      return next;
-    });
-  };
+  // Enforce light theme cleanly
+  const isDarkMode = false;
 
   useEffect(() => {
     if (!isDarkMode) {
@@ -1995,13 +1975,6 @@ export default function SaarthiDashboard({ adminId = null }) {
               <span>{googleStatus.connected ? "Google Synced" : "Sync Google Calendar"}</span>
             </button>
 
-            <button
-              className="top-action-btn"
-              title={isDarkMode ? "Switch to Light theme" : "Switch to Dark theme"}
-              onClick={toggleTheme}
-            >
-              {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
             <button
               className={`top-action-btn ${isNotificationsOpen ? "active" : ""}`}
               title="Notifications"
