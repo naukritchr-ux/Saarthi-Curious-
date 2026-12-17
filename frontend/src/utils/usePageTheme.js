@@ -1,21 +1,14 @@
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useCallback } from "react";
 
 export const GLOBAL_PAGE_THEME_KEY = "saarthi_lms_theme_v1";
-const THEME_SYNC_EVENT = "saarthi:theme-change";
-
-function readStoredTheme() {
-  return "light";
-}
 
 /**
- * Shared dual-theme hook that defaults to Light Studio across all tabs
- * when no preference is stored in localStorage.
+ * Shared theme hook locked strictly to Light mode across all tabs.
  */
 export function usePageTheme(
   storageKey = GLOBAL_PAGE_THEME_KEY,
   defaultMode = "light"
 ) {
-  const [themeMode] = useState("light");
 
   const setThemeMode = useCallback(() => {
     try {

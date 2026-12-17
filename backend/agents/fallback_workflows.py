@@ -977,6 +977,65 @@ def run_deterministic_command_fallback(
             "ui_action": {"open_approval_drawer": True},
         }
 
+    # Intent 0C: Reset Password for a User (Master Admin / Admin audited direct execution)
+    if "password" in low and any(w in low for w in ("reset", "change", "set", "update")):
+        from database import SessionLocal
+        from models import User
+        from auth import hash_password
+
+        session = db or SessionLocal()
+        try:
+            all_u = session.query(User).all()
+            target_u = None
+            email_m = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", q)
+            if email_m:
+                em = email_m.group(0).strip().lower()
+                target_u = next((u for u in all_u if (u.email or "").lower() == em), None)
+            if not target_u:
+                for u in sorted(all_u, key=lambda x: len((x.full_name or "").strip()), reverse=True):
+                    fn = (u.full_name or "").strip().lower()
+                    if fn and re.search(rf"\b{re.escape(fn)}\b", low):
+                        target_u = u
+                        break
+
+            pw_m = re.search(r"(?:to|password|pwd|pass)\s*(?:is|=|:)?\s*([^\s,;]+)$", q, re.IGNORECASE)
+            new_pw = pw_m.group(1).strip() if pw_m else None
+            if not target_u or not new_pw or len(new_pw) < 4:
+                return {
+                    "answer": (
+                        "To reset a user's password, specify the user and new password "
+                        "(e.g. `Reset password for rashesh.doshi@talentcorner.in to tchr123`), "
+                        "or click **Reset Password** in the User Directory menu."
+                    ),
+                    "engine": "deterministic_backup",
+                    "queued_action": None,
+                    "ui_action": None,
+                    "mutated": False,
+                }
+
+            target_u.password_hash = hash_password(new_pw)
+            session.commit()
+            return {
+                "answer": f"Reset password for **{target_u.full_name}** (`{target_u.email}`). They can now sign in with the updated password.",
+                "engine": "deterministic_backup",
+                "queued_action": None,
+                "ui_action": None,
+                "mutated": True,
+                "refresh_scope": "users",
+            }
+        except Exception as exc:
+            session.rollback()
+            return {
+                "answer": f"Could not reset password: {exc}",
+                "engine": "deterministic_backup",
+                "queued_action": None,
+                "ui_action": None,
+                "mutated": False,
+            }
+        finally:
+            if not db:
+                session.close()
+
     # Read-only Q&A queries from directory snapshot (used only when live LLM is unavailable)
     all_users = snap.get("all_users") or []
     is_read_query = any(
@@ -989,7 +1048,7 @@ def run_deterministic_command_fallback(
     )
 
     if is_read_query and not is_action_cmd and all_users:
-        if "learner" in low or "team leader" in low or "role" in low or "master admin" in low or "franchise" in low:
+        if "learner" in low or "team leader" in low or "role" in low or "master admin" in low or "franchise" in low or "user" in low:
             pure = [u for u in all_users if u.get("is_pure_learner")]
             dual = [u for u in all_users if u.get("has_learner_access") and not u.get("is_pure_learner")]
             tl_users = [u for u in all_users if u.get("role_id") == 3 or "team leader" in str(u.get("role", "")).lower()]

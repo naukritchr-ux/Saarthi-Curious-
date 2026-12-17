@@ -2191,6 +2191,155 @@ function ReactivateConfirmationModal({ isOpen, user, onClose, onConfirm, isLight
 }
 
 // ============================================================================
+// RESET PASSWORD MODAL (ADMIN & MASTER ADMIN ONLY)
+// ============================================================================
+function ResetPasswordModal({ user, onClose, onSuccess, isLight }) {
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  if (!user) return null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg("");
+    if (newPassword.trim().length < 4) {
+      setErrorMsg("Password must be at least 4 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMsg("Passwords do not match.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.post(`/users/${user.id}/reset-password`, {
+        new_password: newPassword.trim(),
+      });
+      onSuccess?.(user);
+      onClose();
+    } catch (err) {
+      setErrorMsg(
+        err?.response?.data?.detail || "Failed to reset password. Check permissions."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+    >
+      <form
+        onSubmit={handleSubmit}
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full max-w-md rounded-3xl p-6 space-y-5 relative ${
+          isLight
+            ? "bg-white border-2 border-[#DECFA8] shadow-2xl text-[#1C1917]"
+            : "bg-[#080C1C] border-2 border-amber-400/75 shadow-[0_0_50px_rgba(245,158,11,0.35)] text-white"
+        }`}
+      >
+        <div className={`flex items-center justify-between border-b pb-3.5 ${isLight ? "border-[#E5DEC9]" : "border-white/15"}`}>
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${isLight ? "bg-amber-600 text-white" : "vibe-btn-amber"}`}>
+              <KeyRound className="w-5 h-5" />
+            </div>
+            <div>
+              <span className={`text-[10px] font-black uppercase tracking-widest block ${isLight ? "text-amber-700" : "text-amber-300"}`}>
+                ADMIN &amp; MASTER ADMIN CONTROL
+              </span>
+              <h3 className={`text-lg font-black ${isLight ? "text-[#1C1917]" : "text-white"}`}>
+                Reset Password
+              </h3>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"}`}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className={`text-xs rounded-2xl p-3 border ${isLight ? "bg-[#FCF8EE] border-[#E5DEC9] text-[#44403C]" : "bg-[#0B1120] border-white/10 text-slate-200"}`}>
+          Setting new login password for <strong>{user.name}</strong> ({user.email}).
+        </div>
+
+        {errorMsg && (
+          <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+            {errorMsg}
+          </div>
+        )}
+
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className={`font-bold block mb-1 ${isLight ? "text-[#44403C]" : "text-slate-200"}`}>
+              New Password *
+            </label>
+            <input
+              type="password"
+              required
+              minLength={4}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Enter new password (min 4 chars)"
+              className={`w-full rounded-xl border px-3 py-2 font-semibold outline-none ${
+                isLight
+                  ? "bg-[#FCF8EE] border-[#DECFA8] text-[#1C1917] focus:border-amber-600"
+                  : "bg-[#070B18] border-white/20 text-white"
+              }`}
+            />
+          </div>
+          <div>
+            <label className={`font-bold block mb-1 ${isLight ? "text-[#44403C]" : "text-slate-200"}`}>
+              Confirm Password *
+            </label>
+            <input
+              type="password"
+              required
+              minLength={4}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
+              className={`w-full rounded-xl border px-3 py-2 font-semibold outline-none ${
+                isLight
+                  ? "bg-[#FCF8EE] border-[#DECFA8] text-[#1C1917] focus:border-amber-600"
+                  : "bg-[#070B18] border-white/20 text-white"
+              }`}
+            />
+          </div>
+        </div>
+
+        <div className={`flex justify-end gap-2.5 pt-2 border-t text-xs ${isLight ? "border-[#E5DEC9]" : "border-white/15"}`}>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`px-4 py-2 rounded-xl font-black cursor-pointer ${isLight ? "cream-dark-btn" : "vibe-btn-slate"}`}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className={`px-5 py-2 rounded-xl font-black cursor-pointer disabled:opacity-60 ${
+              isLight
+                ? "bg-gradient-to-b from-[#D97706] to-[#B45309] text-white shadow-sm"
+                : "vibe-btn-amber"
+            }`}
+          >
+            {saving ? "Resetting..." : "Confirm Reset Password"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// ============================================================================
 // 5. MAIN COMPONENT: Users & Access (UserAccessControl.jsx)
 // ============================================================================
 export default function UserAccessControl() {
@@ -2240,7 +2389,11 @@ export default function UserAccessControl() {
     actionType: "Deactivated",
   });
   const [reactivateModalUser, setReactivateModalUser] = useState(null);
+  const [resetPwdModalUser, setResetPwdModalUser] = useState(null);
   const [toast, setToast] = useState(null);
+
+  const actorRoleId = Number(localStorage.getItem("role_id") || 0);
+  const canResetPasswords = actorRoleId === 1 || actorRoleId === 2;
 
   const showToast = (msg) => {
     setToast(msg);
@@ -3914,19 +4067,19 @@ export default function UserAccessControl() {
 
                           {u.account_status === "Active" && (
                             <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuUserId(null);
-                                  showToast(
-                                    `Password reset link dispatched to ${u.email}.`
-                                  );
-                                }}
-                                className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
-                              >
-                                <KeyRound className={`w-3.5 h-3.5 ${isLight ? "text-amber-700" : "text-amber-300"}`} />
-                                <span>Reset Password</span>
-                              </button>
+                              {canResetPasswords && (actorRoleId === 1 || Number(u.role_id) !== 1) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuUserId(null);
+                                    setResetPwdModalUser(u);
+                                  }}
+                                  className={`w-full px-3.5 py-2 flex items-center gap-2 font-bold cursor-pointer ${isLight ? "hover:bg-[#F9F5EB]" : "hover:bg-white/10"}`}
+                                >
+                                  <KeyRound className={`w-3.5 h-3.5 ${isLight ? "text-amber-700" : "text-amber-300"}`} />
+                                  <span>Reset Password</span>
+                                </button>
+                              )}
 
                               <button
                                 type="button"
@@ -4048,8 +4201,21 @@ export default function UserAccessControl() {
           onForceLogout={(u) =>
             showToast(`⚡ Forced logout of all active sessions for ${u.name}!`)
           }
-          onResetPassword={(u) =>
-            showToast(`🔑 Password reset link dispatched to ${u.email}!`)
+          onResetPassword={(u) => {
+            if (!canResetPasswords || (actorRoleId !== 1 && Number(u?.role_id) === 1)) {
+              showToast("Only Admin / Master Admin can reset this account's password.");
+              return;
+            }
+            setResetPwdModalUser(u);
+          }}
+          isLight={isLight}
+        />
+
+        <ResetPasswordModal
+          user={resetPwdModalUser}
+          onClose={() => setResetPwdModalUser(null)}
+          onSuccess={(u) =>
+            showToast(`Password reset successfully for ${u.email}.`)
           }
           isLight={isLight}
         />

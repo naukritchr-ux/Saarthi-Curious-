@@ -1,5 +1,6 @@
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import Optional
@@ -741,6 +742,75 @@ def delete_user(
 
     return {
         "message": "User Deleted Successfully"
+    }
+
+
+class AdminResetPasswordPayload(BaseModel):
+    new_password: str
+
+
+@router.post("/users/{user_id}/reset-password")
+def admin_reset_user_password(
+    user_id: int,
+    payload: AdminResetPasswordPayload,
+    request: Request,
+    current_user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Reset a user's password directly. Restricted exclusively to Master Admin (1) and Admin (2)."""
+    current_user = db.query(User).filter(User.user_id == current_user_id).first()
+    if not current_user or current_user.role_id not in (1, 2):
+        raise HTTPException(
+            status_code=403,
+            detail="Only Master Admin and Admin can reset user passwords.",
+        )
+
+    target_user = db.query(User).filter(User.user_id == user_id).first()
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    if current_user.role_id == 2 and target_user.role_id == 1:
+        raise HTTPException(
+            status_code=403,
+            detail="Only Master Admin can reset a Master Admin password.",
+        )
+
+    new_pw = str(payload.new_password or "").strip()
+    if len(new_pw) < 4:
+        raise HTTPException(
+            status_code=400,
+            detail="New password must be at least 4 characters long.",
+        )
+    if len(new_pw.encode("utf-8")) > 72:
+        raise HTTPException(
+            status_code=400,
+            detail="New password cannot exceed 72 bytes.",
+        )
+
+    target_user.password_hash = hash_password(new_pw)
+    db.commit()
+    db.refresh(target_user)
+
+    create_audit_log(
+        db=db,
+        request=request,
+        actor_id=current_user.user_id,
+        actor_name=current_user.full_name,
+        action="password_reset",
+        entity_type="user",
+        entity_id=target_user.user_id,
+        message=f"Reset password for {target_user.full_name} ({target_user.email})",
+        metadata={
+            "target_user_id": int(target_user.user_id),
+            "target_email": target_user.email,
+            "reset_by_role": int(current_user.role_id),
+        },
+    )
+
+    return {
+        "message": f"Password reset successfully for {target_user.email}",
+        "user_id": target_user.user_id,
+        "email": target_user.email,
     }
 
 

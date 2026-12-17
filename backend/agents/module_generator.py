@@ -380,7 +380,10 @@ async def generate_module_kit(
                     "kit": kit.model_dump(),
                     "sources_used": sources_used or ["module_title"],
                 }
-            except Exception:
+            except Exception as exc:
+                err_low = str(exc).lower()
+                if "invalid_api_key" in err_low or "401" in err_low or "authenticationerror" in type(exc).__name__.lower():
+                    break
                 continue
 
     backup_kit = build_deterministic_module_kit(

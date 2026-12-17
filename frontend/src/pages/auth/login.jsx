@@ -31,8 +31,11 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState("login"); // 'login' | 'login-otp' | 'forgot' | 'forgot-otp'
   const [loginOtp, setLoginOtp] = useState("");
+  const [resetOtp, setResetOtp] = useState("");
+  const [newResetPassword, setNewResetPassword] = useState("");
+  const [confirmResetPassword, setConfirmResetPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [infoMsg, setInfoMsg] = useState("");
@@ -131,6 +134,70 @@ export default function LoginPage() {
     }
   };
 
+  const handleSendResetOtp = async (e) => {
+    e.preventDefault();
+    setError("");
+    setInfoMsg("");
+    if (!email.trim()) {
+      setError("Please enter your Admin or Master Admin email address.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await axios.post(`${API_BASE_URL}/send-otp`, { email: email.trim() });
+      setResetOtp("");
+      setNewResetPassword("");
+      setConfirmResetPassword("");
+      setMode("forgot-otp");
+      setInfoMsg(`A 6-digit password reset OTP has been sent to ${email.trim()}.`);
+    } catch (err) {
+      setError(
+        err?.response?.data?.detail ||
+          "Password reset is restricted to Admin and Master Admin accounts."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmPasswordReset = async (e) => {
+    e.preventDefault();
+    setError("");
+    setInfoMsg("");
+    if (resetOtp.length !== 6) {
+      setError("Please enter a valid 6-digit OTP.");
+      return;
+    }
+    if (newResetPassword.trim().length < 4) {
+      setError("New password must be at least 4 characters.");
+      return;
+    }
+    if (newResetPassword !== confirmResetPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await axios.post(`${API_BASE_URL}/reset-password`, {
+        email: email.trim(),
+        otp: resetOtp,
+        new_password: newResetPassword.trim(),
+      });
+      setMode("login");
+      setPassword("");
+      setResetOtp("");
+      setNewResetPassword("");
+      setConfirmResetPassword("");
+      setInfoMsg("Password reset successful! Sign in with your new password.");
+    } catch (err) {
+      setError(
+        err?.response?.data?.detail || "Invalid or expired OTP code."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleResendLoginOtp = async () => {
     setError("");
     setInfoMsg("");
@@ -218,12 +285,13 @@ export default function LoginPage() {
           <div className="w-full max-w-md rounded-2xl bg-[#FFFEFC] border border-[#D9C3A8] shadow-[0_8px_24px_rgba(116,84,52,0.06)] p-6 sm:p-8 space-y-6">
             {/* Header */}
             <div className="space-y-2">
-              {mode === "login-otp" && (
+              {mode !== "login" && (
                 <button
                   type="button"
                   onClick={() => {
                     setMode("login");
                     setLoginOtp("");
+                    setResetOtp("");
                     setError("");
                     setInfoMsg("");
                   }}
@@ -239,19 +307,27 @@ export default function LoginPage() {
                 <span>
                   {mode === "login-otp"
                     ? "Two-Factor Verification"
-                    : "Authorized Access"}
+                    : mode === "forgot" || mode === "forgot-otp"
+                      ? "Admin & Master Admin Recovery"
+                      : "Authorized Access"}
                 </span>
               </span>
 
               <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#2B1D12] tracking-tight">
                 {mode === "login-otp"
                   ? "Verify Security Code"
-                  : "Access Your Account"}
+                  : mode === "forgot" || mode === "forgot-otp"
+                    ? "Reset Admin Password"
+                    : "Access Your Account"}
               </h1>
               <p className="text-xs sm:text-[13px] text-[#786350] font-medium">
                 {mode === "login-otp"
                   ? `Enter the 6-digit OTP sent to ${email.trim()}`
-                  : "Sign in with your authorized credentials to enter the learning portal."}
+                  : mode === "forgot"
+                    ? "Self-service OTP reset is available for Admin & Master Admin accounts."
+                    : mode === "forgot-otp"
+                      ? `Enter the 6-digit reset OTP sent to ${email.trim()} and choose a new password.`
+                      : "Sign in with your authorized credentials to enter the learning portal."}
               </p>
             </div>
 
@@ -305,11 +381,11 @@ export default function LoginPage() {
                   </label>
                   <button
                     type="button"
-                    onClick={() =>
-                      setInfoMsg(
-                        "Contact your Master Admin or L&D Lead to reset your portal password."
-                      )
-                    }
+                    onClick={() => {
+                      setError("");
+                      setInfoMsg("");
+                      setMode("forgot");
+                    }}
                     className="text-[11.5px] font-bold text-[#8C5E35] hover:text-[#6B4423] hover:underline cursor-pointer"
                   >
                     Forgot password?
@@ -362,7 +438,7 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
-            ) : (
+            ) : mode === "login-otp" ? (
               <form onSubmit={handleVerifyLoginOtp} className="space-y-4">
                 <div className="space-y-1.5">
                   <label
@@ -414,6 +490,93 @@ export default function LoginPage() {
                   className="w-full py-2.5 rounded-xl bg-[#F7F0E6] hover:bg-[#EFE4D4] border border-[#DFCEBA] text-[#7A512B] text-xs font-bold cursor-pointer transition disabled:opacity-60"
                 >
                   Resend OTP Code
+                </button>
+              </form>
+            ) : null}
+
+            {mode === "forgot" && (
+              <form onSubmit={handleSendResetOtp} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="reset-email"
+                    className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#5C4633] block"
+                  >
+                    Admin / Master Admin Email
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#A08469] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="reset-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="admin@company.com"
+                      className="w-full rounded-xl bg-[#FCF9F5] border border-[#DFCEBA] focus:border-[#8C5E35] focus:bg-white focus:ring-2 focus:ring-[#8C5E35]/15 pl-10 pr-4 py-3 text-sm font-medium text-[#2C1E14] placeholder:text-[#AE9882] outline-none transition"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-2 py-3.5 rounded-xl bg-[#8C5E35] hover:bg-[#754C29] text-white text-xs font-extrabold uppercase tracking-[0.16em] inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
+                >
+                  {loading ? "Sending OTP..." : "Send Reset OTP"}
+                </button>
+              </form>
+            )}
+
+            {mode === "forgot-otp" && (
+              <form onSubmit={handleConfirmPasswordReset} className="space-y-3.5">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#5C4633] block">
+                    6-Digit Reset OTP
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={resetOtp}
+                    onChange={(e) => setResetOtp(e.target.value.replace(/\D/g, ""))}
+                    placeholder="••••••"
+                    className="w-full rounded-xl bg-[#FCF9F5] border border-[#DFCEBA] focus:border-[#8C5E35] px-4 py-2.5 text-center font-mono text-base tracking-[0.35em] font-bold text-[#2C1E14] outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#5C4633] block">
+                    New Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={4}
+                    value={newResetPassword}
+                    onChange={(e) => setNewResetPassword(e.target.value)}
+                    placeholder="Minimum 4 characters"
+                    className="w-full rounded-xl bg-[#FCF9F5] border border-[#DFCEBA] focus:border-[#8C5E35] px-4 py-2.5 text-sm font-medium text-[#2C1E14] outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#5C4633] block">
+                    Confirm New Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={4}
+                    value={confirmResetPassword}
+                    onChange={(e) => setConfirmResetPassword(e.target.value)}
+                    placeholder="Confirm new password"
+                    className="w-full rounded-xl bg-[#FCF9F5] border border-[#DFCEBA] focus:border-[#8C5E35] px-4 py-2.5 text-sm font-medium text-[#2C1E14] outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-2 py-3.5 rounded-xl bg-[#8C5E35] hover:bg-[#754C29] text-white text-xs font-extrabold uppercase tracking-[0.16em] inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
+                >
+                  {loading ? "Resetting Password..." : "Update Password"}
                 </button>
               </form>
             )}

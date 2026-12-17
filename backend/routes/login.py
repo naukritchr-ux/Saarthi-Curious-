@@ -111,12 +111,15 @@ def resend_login_otp(
 
 
 @router.post("/send-otp")
-def send_otp(request: SendOTPRequest, db: Session = Depends(get_db)):
-    """Send OTP to user's email for password reset"""
+def send_otp(
+    request: SendOTPRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """Send OTP to Admin / Master Admin email for password reset"""
     print(f"\n{'=' * 60}\nSEND OTP REQUEST\n{'=' * 60}")
 
-    # Check if user exists
-    user = db.query(User).filter(User.email.ilike(request.email)).first()
+    user = db.query(User).filter(User.email.ilike(request.email.strip())).first()
 
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -124,18 +127,17 @@ def send_otp(request: SendOTPRequest, db: Session = Depends(get_db)):
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is inactive. Contact administrator.")
 
-    # Generate and store OTP
-    otp = generate_otp()
-    store_otp(request.email, otp, "reset_password")
+    if user.role_id not in (1, 2):
+        raise HTTPException(
+            status_code=403,
+            detail="Self-service password reset is restricted to Admin and Master Admin. Contact your administrator.",
+        )
 
-    # Send OTP email
-    try:
-        send_otp_email(request.email, otp)
-        print(f"OTP dispatched to {request.email}")
-        return {"message": "OTP sent successfully"}
-    except Exception as e:
-        print(f"FAILED TO SEND OTP EMAIL: {repr(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+    otp = generate_otp()
+    store_otp(user.email, otp, "reset_password")
+    background_tasks.add_task(send_otp_email, user.email, otp)
+    print(f"Queued reset OTP email for {user.email}")
+    return {"message": "OTP sent successfully"}
 
 
 @router.post("/verify-otp")
@@ -171,10 +173,16 @@ def reset_password(request: ResetPasswordRequest, db: Session = Depends(get_db))
         raise HTTPException(status_code=400, detail="Invalid or expired OTP")
 
     # Find user
-    user = db.query(User).filter(User.email.ilike(request.email)).first()
+    user = db.query(User).filter(User.email.ilike(request.email.strip())).first()
 
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+
+    if user.role_id not in (1, 2):
+        raise HTTPException(
+            status_code=403,
+            detail="Password reset is restricted to Admin and Master Admin.",
+        )
 
     # Hash new password
     new_password_hash = hash_password(request.new_password)

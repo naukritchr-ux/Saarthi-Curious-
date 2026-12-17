@@ -1219,6 +1219,137 @@ function UserAccessTimelineDrawer({
 }
 
 // ============================================================================
+// RESET PASSWORD MODAL (ADMIN & MASTER ADMIN ONLY)
+// ============================================================================
+function InactiveResetPasswordModal({ user, onClose, onSuccess }) {
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  if (!user) return null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg("");
+    if (newPassword.trim().length < 4) {
+      setErrorMsg("Password must be at least 4 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMsg("Passwords do not match.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const token =
+        localStorage.getItem("access_token") || localStorage.getItem("token");
+      await axios.post(
+        `${API_BASE_URL}/users/${user.id}/reset-password`,
+        { new_password: newPassword.trim() },
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+      onSuccess?.(user);
+      onClose();
+    } catch (err) {
+      setErrorMsg(
+        err?.response?.data?.detail || "Failed to reset password. Check permissions."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+    >
+      <form
+        onSubmit={handleSubmit}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-3xl p-6 space-y-4 bg-white border-2 border-[#DECFA8] shadow-2xl text-[#1C1917]"
+      >
+        <div className="flex items-center justify-between border-b border-[#E5DEC9] pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center">
+              <KeyRound className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-amber-700 block">
+                ADMIN &amp; MASTER ADMIN CONTROL
+              </span>
+              <h3 className="text-base font-black">Reset Password</h3>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-xl bg-[#F4EFE4] flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <p className="text-xs text-[#44403C]">
+          Set a new password for <strong>{user.name}</strong> ({user.email}).
+        </p>
+
+        {errorMsg && (
+          <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+            {errorMsg}
+          </div>
+        )}
+
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="font-bold block mb-1">New Password *</label>
+            <input
+              type="password"
+              required
+              minLength={4}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Enter new password (min 4 chars)"
+              className="w-full rounded-xl border border-[#DECFA8] bg-[#FCF8EE] px-3 py-2 font-semibold outline-none focus:border-amber-600"
+            />
+          </div>
+          <div>
+            <label className="font-bold block mb-1">Confirm Password *</label>
+            <input
+              type="password"
+              required
+              minLength={4}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
+              className="w-full rounded-xl border border-[#DECFA8] bg-[#FCF8EE] px-3 py-2 font-semibold outline-none focus:border-amber-600"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-[#E5DEC9] text-xs">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl font-black bg-[#F4EFE4] cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2 rounded-xl font-black bg-amber-600 hover:bg-amber-700 text-white cursor-pointer disabled:opacity-60"
+          >
+            {saving ? "Resetting..." : "Confirm Reset Password"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// ============================================================================
 // 4. MAIN PAGE COMPONENT: UserAccessControl.jsx
 // ============================================================================
 export default function UserAccessControl() {
@@ -1271,7 +1402,11 @@ export default function UserAccessControl() {
     actionType: "Inactive",
   });
   const [drawerUserId, setDrawerUserId] = useState(null);
+  const [resetPwdModalUser, setResetPwdModalUser] = useState(null);
   const [toast, setToast] = useState(null);
+
+  const actorRoleId = Number(localStorage.getItem("role_id") || 0);
+  const canResetPasswords = actorRoleId === 1 || actorRoleId === 2;
 
   const showToast = (msg) => {
     setToast(msg);
@@ -2548,19 +2683,19 @@ export default function UserAccessControl() {
                                   <span>View Activity Timeline</span>
                                 </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuUserId(null);
-                                    showToast(
-                                      `🔑 Password reset link dispatched to ${u.email}!`
-                                    );
-                                  }}
-                                  className="w-full px-3.5 py-2 hover:bg-white/10 flex items-center gap-2 font-bold cursor-pointer"
-                                >
-                                  <KeyRound className="w-3.5 h-3.5 text-amber-300" />
-                                  <span>Reset Password</span>
-                                </button>
+                                {canResetPasswords && (actorRoleId === 1 || Number(u.role_id) !== 1) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuUserId(null);
+                                      setResetPwdModalUser(u);
+                                    }}
+                                    className="w-full px-3.5 py-2 hover:bg-white/10 flex items-center gap-2 font-bold cursor-pointer"
+                                  >
+                                    <KeyRound className="w-3.5 h-3.5 text-amber-300" />
+                                    <span>Reset Password</span>
+                                  </button>
+                                )}
 
                                 <button
                                   type="button"
@@ -2631,12 +2766,24 @@ export default function UserAccessControl() {
           onForceLogout={(u) =>
             showToast(`⚡ Forced logout of all active sessions for ${u.name}!`)
           }
-          onResetPassword={(u) =>
-            showToast(`🔑 Password reset link dispatched to ${u.email}!`)
-          }
+          onResetPassword={(u) => {
+            if (!canResetPasswords || (actorRoleId !== 1 && Number(u?.role_id) === 1)) {
+              showToast("Only Admin / Master Admin can reset this password.");
+              return;
+            }
+            setResetPwdModalUser(u);
+          }}
           onUpdateExpiry={handleUpdateExpiry}
           onApproveReactivation={(u) =>
             handleActivateUsers([u], "Approved Reactivation Request")
+          }
+        />
+
+        <InactiveResetPasswordModal
+          user={resetPwdModalUser}
+          onClose={() => setResetPwdModalUser(null)}
+          onSuccess={(u) =>
+            showToast(`Password reset successfully for ${u.email}.`)
           }
         />
       </div>
