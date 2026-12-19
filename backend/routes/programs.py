@@ -1857,27 +1857,24 @@ def get_program(
                             for qi, q in enumerate(raw_qs)
                         ],
                     }
-                    mid = vr.get("module_id")
-                    if mid is not None and int(mid) in module_by_id:
-                        module_by_id[int(mid)]["quizzes"].append(quiz_obj)
-                    else:
-                        modules_payload.append({
-                            "id": f"vault-{vr['id']}",
-                            "title": vr["title"],
-                            "description": f"Personal {diff_label} Assessment assigned exclusively to you ({vr.get('topic') or program.name}).",
-                            "module_order": 900 + unscoped_idx,
-                            "is_personal": True,
-                            "difficulty": vr.get("difficulty", "hard"),
-                            "vault_quiz_id": str(vr["id"]),
-                            "best_score": vr.get("best_score"),
-                            "videos": [],
-                            "quizzes": [quiz_obj],
-                            "written_lessons": [],
-                            "assignments": [],
-                            "surveys": [],
-                            "curos": 25,
-                        })
-                        unscoped_idx += 1
+                    modules_payload.append({
+                        "id": f"vault-{vr['id']}",
+                        "module_id": vr.get("module_id"),
+                        "title": vr["title"],
+                        "description": f"Personal {diff_label} Assessment assigned exclusively to you ({vr.get('topic') or program.name}).",
+                        "module_order": 900 + unscoped_idx,
+                        "is_personal": True,
+                        "difficulty": vr.get("difficulty", "hard"),
+                        "vault_quiz_id": str(vr["id"]),
+                        "best_score": vr.get("best_score"),
+                        "videos": [],
+                        "quizzes": [quiz_obj],
+                        "written_lessons": [],
+                        "assignments": [],
+                        "surveys": [],
+                        "curos": 25,
+                    })
+                    unscoped_idx += 1
         except Exception as ve:
             print(f"[get_program vault merge notice] {ve}")
 

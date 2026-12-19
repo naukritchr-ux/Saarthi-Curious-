@@ -175,8 +175,8 @@ def generate_personal_assessment(
         f"1. Generate EXACTLY {target_count} original, high-craft multiple-choice questions strictly grounded in the video's syllabus.\n"
         "2. Match the realistic, thoughtful, mentoring style of the Reference Module Quiz (when provided), without repeating it.\n"
         "3. Tailor EVERY question genuinely to the assigned difficulty tier (EASY vs MEDIUM vs HARD).\n"
-        "4. Write 4 balanced, believable options of similar length — NO silly or obviously fake distractors like 'skip everything'.\n"
-        "5. Distribute correct_index evenly across 0, 1, 2, and 3 (never default to 0).\n"
+        "4. Write 4 balanced, believable options of similar length — NO silly or obviously fake distractors like 'skip everything'. Do NOT add 'A.', 'B.', 'C.', 'D.' prefixes to option strings.\n"
+        "5. ALWAYS set correct_index to the index of the genuinely BEST answer according to the video (our code will shuffle options afterwards so focus 100% on correctness, NOT index cycling).\n"
         "6. Every explanation must teach the learner *why* the right answer reflects the video's lesson and cite the MM:SS timestamp.\n"
         "7. Ensure every learner receives unique questions distinct from avoid_questions.\n"
         "Output ONLY valid JSON matching the requested schema."
@@ -194,6 +194,26 @@ def generate_personal_assessment(
         f"VIDEO KNOWLEDGE BASE:\n{json.dumps(compact_knowledge)}"
     )
 
+    def _post_process_assessment(
+        result: GeneratedPersonalAssessment,
+    ) -> GeneratedPersonalAssessment:
+        import random
+        import re
+
+        rng = random.Random(
+            f"{learner_profile.get('user_id', '')}:{difficulty}:{target_count}"
+        )
+        prefix_re = re.compile(r"^[A-Da-d][\.\)\:]\s*")
+        for q in result.questions:
+            cleaned_opts = [prefix_re.sub("", str(o).strip()) for o in q.options]
+            orig_correct = max(0, min(len(cleaned_opts) - 1, int(q.correct_index)))
+            order = list(range(len(cleaned_opts)))
+            rng.shuffle(order)
+            q.options = [cleaned_opts[i] for i in order]
+            q.correct_index = order.index(orig_correct)
+        result.difficulty = difficulty
+        return result
+
     errors: List[str] = []
 
     # --- Tier 1: Groq Multi-Model Failover ---
@@ -204,7 +224,7 @@ def generate_personal_assessment(
             try:
                 resp = groq_client.chat.completions.create(
                     model=model_name,
-                    temperature=0.65,
+                    temperature=0.5,
                     max_tokens=5000,
                     response_format={"type": "json_object"},
                     messages=[
@@ -215,9 +235,8 @@ def generate_personal_assessment(
                 result = GeneratedPersonalAssessment.model_validate_json(
                     resp.choices[0].message.content
                 )
-                result.difficulty = difficulty
                 result.generator_engine = f"groq:{model_name}"
-                return result
+                return _post_process_assessment(result)
             except Exception as exc:
                 low = str(exc).lower()
                 if "401" in low or "invalid_api_key" in low or "invalid api key" in low:
@@ -248,9 +267,8 @@ def generate_personal_assessment(
                     ),
                 )
                 result = GeneratedPersonalAssessment.model_validate_json(g_resp.text)
-                result.difficulty = difficulty
                 result.generator_engine = f"gemini:{g_model}"
-                return result
+                return _post_process_assessment(result)
             except Exception as exc:
                 low = str(exc).lower()
                 if "api_key_invalid" in low or "api key not valid" in low or "401" in low:

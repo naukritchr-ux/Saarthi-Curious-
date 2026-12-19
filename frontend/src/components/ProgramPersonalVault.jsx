@@ -132,7 +132,7 @@ export default function ProgramPersonalVault({
       if (alsoAssign) {
         await api.post(`/api/video-ai/vault/${editingItem.id}/assign`, payload);
         onShowToast?.(
-          `Verified & assigned "${editingItem.title}" to ${editingItem.learner_name}!`
+          `Assigned "${editingItem.title}" to ${editingItem.learner_name}!`
         );
       } else {
         await api.put(`/api/video-ai/vault/${editingItem.id}`, payload);
@@ -345,7 +345,7 @@ export default function ProgramPersonalVault({
                       className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
                     >
                       <UserCheck className="h-3 w-3" />
-                      <span>Verify &amp; Assign</span>
+                      <span>Assign</span>
                     </button>
                   )}
 
@@ -561,7 +561,7 @@ export default function ProgramPersonalVault({
                   <CheckCircle2 className="h-4 w-4" />
                   <span>
                     {editingItem.status === "draft"
-                      ? "Verify & Assign"
+                      ? "Assign"
                       : "Save & Keep Assigned"}
                   </span>
                 </button>

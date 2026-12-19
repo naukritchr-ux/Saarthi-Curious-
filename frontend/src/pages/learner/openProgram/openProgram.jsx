@@ -183,9 +183,46 @@ const OpenProgram = () => {
     progress?.completed === true && Number(progress?.progress) === 100;
   const certificateUnlocked =
     programCompleted || programMilestones?.certificate_unlocked === true;
-  const personalAssessments = (program?.modules || []).filter(
-    (m) => m.is_personal || String(m.id).startsWith("vault-")
-  );
+  const personalAssessments = (() => {
+    const collected = [];
+    const seenKeys = new Set();
+    (program?.modules || []).forEach((m) => {
+      const modIsPersonal = Boolean(m.is_personal || String(m.id).startsWith("vault-"));
+      if (modIsPersonal) {
+        const quizItem = m.content?.[0] || null;
+        const key = String(m.vault_quiz_id || quizItem?.vault_quiz_id || m.id);
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          collected.push({
+            id: m.id,
+            title: m.title || quizItem?.title || "Personal Assessment",
+            difficulty: m.difficulty || quizItem?.difficulty || "adaptive",
+            best_score: m.best_score ?? quizItem?.best_score ?? null,
+            module: m,
+            quizItem,
+          });
+        }
+        return;
+      }
+      (m.content || []).forEach((c) => {
+        if (c.is_personal || String(c.id || "").startsWith("vault-")) {
+          const key = String(c.vault_quiz_id || c.id);
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            collected.push({
+              id: c.id,
+              title: c.title || "Personal Assessment",
+              difficulty: c.difficulty || "adaptive",
+              best_score: c.best_score ?? null,
+              module: m,
+              quizItem: c,
+            });
+          }
+        }
+      });
+    });
+    return collected;
+  })();
 
   const buildContentProgressMap = (transformedProgram, moduleProgressData) => {
     const map = {};
@@ -1624,20 +1661,20 @@ const OpenProgram = () => {
 
                   {personalAssessments.length > 0 ? (
                     <div className="space-y-4">
-                      {personalAssessments.map((pm) => {
-                        const quizItem = pm.content?.[0] || null;
+                      {personalAssessments.map((pa) => {
+                        const quizItem = pa.quizItem || null;
                         const passMark = Number(quizItem?.passing_percentage ?? 75);
-                        const rawBest = pm.best_score ?? quizItem?.best_score ?? null;
+                        const rawBest = pa.best_score ?? quizItem?.best_score ?? null;
                         const hasPassed =
                           rawBest !== null && Number(rawBest) >= passMark;
                         const difficultyLabel = String(
-                          pm.difficulty || quizItem?.difficulty || "adaptive"
+                          pa.difficulty || quizItem?.difficulty || "adaptive"
                         ).toUpperCase();
                         const questionCount = quizItem?.questions?.length || 0;
 
                         return (
                           <div
-                            key={pm.id}
+                            key={pa.id}
                             className={`rounded-2xl p-5 border ${
                               isLight
                                 ? "bg-[#FAF5EA] border-[#D8C7A8]"
@@ -1660,7 +1697,7 @@ const OpenProgram = () => {
                                     isLight ? "text-slate-900" : "text-[#FFFDF8]"
                                   }`}
                                 >
-                                  {pm.title || "Personal Assessment"}
+                                  {pa.title || "Personal Assessment"}
                                 </h4>
                                 <p
                                   className={`text-xs mt-0.5 ${
@@ -1693,9 +1730,9 @@ const OpenProgram = () => {
                                   onClick={() => {
                                     setExpandedModules((prev) => ({
                                       ...prev,
-                                      [pm.id]: true,
+                                      [pa.module.id]: true,
                                     }));
-                                    setSelectedModule(pm);
+                                    setSelectedModule(pa.module);
                                     setSelectedContent(quizItem);
                                     window.scrollTo({ top: 0, behavior: "smooth" });
                                   }}
