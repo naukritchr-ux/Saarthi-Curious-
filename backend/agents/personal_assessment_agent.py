@@ -92,6 +92,7 @@ def generate_personal_assessment(
     custom_focus: Optional[str] = None,
     reference_quiz_questions: Optional[List[Dict[str, Any]]] = None,
     avoid_questions: Optional[List[str]] = None,
+    allow_fallback: bool = True,
 ) -> GeneratedPersonalAssessment:
     """
     Agent 2: Genuine LLM assessment designer.
@@ -278,6 +279,37 @@ def generate_personal_assessment(
                 continue
     else:
         errors.append("GEMINI_API_KEY is not set")
+
+    if allow_fallback:
+        from .fallback_quiz_generator import generate_fallback_quiz
+
+        fb = generate_fallback_quiz(
+            video_knowledge=video_knowledge,
+            learner_profile=learner_profile,
+            difficulty=difficulty,
+            num_questions=target_count,
+            avoid_questions=avoid_questions,
+        )
+        return GeneratedPersonalAssessment(
+            title=fb.title,
+            difficulty=fb.difficulty,
+            personalization_reason=fb.personalization_reason,
+            focus_topics=fb.focus_topics,
+            passing_score_pct=fb.passing_score_pct,
+            questions=[
+                PersonalizedQuestion(
+                    question=q.question,
+                    question_type=q.question_type,
+                    options=q.options,
+                    correct_index=q.correct_index,
+                    explanation=q.explanation,
+                    concept_tested=q.concept_tested,
+                    timestamp_ref=q.timestamp_ref,
+                )
+                for q in fb.questions
+            ],
+            generator_engine=fb.generator_engine,
+        )
 
     raise AIProviderUnavailableError(
         "Real AI quiz generation requires a valid API key ("

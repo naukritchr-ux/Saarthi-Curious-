@@ -781,6 +781,116 @@ def generate_personal_assessment_from_video(
 
 
 # ============================================================================
+# ENDPOINT 3B: SMART FALLBACK QUIZ GENERATOR (EASY / MEDIUM / HARD)
+# ============================================================================
+class GenerateFallbackRequest(BaseModel):
+    video_id: int
+    target_user_ids: List[int] = Field(min_length=1)
+    difficulty: str = "auto"  # 'auto' | 'easy' | 'medium' | 'hard'
+    num_questions: int = Field(default=10, ge=3, le=15)
+    save_mode: str = "preview"  # 'draft' | 'assigned' | 'preview'
+
+
+@router.post("/generate-fallback-test")
+def generate_fallback_assessment_from_video(
+    req: GenerateFallbackRequest,
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user),
+):
+    from agents.fallback_quiz_generator import generate_fallback_quiz
+
+    current_user = _require_user(db, current_user_id)
+    if current_user.role_id not in ADMIN_ROLES:
+        raise HTTPException(
+            status_code=403,
+            detail="Only Admins/Trainers can trigger fallback quiz generation.",
+        )
+
+    kb_row = db.execute(
+        text("SELECT * FROM public.video_knowledge_base WHERE video_id = :vid"),
+        {"vid": req.video_id},
+    ).mappings().first()
+    if not kb_row:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No stored video knowledge found for video #{req.video_id}.",
+        )
+
+    kb_dict = dict(kb_row)
+    pid = kb_dict.get("program_id")
+    mid = kb_dict.get("module_id")
+    batch_key = str(uuid.uuid4())
+    effective_mode = req.save_mode if req.save_mode in ("draft", "assigned", "preview") else "preview"
+    avoid_questions: List[str] = []
+    results = []
+
+    for uid in dict.fromkeys(req.target_user_ids):
+        profile = _load_learner_profile(db, int(uid), program_id=pid, module_id=mid)
+        if not profile:
+            continue
+
+        resolved_diff = calibrate_difficulty(
+            avg_quiz_score=profile["avg_quiz_score"],
+            completed_modules=profile["completed_modules"],
+            total_modules=profile["total_modules"],
+            completed_program=profile["completed_program"],
+            requested_difficulty=req.difficulty,
+        )
+        fb = generate_fallback_quiz(
+            video_knowledge=kb_dict,
+            learner_profile=profile,
+            difficulty=resolved_diff,
+            num_questions=req.num_questions,
+            avoid_questions=avoid_questions,
+        )
+        fb_dict = fb.model_dump()
+        clean_qs = _normalize_vault_questions_from_any(fb_dict["questions"])
+        avoid_questions.extend(q["question"] for q in clean_qs if q.get("question"))
+
+        saved_quiz_id = None
+        if effective_mode in ("draft", "assigned"):
+            saved_quiz_id = _insert_vault_quiz(
+                db,
+                target_user_id=int(uid),
+                created_by=current_user.user_id,
+                program_id=pid,
+                module_id=mid,
+                batch_key=batch_key,
+                title=fb_dict["title"],
+                topic=kb_dict.get("title") or fb_dict["title"],
+                difficulty=fb_dict["difficulty"],
+                questions=clean_qs,
+                passing_score=fb_dict["passing_score_pct"],
+                time_limit_mins=fb_dict["time_limit_mins"],
+                source_video_id=req.video_id,
+                knowledge_id=kb_dict["id"],
+                status=effective_mode,
+            )
+            db.commit()
+
+        results.append(
+            {
+                "user_id": int(uid),
+                "learner_name": profile["name"],
+                "saved_vault_quiz_id": saved_quiz_id,
+                "status": effective_mode,
+                "assessment": {
+                    **fb_dict,
+                    "questions": clean_qs,
+                },
+            }
+        )
+
+    return {
+        "video_id": req.video_id,
+        "knowledge_id": kb_dict["id"],
+        "save_mode": effective_mode,
+        "generated_count": len(results),
+        "results": results,
+    }
+
+
+# ============================================================================
 # ENDPOINT 4: ADMIN VERIFY, EDIT & ASSIGN TO LEARNERS
 # ============================================================================
 @router.post("/assign-personal-test")
