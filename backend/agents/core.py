@@ -646,6 +646,103 @@ def _build_pydantic_agent(model_override: Optional[str] = None) -> Optional[Any]
         ctx.deps.queued_action_holder["action"] = card
         return {"queued": True, "action_id": card["id"], "title": title}
 
+    @agent.tool
+    def generate_video_personal_assessment(
+        ctx: RunContext[AgentDeps],
+        video_id: int,
+        target_user_id: int,
+        difficulty: str = "auto",
+        num_questions: int = 10,
+        custom_focus: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Agent 2 Tool: Generate a video-grounded personalized assessment draft from stored video_knowledge_base and queue it for Admin approval."""
+        from sqlalchemy import text
+        from .personal_assessment_agent import generate_personal_assessment
+        from routes.video_assessment_ai import _load_module_reference_quiz
+        from services.video_knowledge_agent import AIProviderUnavailableError
+
+        if not ctx.deps.db:
+            return {"error": "Database session unavailable."}
+
+        kb_row = ctx.deps.db.execute(
+            text(
+                "SELECT * FROM public.video_knowledge_base "
+                "WHERE video_id = :vid AND status = 'ready' "
+                "  AND source_engine NOT LIKE 'deterministic%'"
+            ),
+            {"vid": int(video_id)},
+        ).mappings().first()
+        if not kb_row:
+            return {
+                "error": f"Video #{video_id} has not been analyzed by a real AI model yet. Configure GEMINI_API_KEY or a valid GROQ_API_KEY first."
+            }
+
+        u_row = ctx.deps.db.execute(
+            text(
+                "SELECT user_id, full_name, email FROM public.users WHERE user_id = :uid"
+            ),
+            {"uid": int(target_user_id)},
+        ).mappings().first()
+        if not u_row:
+            return {"error": f"User #{target_user_id} not found."}
+
+        kb_dict = dict(kb_row)
+        ref_qs = _load_module_reference_quiz(ctx.deps.db, kb_dict.get("module_id"))
+        profile = {
+            "user_id": int(u_row["user_id"]),
+            "name": u_row["full_name"] or f"Learner #{target_user_id}",
+            "avg_quiz_score": None,
+            "completed_modules": 0,
+        }
+        try:
+            assessment = generate_personal_assessment(
+                video_knowledge=kb_dict,
+                learner_profile=profile,
+                num_questions=max(3, min(15, int(num_questions or 10))),
+                requested_difficulty=difficulty,
+                custom_focus=custom_focus,
+                reference_quiz_questions=ref_qs,
+            )
+        except AIProviderUnavailableError as exc:
+            return {"error": str(exc)}
+        qs = [
+            {
+                "id": f"pvq-{i + 1}",
+                "question": q.question,
+                "options": q.options,
+                "correctIndex": q.correct_index,
+                "explanation": f"[{q.timestamp_ref}] {q.explanation}",
+                "timestamp_ref": q.timestamp_ref,
+            }
+            for i, q in enumerate(assessment.questions)
+        ]
+        card = ctx.deps.gate.queue_tier3_action(
+            action_type="assign_personal_quiz",
+            summary=f"Assign {assessment.difficulty.upper()} video-grounded assessment '{assessment.title}' ({len(qs)} Qs) to {profile['name']}.",
+            payload={
+                "target_user_id": int(target_user_id),
+                "target_name": profile["name"],
+                "target_email": u_row["email"],
+                "program_id": kb_dict.get("program_id"),
+                "module_id": kb_dict.get("module_id"),
+                "created_by": int(ctx.deps.actor_id) if str(ctx.deps.actor_id or "").isdigit() else None,
+                "title": assessment.title,
+                "topic": kb_dict.get("title") or assessment.title,
+                "difficulty": assessment.difficulty,
+                "passing_score": assessment.passing_score_pct,
+                "time_limit_mins": 15 if assessment.difficulty == "hard" else 10,
+                "questions": qs,
+            },
+            diff_preview={
+                "before": f"{profile['name']} Personal Vault: Pending assignment",
+                "after": f"{assessment.difficulty.upper()} ({len(qs)} Qs) grounded in video #{video_id}",
+            },
+            requested_by=ctx.deps.actor_id,
+            engine_source="ai",
+        )
+        ctx.deps.queued_action_holder["action"] = card
+        return {"queued": True, "action_id": card["id"], "title": assessment.title, "difficulty": assessment.difficulty}
+
     return agent
 
 

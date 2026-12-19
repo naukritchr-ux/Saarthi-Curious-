@@ -27,8 +27,13 @@ const AllAssignmentsPage = () => {
   const fetchAssignments = async () => {
     try {
       const response = await api.get(`/learner/available-quizzes/${userId}`);
-      // Map API response to component format
-      const mappedAssignments = response.data.map(quiz => ({
+      // Map API response to component format (exclude Application Checks & Retention Quizzes from learner dashboard)
+      const mappedAssignments = (Array.isArray(response.data) ? response.data : [])
+        .filter(
+          (quiz) =>
+            quiz.type !== "application_check" && quiz.type !== "retention_quiz"
+        )
+        .map(quiz => ({
         ...quiz,
         questions_count: quiz.type === "retention_quiz" ? 5 : 3,
         days_since_start: quiz.days_since_completion || 0,
@@ -95,7 +100,7 @@ const AllAssignmentsPage = () => {
             All Assignments
           </h1>
           <p className="text-[#4F4679]">
-            View your retention quizzes and application checks
+            View your personal assessments
           </p>
         </div>
 

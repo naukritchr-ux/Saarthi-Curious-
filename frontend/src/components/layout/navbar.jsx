@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Search,
   Menu,
   User,
   Settings,
@@ -60,35 +59,24 @@ const Navbar = ({ onMenuToggle }) => {
 
   return (
     <header className="relative z-50 flex h-16 items-center justify-between border-b border-[#D9CFE8]/20 bg-[#1E1B4B] px-3 sm:px-4 lg:px-6">
-      <button
-        type="button"
-        onClick={onMenuToggle}
-        aria-label="Open navigation"
-        className="mr-2 rounded-lg p-2 text-[#EDE3F5] transition hover:bg-[#2F264D] md:hidden"
-      >
-        <Menu size={20} />
-      </button>
+      <div className="flex items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={onMenuToggle}
+          aria-label="Open navigation"
+          className="rounded-lg p-2 text-[#EDE3F5] transition hover:bg-[#2F264D] md:hidden"
+        >
+          <Menu size={20} />
+        </button>
 
-      {/* Logo */}
-      <div className="flex h-10 w-14 shrink-0 items-center">
-        <img
-          src="/sclogonav.png"
-          alt="Saarthi Curious Logo"
-          className="w-full h-full object-contain"
-        />
-      </div>
-
-      {/* Search Bar */}
-      <div className="relative mx-2 hidden max-w-96 flex-1 sm:mx-4 sm:block sm:w-80 lg:w-96">
-        <Search
-          size={18}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-[#EDE3F5] pointer-events-none"
-        />
-        <input
-          type="text"
-          placeholder="Search programs, videos, quizzes..."
-          className="w-full bg-[#2F264D] border border-[#7B6A9A] rounded-lg py-2 pl-10 pr-4 text-[#F1ECF7] placeholder:text-[#B8A7D6] text-sm focus:outline-none focus:border-[#693C83] focus:ring-2 focus:ring-[#693C83]/30 transition-all duration-200"
-        />
+        {/* Logo */}
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 shadow-md ring-1 ring-white/80">
+          <img
+            src="/Saarthi%20Curious%20Educational%20Emblem.png"
+            alt="Saarthi Curious Logo"
+            className="h-full w-full object-contain brightness-[1.03] contrast-[1.06] mix-blend-multiply"
+          />
+        </div>
       </div>
 
       {/* Right Section */}

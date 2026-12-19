@@ -4,6 +4,8 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import MainLayout from "../../layout/mainLayout";
 import api from "../../utils/axios";
 import ModuleAiGeneratorBar from "../../components/ModuleAiGeneratorBar";
+import ModuleVideoAiPanel from "../../components/ModuleVideoAiPanel";
+import ProgramPersonalVault from "../../components/ProgramPersonalVault";
 import ThemeToggleButton from "../../components/ui/ThemeToggleButton";
 import { usePageTheme } from "../../utils/usePageTheme";
 import darkStudyBgAsset from "../../assets/Dark Academic Study Background.png";
@@ -2315,14 +2317,14 @@ function ModuleEditorStudio({
                   isLight ? "text-stone-900" : "text-white"
                 }`}
               >
-                Multi-Quiz &amp; Hybrid Candidate Studio
+                Module Quiz Studio
               </h3>
               <p
                 className={`text-[11px] ${
                   isLight ? "text-stone-600" : "text-slate-300"
                 }`}
               >
-                Edit existing assessments, add new quizzes without overwriting prior ones, or target specific candidates.
+                Edit existing assessments or add new standard quizzes without overwriting prior ones.
               </p>
             </div>
           </div>
@@ -2339,21 +2341,6 @@ function ModuleEditorStudio({
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Quiz</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleStartHybridQuiz}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                isCreatingNewQuiz && quizKind === "hybrid"
-                  ? "digi-btn-amber"
-                  : isLight
-                  ? "digi-btn-outline border-amber-400 text-amber-900"
-                  : "digi-btn-outline border-amber-400/50 text-amber-200"
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Hybrid Quiz (Candidates)</span>
             </button>
 
             <button
@@ -2811,6 +2798,27 @@ function ModuleEditorStudio({
           </button>
         </div>
       </section>
+
+      {/* =====================================================================
+          STACK PANEL 5: 2-AGENT VIDEO KNOWLEDGE & PERSONAL ASSESSMENT STUDIO
+      ===================================================================== */}
+      {draft.video?.id && (
+        <ModuleVideoAiPanel
+          variant="panel"
+          videoId={draft.video.id}
+          moduleId={moduleData.id}
+          programId={programId}
+          videoUrl={draft.video?.url || ""}
+          lessonTitle={draft.video?.title || draft.title || ""}
+          isLight={isLight}
+          onAssessmentAssigned={(data) => {
+            onShowToast?.(
+              `Verified & assigned ${data.assigned_count} personal assessment(s) from the module video.`
+            );
+            onRefreshBackend?.();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -2860,6 +2868,7 @@ export default function ProgramDetail() {
   // Track completed quizzes (keyed by moduleId:quizId and moduleId)
   const [completedQuizzes, setCompletedQuizzes] = useState({});
   const [previewResource, setPreviewResource] = useState(null);
+  const [vaultRefreshToken, setVaultRefreshToken] = useState(0);
   const [toast, setToast] = useState(null);
 
   const showToast = (msg) => {
@@ -3737,22 +3746,6 @@ export default function ProgramDetail() {
                               {totalQuizCount} {totalQuizCount === 1 ? "Quiz" : "Quizzes"} ({totalQQuestions} Qs)
                             </span>
                           </span>
-                          {hybridCount > 0 && (
-                            <span
-                              className={
-                                isLight
-                                  ? "px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 inline-flex items-center gap-1"
-                                  : "px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-300/60 text-amber-200 inline-flex items-center gap-1"
-                              }
-                            >
-                              <Users
-                                className={`w-3 h-3 ${
-                                  isLight ? "text-amber-700" : "text-amber-300"
-                                }`}
-                              />
-                              <span>{hybridCount} Hybrid</span>
-                            </span>
-                          )}
                           {resCount > 0 && (
                             <span
                               className={
@@ -4092,16 +4085,6 @@ export default function ProgramDetail() {
                           />
                           <span>New Quiz</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openQuizStudio(activeModule.id, "create-hybrid")
-                          }
-                          className="digi-btn-amber px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          <span>Hybrid Quiz (Candidates)</span>
-                        </button>
                       </div>
                     )}
                   </div>
@@ -4280,6 +4263,50 @@ export default function ProgramDetail() {
                     })}
                   </div>
                 </section>
+
+                {/* Admin AI Avatar Trigger + Module Personal Assessment Vault */}
+                {isAdmin && activeModule.video?.id && (
+                  <>
+                    <ModuleVideoAiPanel
+                      variant="trigger"
+                      videoId={activeModule.video.id}
+                      moduleId={activeModule.id}
+                      programId={id || program?.id}
+                      videoUrl={activeModule.video?.url || ""}
+                      lessonTitle={activeModule.video?.title || activeModule.title || ""}
+                      isLight={isLight}
+                      onAssessmentAssigned={(data) => {
+                        setVaultRefreshToken((t) => t + 1);
+                        if (data?.action === "draft_saved") {
+                          showToast(
+                            `Saved ${data.count} draft assessment(s) to this module's Vault.`
+                          );
+                        } else {
+                          showToast(
+                            `Verified & assigned ${data?.assigned_count || 0} personal assessment(s)!`
+                          );
+                        }
+                        refreshProgramFromBackend?.();
+                      }}
+                      onViewVault={() => {
+                        setTimeout(() => {
+                          document
+                            .getElementById(`module-vault-${activeModule.id}`)
+                            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }, 80);
+                      }}
+                    />
+
+                    <ProgramPersonalVault
+                      programId={id || program?.id}
+                      moduleId={activeModule.id}
+                      sectionId={`module-vault-${activeModule.id}`}
+                      refreshToken={vaultRefreshToken}
+                      isLight={isLight}
+                      onShowToast={showToast}
+                    />
+                  </>
+                )}
 
                 {/* Attached Study Content Strip */}
                 {(activeModule.resources?.length || 0) > 0 && (

@@ -116,7 +116,7 @@ def send_otp(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
-    """Send OTP to Admin / Master Admin email for password reset"""
+    """Send OTP to any active user's registered email for self-service password reset"""
     print(f"\n{'=' * 60}\nSEND OTP REQUEST\n{'=' * 60}")
 
     user = db.query(User).filter(User.email.ilike(request.email.strip())).first()
@@ -126,12 +126,6 @@ def send_otp(
 
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is inactive. Contact administrator.")
-
-    if user.role_id not in (1, 2):
-        raise HTTPException(
-            status_code=403,
-            detail="Self-service password reset is restricted to Admin and Master Admin. Contact your administrator.",
-        )
 
     otp = generate_otp()
     store_otp(user.email, otp, "reset_password")
@@ -177,12 +171,6 @@ def reset_password(request: ResetPasswordRequest, db: Session = Depends(get_db))
 
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-
-    if user.role_id not in (1, 2):
-        raise HTTPException(
-            status_code=403,
-            detail="Password reset is restricted to Admin and Master Admin.",
-        )
 
     # Hash new password
     new_password_hash = hash_password(request.new_password)

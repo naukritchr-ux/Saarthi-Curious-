@@ -2696,6 +2696,8 @@ def get_program_milestones(
             "days_since_completion": 0,
             "retention_quiz": None,
             "application_checks": [],
+            "certificate_unlocked": False,
+            "certificate": None,
         }
 
     # ==========================================
@@ -2867,6 +2869,49 @@ def get_program_milestones(
 })
 
     # ==========================================
+    # CERTIFICATE (Unlocked immediately on 100% program completion)
+    # ==========================================
+
+    certificate_obj = (
+        db.query(Certificate)
+        .filter(
+            Certificate.user_id == user_id,
+            Certificate.program_id == program_id,
+        )
+        .first()
+    )
+
+    if not certificate_obj and progress.completed and progress.completed_percentage == 100:
+        try:
+            generated_cert = _check_and_generate_certificate(user_id, program_id, db)
+            db.commit()
+            certificate_obj = generated_cert or (
+                db.query(Certificate)
+                .filter(
+                    Certificate.user_id == user_id,
+                    Certificate.program_id == program_id,
+                )
+                .first()
+            )
+        except Exception as cert_err:
+            db.rollback()
+            print(f"Certificate auto-generation notice for user {user_id}, program {program_id}: {cert_err}")
+
+    certificate_payload = (
+        {
+            "id": certificate_obj.id,
+            "certificate_number": certificate_obj.certificate_number,
+            "recipient_name": certificate_obj.recipient_name,
+            "program_name": certificate_obj.program_name,
+            "completion_date": certificate_obj.completion_date,
+            "issued_at": certificate_obj.issued_at,
+            "download_url": f"/certificates/{certificate_obj.id}/file",
+        }
+        if certificate_obj
+        else None
+    )
+
+    # ==========================================
     # RETURN
     # ==========================================
 
@@ -2877,6 +2922,8 @@ def get_program_milestones(
         "days_since_completion": days_since_completion,
         "retention_quiz": retention_result,
         "application_checks": application_results,
+        "certificate_unlocked": True,
+        "certificate": certificate_payload,
     }
 
 @router.get("/all-quizzes/{user_id}")
@@ -3529,52 +3576,10 @@ def _check_and_generate_certificate(user_id: int, program_id: int, db: Session):
         and program_progress.completed is True
         and program_progress.completed_percentage == 100
     ):
-        return
+        return None
 
-    retention_quiz = (
-        db.query(RetentionQuiz)
-        .filter(RetentionQuiz.program_id == program_id)
-        .first()
-    )
-    latest_retention_attempt = (
-        db.query(RetentionQuizAttempt)
-        .filter(
-            RetentionQuizAttempt.user_id == user_id,
-            RetentionQuizAttempt.retention_quiz_id == retention_quiz.id,
-        )
-        .order_by(RetentionQuizAttempt.attempted_at.desc())
-        .first()
-        if retention_quiz
-        else None
-    )
-    retention_completed = (
-        retention_quiz is not None
-        and latest_retention_attempt is not None
-        and latest_retention_attempt.passed is True
-    )
-
-    application_checks = (
-        db.query(ApplicationCheck)
-        .filter(ApplicationCheck.program_id == program_id)
-        .all()
-    )
-    all_application_checks_approved = all(
-        db.query(UserApplicationCheckProgress)
-        .filter(
-            UserApplicationCheckProgress.user_id == user_id,
-            UserApplicationCheckProgress.program_id == program_id,
-            UserApplicationCheckProgress.application_check_id
-            == application_check.id,
-            UserApplicationCheckProgress.status == "Approved",
-        )
-        .first()
-        is not None
-        for application_check in application_checks
-    )
-
-    if not retention_completed or not all_application_checks_approved:
-        return
-
+    # Certificate unlocks immediately once all program modules & quizzes are completed
+    # (no waiting for Retention Quiz or Application Checks 1/2/3).
     existing_certificate = (
         db.query(Certificate)
         .filter(
@@ -3589,7 +3594,7 @@ def _check_and_generate_certificate(user_id: int, program_id: int, db: Session):
             f"CERT-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}-"
             f"{uuid4().hex[:8].upper()}"
         )
-        completion_date = program_progress.completed_at
+        completion_date = program_progress.completed_at or datetime.utcnow()
 
         certificate_service = CertificateService()
         pdf_bytes = certificate_service.generate_certificate(
@@ -3620,17 +3625,20 @@ def _check_and_generate_certificate(user_id: int, program_id: int, db: Session):
             issued_at=datetime.utcnow(),
         )
         db.add(certificate)
+        db.flush()
 
         print("==========================================")
         print("CERTIFICATE GENERATED SUCCESSFULLY")
         print("Certificate Number:", certificate_number)
         print("Certificate Path:", certificate_path)
         print("==========================================")
+        return certificate
     else:
         print(
             f"Certificate already exists: "
             f"{existing_certificate.certificate_number}"
         )
+        return existing_certificate
 
 
 def update_program_progress_after_module_completion(

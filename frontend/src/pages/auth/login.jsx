@@ -153,7 +153,7 @@ export default function LoginPage() {
     } catch (err) {
       setError(
         err?.response?.data?.detail ||
-          "Password reset is restricted to Admin and Master Admin accounts."
+          "Unable to send reset OTP. Please check your registered email."
       );
     } finally {
       setLoading(false);
@@ -308,7 +308,7 @@ export default function LoginPage() {
                   {mode === "login-otp"
                     ? "Two-Factor Verification"
                     : mode === "forgot" || mode === "forgot-otp"
-                      ? "Admin & Master Admin Recovery"
+                      ? "Self-Service Recovery"
                       : "Authorized Access"}
                 </span>
               </span>
@@ -317,14 +317,14 @@ export default function LoginPage() {
                 {mode === "login-otp"
                   ? "Verify Security Code"
                   : mode === "forgot" || mode === "forgot-otp"
-                    ? "Reset Admin Password"
+                    ? "Reset Your Password"
                     : "Access Your Account"}
               </h1>
               <p className="text-xs sm:text-[13px] text-[#786350] font-medium">
                 {mode === "login-otp"
                   ? `Enter the 6-digit OTP sent to ${email.trim()}`
                   : mode === "forgot"
-                    ? "Self-service OTP reset is available for Admin & Master Admin accounts."
+                    ? "Enter your registered email to receive a 6-digit password reset OTP."
                     : mode === "forgot-otp"
                       ? `Enter the 6-digit reset OTP sent to ${email.trim()} and choose a new password.`
                       : "Sign in with your authorized credentials to enter the learning portal."}
@@ -501,7 +501,7 @@ export default function LoginPage() {
                     htmlFor="reset-email"
                     className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#5C4633] block"
                   >
-                    Admin / Master Admin Email
+                    Registered Email Address
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-[#A08469] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -511,7 +511,7 @@ export default function LoginPage() {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="admin@company.com"
+                      placeholder="name@company.com"
                       className="w-full rounded-xl bg-[#FCF9F5] border border-[#DFCEBA] focus:border-[#8C5E35] focus:bg-white focus:ring-2 focus:ring-[#8C5E35]/15 pl-10 pr-4 py-3 text-sm font-medium text-[#2C1E14] placeholder:text-[#AE9882] outline-none transition"
                     />
                   </div>

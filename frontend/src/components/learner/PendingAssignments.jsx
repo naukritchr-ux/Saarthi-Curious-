@@ -23,11 +23,16 @@ const PendingAssignments = ({ userId, compact = false }) => {
 
   const fetchPendingAssignments = async () => {
     try {
-      // Use all-quizzes endpoint to get available retention quizzes and application checks
+      // Use available-quizzes endpoint (exclude Application Checks & Retention Quizzes from learner dashboard)
       const response = await api.get(`/learner/available-quizzes/${userId}`);
 
       // Map API response to component format
-      const mappedAssignments = response.data.map(quiz => ({
+      const mappedAssignments = (Array.isArray(response.data) ? response.data : [])
+        .filter(
+          (quiz) =>
+            quiz.type !== "application_check" && quiz.type !== "retention_quiz"
+        )
+        .map(quiz => ({
         ...quiz,
         questions_count: quiz.type === "retention_quiz" ? 5 : 3, // Default question count
         days_since_start: quiz.days_since_completion || 0,

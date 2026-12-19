@@ -4,11 +4,13 @@ import {
   MapPin,
   Calendar,
   User,
-  Badge,
   Users,
   ShieldCheck,
   Building2,
   Clock,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import api from "../../utils/axios";
@@ -29,6 +31,55 @@ const Profile = () => {
   const [profileData, setProfileData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwSuccess, setPwSuccess] = useState("");
+
+  const handleChangeOwnPassword = async (e) => {
+    e.preventDefault();
+    setPwError("");
+    setPwSuccess("");
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPwError("All password fields are required.");
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPwError("New password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError("New password and confirmation do not match.");
+      return;
+    }
+    if (currentPassword === newPassword) {
+      setPwError("New password must be different from your current password.");
+      return;
+    }
+
+    try {
+      setPwLoading(true);
+      const res = await api.post("/change-password", {
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setPwSuccess(res.data?.message || "Password updated successfully.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      setPwError(
+        err.response?.data?.detail || "Failed to update password. Please verify your current password."
+      );
+    } finally {
+      setPwLoading(false);
+    }
+  };
 
   useEffect(() => {
     const fetchProfileData = async () => {
@@ -345,6 +396,104 @@ const Profile = () => {
                 >
                   Connect Personal Google Calendar
                 </button>
+              </div>
+
+              {/* Change My Password Card */}
+              <div className="bg-white rounded-2xl shadow-sm border border-[#E5DDF0] p-6">
+                <div className="flex items-center gap-3 mb-2">
+                  <KeyRound size={24} className="text-purple-600" />
+                  <h3 className="text-lg font-bold text-[#1E1B4B]">
+                    Change My Password
+                  </h3>
+                </div>
+                <p className="text-sm text-[#7C6A9A] mb-4">
+                  Update the password for your own account. Admins and Master Admins can also reset user passwords from User Management.
+                </p>
+
+                {pwError && (
+                  <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                    {pwError}
+                  </div>
+                )}
+                {pwSuccess && (
+                  <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+                    {pwSuccess}
+                  </div>
+                )}
+
+                <form onSubmit={handleChangeOwnPassword} className="space-y-3 max-w-md">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wide text-[#7C6A9A] mb-1">
+                      Current Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showCurrentPassword ? "text" : "password"}
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="Enter current password"
+                        className="w-full rounded-lg border border-[#E5DDF0] px-3 py-2 pr-10 text-sm text-[#1E1B4B] focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPassword((prev) => !prev)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7C6A9A] hover:text-[#1E1B4B]"
+                        aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
+                      >
+                        {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wide text-[#7C6A9A] mb-1">
+                      New Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showNewPassword ? "text" : "password"}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Minimum 6 characters"
+                        minLength={6}
+                        className="w-full rounded-lg border border-[#E5DDF0] px-3 py-2 pr-10 text-sm text-[#1E1B4B] focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((prev) => !prev)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7C6A9A] hover:text-[#1E1B4B]"
+                        aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                      >
+                        {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wide text-[#7C6A9A] mb-1">
+                      Confirm New Password
+                    </label>
+                    <input
+                      type={showNewPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter new password"
+                      minLength={6}
+                      className="w-full rounded-lg border border-[#E5DDF0] px-3 py-2 text-sm text-[#1E1B4B] focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      required
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={pwLoading}
+                    className="bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white font-medium px-4 py-2 rounded transition-colors"
+                  >
+                    {pwLoading ? "Updating..." : "Update Password"}
+                  </button>
+                </form>
               </div>
             </div>
           </div>

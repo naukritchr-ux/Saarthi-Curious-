@@ -1817,68 +1817,15 @@ def get_program(
             module_by_id = {int(m["id"]): m for m in modules_payload if str(m["id"]).isdigit()}
 
             if viewer_is_admin:
-                admin_rows = db.execute(
-                    text(
-                        "SELECT pv.id, pv.target_user_id, pv.module_id, pv.batch_key, pv.title, pv.topic, "
-                        "       pv.difficulty, pv.questions, pv.passing_score, pv.time_limit_mins, "
-                        "       u.full_name AS target_name, u.email AS target_email "
-                        "FROM personal_vault_quizzes pv "
-                        "JOIN users u ON u.user_id = pv.target_user_id "
-                        "WHERE pv.program_id = :pid OR pv.program_id IS NULL "
-                        "ORDER BY pv.created_at ASC"
-                    ),
-                    {"pid": int(program_id)},
-                ).mappings().all()
-
-                grouped_hybrid = {}
-                for ar in admin_rows:
-                    gkey = str(ar.get("batch_key") or ar["id"])
-                    if gkey not in grouped_hybrid:
-                        raw_qs = ar.get("questions") or []
-                        if isinstance(raw_qs, str):
-                            raw_qs = _json.loads(raw_qs)
-                        grouped_hybrid[gkey] = {
-                            "id": f"hybrid-{gkey}",
-                            "batch_key": gkey,
-                            "vault_quiz_id": str(ar["id"]),
-                            "module_id": ar.get("module_id"),
-                            "title": ar["title"],
-                            "topic": ar.get("topic"),
-                            "difficulty": ar.get("difficulty") or "medium",
-                            "type": "hybrid_candidate",
-                            "quiz_mode": "hybrid",
-                            "passing_percentage": ar.get("passing_score") or 70,
-                            "time_limit_mins": ar.get("time_limit_mins") or 10,
-                            "target_users": [],
-                            "questions": [
-                                {
-                                    "id": q.get("id") or f"vq-{qi + 1}",
-                                    "question": q.get("question", ""),
-                                    "options": q.get("options", []),
-                                    "correctIndex": q.get("correctIndex", 0),
-                                    "explanation": q.get("explanation", ""),
-                                }
-                                for qi, q in enumerate(raw_qs)
-                            ],
-                        }
-                    grouped_hybrid[gkey]["target_users"].append({
-                        "user_id": ar["target_user_id"],
-                        "full_name": ar.get("target_name") or ar.get("target_email"),
-                        "email": ar.get("target_email"),
-                    })
-
-                for h_item in grouped_hybrid.values():
-                    mid = h_item.get("module_id")
-                    if mid is not None and int(mid) in module_by_id:
-                        module_by_id[int(mid)]["quizzes"].append(h_item)
-                    elif modules_payload:
-                        modules_payload[0]["quizzes"].append(h_item)
+                # Admin manages Personal Assessments / Drafts exclusively in the dedicated
+                # Personal Assessment Vault section outside the modules grid (not mixed as Hybrid quizzes).
+                pass
             else:
                 vault_rows = db.execute(
                     text(
                         "SELECT id, module_id, batch_key, title, topic, difficulty, questions, passing_score, time_limit_mins, best_score "
                         "FROM personal_vault_quizzes "
-                        "WHERE target_user_id = :uid AND (program_id IS NULL OR program_id = :pid) "
+                        "WHERE target_user_id = :uid AND status != 'draft' AND (program_id IS NULL OR program_id = :pid) "
                         "ORDER BY created_at ASC"
                     ),
                     {"uid": int(current_user_id), "pid": int(program_id)},

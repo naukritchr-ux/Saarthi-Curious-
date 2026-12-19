@@ -15,8 +15,6 @@ import {
   Zap,
   ChevronDown,
   ChevronUp,
-  Hourglass,
-  XCircle,
   Target,
   Layers,
 } from "lucide-react";
@@ -182,14 +180,12 @@ const OpenProgram = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const programCompleted =
-    progress?.completed === true && progress?.progress === 100;
-  const retentionCompleted =
-    programMilestones?.retention_quiz?.is_completed === true;
-  const applicationChecksCompleted = (
-    programMilestones?.application_checks || []
-  ).every((check) => (check.status || "").toLowerCase() === "approved");
+    progress?.completed === true && Number(progress?.progress) === 100;
   const certificateUnlocked =
-    programCompleted && retentionCompleted && applicationChecksCompleted;
+    programCompleted || programMilestones?.certificate_unlocked === true;
+  const personalAssessments = (program?.modules || []).filter(
+    (m) => m.is_personal || String(m.id).startsWith("vault-")
+  );
 
   const buildContentProgressMap = (transformedProgram, moduleProgressData) => {
     const map = {};
@@ -1090,7 +1086,13 @@ const OpenProgram = () => {
                 </div>
 
                 <div className="space-y-2 max-h-[calc(100vh-360px)] overflow-y-auto pr-1">
-                  {program.modules?.map((module, index) => {
+                  {program.modules
+                    ?.filter(
+                      (module) =>
+                        !module.is_personal &&
+                        !String(module.id).startsWith("vault-")
+                    )
+                    .map((module, index) => {
                     const status = getModuleStatus(module.id);
                     const cardClass = getModuleCardClass(module);
                     const isExpanded = expandedModules[module.id];
@@ -1599,60 +1601,82 @@ const OpenProgram = () => {
                   </div>
                 )}
 
-                {/* LEARNING MILESTONES SECTION */}
-                {programMilestones?.program_completed && (
-                  <div
-                    className={`mt-10 pt-8 border-t ${
-                      isLight ? "border-[#D8C7A8]" : "border-[#E2BA62]/25"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-5">
-                      <Zap
-                        className={`w-5 h-5 ${
-                          isLight ? "text-[#78350F]" : "text-[#F6DC93]"
-                        }`}
-                      />
-                      <h3
-                        className={`font-classical text-xl font-bold ${
-                          isLight ? "text-slate-900" : "text-[#FFFDF8]"
-                        }`}
-                      >
-                        Learning Milestones
-                      </h3>
-                    </div>
+                {/* PERSONAL ASSESSMENT SECTION (Replaces Retention Quiz above Certificate) */}
+                <div
+                  className={`mt-10 pt-8 border-t ${
+                    isLight ? "border-[#D8C7A8]" : "border-[#E2BA62]/25"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-5">
+                    <Target
+                      className={`w-5 h-5 ${
+                        isLight ? "text-[#78350F]" : "text-[#F6DC93]"
+                      }`}
+                    />
+                    <h3
+                      className={`font-classical text-xl font-bold ${
+                        isLight ? "text-slate-900" : "text-[#FFFDF8]"
+                      }`}
+                    >
+                      Personal Assessment
+                    </h3>
+                  </div>
 
+                  {personalAssessments.length > 0 ? (
                     <div className="space-y-4">
-                      {/* Retention Quiz Milestone */}
-                      {programMilestones.retention_quiz && (
-                        <div
-                          className={`rounded-2xl p-5 border ${
-                            isLight
-                              ? "bg-[#FAF5EA] border-[#D8C7A8]"
-                              : "bg-[#111629] border-white/15"
-                          }`}
-                        >
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div>
-                              <h4
-                                className={`text-base font-bold ${
-                                  isLight ? "text-slate-900" : "text-[#FFFDF8]"
-                                }`}
-                              >
-                                {programMilestones.retention_quiz.title ||
-                                  "Retention Quiz"}
-                              </h4>
-                              <p
-                                className={`text-xs mt-0.5 ${
-                                  isLight ? "text-stone-600" : "text-[#A8A090]"
-                                }`}
-                              >
-                                {programMilestones.retention_quiz.required_days} days
-                                after program completion
-                              </p>
-                            </div>
-                            <div>
-                              {programMilestones.retention_quiz.is_completed ? (
-                                <div className="flex items-center gap-2">
+                      {personalAssessments.map((pm) => {
+                        const quizItem = pm.content?.[0] || null;
+                        const passMark = Number(quizItem?.passing_percentage ?? 75);
+                        const rawBest = pm.best_score ?? quizItem?.best_score ?? null;
+                        const hasPassed =
+                          rawBest !== null && Number(rawBest) >= passMark;
+                        const difficultyLabel = String(
+                          pm.difficulty || quizItem?.difficulty || "adaptive"
+                        ).toUpperCase();
+                        const questionCount = quizItem?.questions?.length || 0;
+
+                        return (
+                          <div
+                            key={pm.id}
+                            className={`rounded-2xl p-5 border ${
+                              isLight
+                                ? "bg-[#FAF5EA] border-[#D8C7A8]"
+                                : "bg-[#111629] border-white/15"
+                            }`}
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                              <div className="min-w-0">
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider mb-1.5 border ${
+                                    isLight
+                                      ? "bg-amber-100/80 text-[#78350F] border-amber-300"
+                                      : "bg-amber-500/15 text-[#F6DC93] border-amber-400/35"
+                                  }`}
+                                >
+                                  Personal Quiz · {difficultyLabel}
+                                </span>
+                                <h4
+                                  className={`text-base font-bold ${
+                                    isLight ? "text-slate-900" : "text-[#FFFDF8]"
+                                  }`}
+                                >
+                                  {pm.title || "Personal Assessment"}
+                                </h4>
+                                <p
+                                  className={`text-xs mt-0.5 ${
+                                    isLight ? "text-stone-600" : "text-[#A8A090]"
+                                  }`}
+                                >
+                                  {questionCount > 0
+                                    ? `${questionCount} questions`
+                                    : "Personalized questions"}
+                                  {quizItem?.duration ? ` • ${quizItem.duration}` : ""}
+                                  {rawBest !== null ? ` • Best Score: ${Math.round(Number(rawBest))}%` : ""}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                {hasPassed && (
                                   <span
                                     className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border ${
                                       isLight
@@ -1661,238 +1685,59 @@ const OpenProgram = () => {
                                     }`}
                                   >
                                     <CheckCircle className="w-4 h-4" />
-                                    Completed
+                                    Completed ({Math.round(Number(rawBest))}%)
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      navigate(
-                                        `/retention-quiz/${programMilestones.retention_quiz.id}/result?user_id=${userId}`
-                                      )
-                                    }
-                                    className={`inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                                      isLight
-                                        ? "bg-[#78350F] hover:bg-[#5E280A] text-amber-100"
-                                        : "bg-[#F6DC93] hover:bg-[#e5c97a] text-[#100C06]"
-                                    }`}
-                                  >
-                                    View Result
-                                  </button>
-                                </div>
-                              ) : programMilestones.retention_quiz.can_reattempt ? (
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      navigate(
-                                        `/retention-quiz/${programMilestones.retention_quiz.id}?user_id=${userId}`
-                                      )
-                                    }
-                                    className={`inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                                      isLight
-                                        ? "bg-[#78350F] hover:bg-[#5E280A] text-amber-100"
-                                        : "bg-[#F6DC93] text-[#100C06]"
-                                    }`}
-                                  >
-                                    Reattempt Quiz
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      navigate(
-                                        `/retention-quiz/${programMilestones.retention_quiz.id}/result?user_id=${userId}`
-                                      )
-                                    }
-                                    className={`inline-flex items-center justify-center rounded-xl border px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                                      isLight
-                                        ? "border-[#78350F] text-[#78350F] hover:bg-amber-50"
-                                        : "border-[#E2BA62] text-[#F6DC93] hover:bg-white/5"
-                                    }`}
-                                  >
-                                    View Result
-                                  </button>
-                                </div>
-                              ) : programMilestones.retention_quiz.is_unlocked ? (
+                                )}
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    navigate(
-                                      `/retention-quiz/${programMilestones.retention_quiz.id}?user_id=${userId}`
-                                    )
-                                  }
+                                  onClick={() => {
+                                    setExpandedModules((prev) => ({
+                                      ...prev,
+                                      [pm.id]: true,
+                                    }));
+                                    setSelectedModule(pm);
+                                    setSelectedContent(quizItem);
+                                    window.scrollTo({ top: 0, behavior: "smooth" });
+                                  }}
                                   className={`inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
                                     isLight
                                       ? "bg-[#78350F] hover:bg-[#5E280A] text-amber-100"
                                       : "bg-gradient-to-r from-[#D4AF37] to-[#F6DC93] text-[#100C06]"
                                   }`}
                                 >
-                                  Start Retention Quiz
+                                  {hasPassed ? "Open Assessment" : "Start Assessment"}
                                 </button>
-                              ) : (
-                                <span
-                                  className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border ${
-                                    isLight
-                                      ? "bg-[#FFFDF9] border-[#D8C7A8] text-stone-600"
-                                      : "bg-[#0B0F1C] border-white/15 text-[#A8A090]"
-                                  }`}
-                                >
-                                  <Lock className="w-4 h-4" />
-                                  Unlocks in{" "}
-                                  {programMilestones.retention_quiz.days_remaining} days
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Application Checks Milestones */}
-                      {programMilestones.application_checks &&
-                        programMilestones.application_checks.map((check) => {
-                          const statusLower = (check.status || "").toLowerCase();
-                          return (
-                            <div
-                              key={check.id}
-                              className={`rounded-2xl p-5 border ${
-                                isLight
-                                  ? "bg-[#FAF5EA] border-[#D8C7A8]"
-                                  : "bg-[#111629] border-white/15"
-                              }`}
-                            >
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <div>
-                                  <h4
-                                    className={`text-base font-bold ${
-                                      isLight ? "text-slate-900" : "text-[#FFFDF8]"
-                                    }`}
-                                  >
-                                    {check.title ||
-                                      `Application Check ${check.check_number}`}
-                                  </h4>
-                                  <p
-                                    className={`text-xs mt-0.5 ${
-                                      isLight ? "text-stone-600" : "text-[#A8A090]"
-                                    }`}
-                                  >
-                                    {check.required_days} days after program completion
-                                  </p>
-                                </div>
-                                <div>
-                                  {statusLower === "completed" ||
-                                  statusLower === "approved" ? (
-                                    <div className="flex items-center gap-2">
-                                      <span
-                                        className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border ${
-                                          isLight
-                                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                            : "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
-                                        }`}
-                                      >
-                                        <CheckCircle className="w-4 h-4" />
-                                        {check.status}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          navigate(
-                                            `/learner/application-check/${check.id}/result?user_id=${userId}`
-                                          )
-                                        }
-                                        className={`inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                                          isLight
-                                            ? "bg-[#78350F] hover:bg-[#5E280A] text-amber-100"
-                                            : "bg-[#F6DC93] text-[#100C06]"
-                                        }`}
-                                      >
-                                        View Result
-                                      </button>
-                                    </div>
-                                  ) : statusLower === "rejected" ? (
-                                    <div className="flex flex-col items-end gap-2">
-                                      <span className="inline-flex items-center gap-1.5 text-rose-600 text-xs font-bold bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-200">
-                                        <XCircle className="w-4 h-4" />
-                                        Rejected
-                                      </span>
-                                      {check.review_comment && (
-                                        <div className="max-w-md bg-rose-50 border border-rose-200 rounded-xl px-4 py-3">
-                                          <p className="text-xs font-bold text-rose-700 mb-1">
-                                            Admin Feedback
-                                          </p>
-                                          <p className="text-sm text-rose-600">
-                                            {check.review_comment}
-                                          </p>
-                                        </div>
-                                      )}
-                                      <div className="flex gap-2">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            navigate(
-                                              `/application-check/${check.id}/result?user_id=${userId}`
-                                            )
-                                          }
-                                          className="inline-flex items-center justify-center rounded-xl border border-[#78350F] px-4 py-2 text-xs font-bold text-[#78350F] hover:bg-amber-50 transition"
-                                        >
-                                          View Result
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            navigate(`/application-check/${check.id}`)
-                                          }
-                                          className="inline-flex items-center justify-center rounded-xl bg-[#78350F] px-4 py-2 text-xs font-bold text-amber-100 hover:bg-[#5E280A] transition"
-                                        >
-                                          Reattempt Application Check
-                                        </button>
-                                      </div>
-                                    </div>
-                                  ) : statusLower === "pending review" ||
-                                    statusLower === "pending" ? (
-                                    <span
-                                      className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border ${
-                                        isLight
-                                          ? "bg-amber-50 text-amber-800 border-amber-300"
-                                          : "bg-amber-500/15 text-amber-300 border-amber-400/40"
-                                      }`}
-                                    >
-                                      <Hourglass className="w-4 h-4" />
-                                      Pending Review
-                                    </span>
-                                  ) : check.is_unlocked ||
-                                    statusLower === "available" ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        navigate(`/application-check/${check.id}`)
-                                      }
-                                      className={`inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                                        isLight
-                                          ? "bg-[#78350F] hover:bg-[#5E280A] text-amber-100"
-                                          : "bg-gradient-to-r from-[#D4AF37] to-[#F6DC93] text-[#100C06]"
-                                      }`}
-                                    >
-                                      Start {check.title}
-                                    </button>
-                                  ) : (
-                                    <span
-                                      className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border ${
-                                        isLight
-                                          ? "bg-[#FFFDF9] border-[#D8C7A8] text-stone-600"
-                                          : "bg-[#0B0F1C] border-white/15 text-[#A8A090]"
-                                      }`}
-                                    >
-                                      <Lock className="w-4 h-4" />
-                                      Unlocks in {check.days_remaining} days
-                                    </span>
-                                  )}
-                                </div>
                               </div>
                             </div>
-                          );
-                        })}
+                          </div>
+                        );
+                      })}
                     </div>
-                  </div>
-                )}
+                  ) : (
+                    <div
+                      className={`rounded-2xl p-5 border ${
+                        isLight
+                          ? "bg-[#FAF5EA] border-[#D8C7A8]"
+                          : "bg-[#111629] border-white/15"
+                      }`}
+                    >
+                      <p
+                        className={`text-sm font-semibold ${
+                          isLight ? "text-stone-700" : "text-[#CFC8B9]"
+                        }`}
+                      >
+                        No test available
+                      </p>
+                      <p
+                        className={`text-xs mt-0.5 ${
+                          isLight ? "text-stone-500" : "text-[#9499AA]"
+                        }`}
+                      >
+                        You do not have a personal assessment assigned for this program right now.
+                      </p>
+                    </div>
+                  )}
+                </div>
 
                 {/* Certificate Credential Strip */}
                 <div
@@ -1946,8 +1791,8 @@ const OpenProgram = () => {
                             }`}
                           >
                             {certificateUnlocked
-                              ? "Your program, retention, and application requirements are complete."
-                              : "Complete the Program, Retention, and all Application Checks to unlock your certificate."}
+                              ? "Congratulations! All modules and quizzes are complete. Your certificate is ready to view and download."
+                              : "Complete all modules and quizzes in this program to unlock your certificate."}
                           </p>
                         </div>
                       </div>
@@ -1961,6 +1806,8 @@ const OpenProgram = () => {
                             progress?.certificate_id;
                           if (certificateId) {
                             navigate(`/learner/certificate/${certificateId}`);
+                          } else {
+                            navigate("/learner/certificates");
                           }
                         }}
                         className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${

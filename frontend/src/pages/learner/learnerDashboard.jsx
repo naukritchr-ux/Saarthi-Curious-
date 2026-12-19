@@ -176,7 +176,14 @@ export default function LearnerDashboard({ backgroundSrc = DEFAULT_DARK_STUDY_BG
         setPrograms(list.map(normalizeLearnerProgram));
 
         const quizzes = Array.isArray(quizzesRes.data) ? quizzesRes.data : [];
-        setPendingAssessmentsCount(quizzes.filter((q) => q?.is_available !== false).length);
+        setPendingAssessmentsCount(
+          quizzes.filter(
+            (q) =>
+              q?.type !== "application_check" &&
+              q?.type !== "retention_quiz" &&
+              q?.is_available !== false
+          ).length
+        );
       } catch (err) {
         if (!active) return;
         console.error("Failed to fetch learner programs:", err);
